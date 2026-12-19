@@ -1,12 +1,13 @@
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-import { OFFICIAL_CAPES } from '../src/core/official-capes'
+import { OFFICIAL_CAPES, type CapeId } from '../src/core/official-capes'
 import { countVisiblePixels } from '../src/core/raster'
 import { decodePngRaster } from '../src/lib/png'
 
 // Mojang 返回的 PNG 原始字节的 SHA-256，部分与纹理 URL 末尾的 ID 不同。
-const originals: Record<string, string> = {
+const originals = {
   migrator: '2340c0e03dd24a11b15a8b33c2a7e9e32abb2051b2481d0ba7defd635ca7a933',
   vanilla: 'f9a76537647989f9a0b6d001e320dac591c359e9e61a31f4ce11c88f207f0ad4',
   sakura: 'be05a2d92dd043034c9ae6d7c8415e8bc990080ba4dc4c70e9ea92cf9a89705c',
@@ -22,20 +23,29 @@ const originals: Record<string, string> = {
   hero: '36c98d675068807a423e25444336ef118aae9d4983b57ff9de236b1737ef8d1e',
   twisted: 'e47990cfcf9009d4ad1356375134a4a42bc16188c1f392511856d62628f9c891',
   'snow-golem': '8ceca07cadf7ab8ece2cb9506f440ea3c69c28f6e0aec1c01b7c0e995ab40295',
-}
+} satisfies Record<CapeId, string>
 
 describe('official capes', () => {
   const capes = Object.entries(OFFICIAL_CAPES)
+  const checksums = new Map(Object.entries(originals))
 
   it('keeps the documented release order, including ties', () => {
-    expect(Object.keys(OFFICIAL_CAPES)).toEqual(Object.keys(originals))
+    const source = readFileSync(new URL('../docs/capes.md', import.meta.url), 'utf8')
+    const documented = source
+      .split(/\r?\n/)
+      .filter((row) => /^\|\s*`/.test(row))
+      .map((row) => {
+        const [, id, , , date] = row.split('|')
+        return [id.trim().replaceAll('`', ''), date.trim()]
+      })
+    expect(capes.map(([id, cape]) => [id, cape.released])).toEqual(documented)
     const dates = capes.map(([, cape]) => cape.released)
     expect(dates).toEqual(dates.toSorted())
     expect(new Set(capes.map(([, cape]) => cape.texture)).size).toBe(capes.length)
   })
 
   it.each(capes)('links %s to the official texture server and has a valid date', (id, cape) => {
-    expect(originals[id]).toMatch(/^[a-f0-9]{64}$/)
+    expect(checksums.get(id)).toMatch(/^[a-f0-9]{64}$/)
     expect(cape.texture).toMatch(/^https:\/\/textures\.minecraft\.net\/texture\/[a-f0-9]{64}$/)
     expect(new Date(cape.released).toISOString().slice(0, 10)).toBe(cape.released)
   })
@@ -53,7 +63,7 @@ describe('official capes', () => {
         expect(response.ok).toBe(true)
         expect(response.headers.get('access-control-allow-origin')).toBe('*')
         const bytes = new Uint8Array(await response.arrayBuffer())
-        expect(createHash('sha256').update(bytes).digest('hex')).toBe(originals[id])
+        expect(createHash('sha256').update(bytes).digest('hex')).toBe(checksums.get(id))
         const image = decodePngRaster(bytes)
         expect([image.width, image.height]).toEqual([64, 32])
         expect(countVisiblePixels(image)).toBeGreaterThan(0)
