@@ -1,7 +1,7 @@
 import { Button } from '@ui-sdk/solid/button'
 import { Toggle, ToggleGroup } from '@ui-sdk/solid/toggle'
 import { SkinViewer, WalkingAnimation, WaveAnimation } from 'skinview3d'
-import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js'
+import { For, Show, createEffect, createSignal, onSettled } from 'solid-js'
 
 import type { PlayerModel } from '../core/contracts'
 import type { CapeGroup } from '../core/presets'
@@ -75,11 +75,12 @@ export function DressingStage(props: DressingStageProps) {
     return `${props.subject}的 3D 试穿预览，${model}手臂，${equipmentDescription()}。左右方向键旋转，上下方向键缩放，Home 键重置视角。`
   }
   const [pose, setPose] = createSignal<Pose>('stand')
-  const [cameraView, setCameraView] = createSignal<CameraView | null>('front')
-  const selectedView = createMemo<CameraView[]>(() => {
-    const view = cameraView()
-    return view ? [view] : []
-  })
+  const [selectedView, setSelectedView] = createSignal<[] | [CameraView]>(['front'])
+  let canRevealElytra = true
+  const setCameraView = (view: CameraView | null) => {
+    canRevealElytra = false
+    setSelectedView(view ? [view] : [])
+  }
 
   onSettled(() => {
     if (!canvasEl || !mountEl) return
@@ -112,7 +113,6 @@ export function DressingStage(props: DressingStageProps) {
       viewport.refresh()
     })
     setStage({ viewer, cape, ...viewport })
-    setCameraView('front')
 
     const unbindGestures = bindStageGestures(canvas, () => {
       viewport.setTween(null)
@@ -142,11 +142,6 @@ export function DressingStage(props: DressingStageProps) {
       }
       active.refresh()
     },
-  )
-
-  createEffect(
-    () => ({ active: stage(), url: props.group?.texture ?? null, equipment: props.equipment }),
-    ({ active, url, equipment }) => active?.cape.select(url, equipment),
   )
 
   createEffect(
@@ -192,22 +187,13 @@ export function DressingStage(props: DressingStageProps) {
     active.setTween(animate)
   }
 
-  // 只在同一成品上首次主动切到鞘翅时转身。恢复成品和手动选好的视角都保持原样。
-  let seenElytra = false
   createEffect(
-    () => ({
-      active: stage(),
-      view: cameraView(),
-      equipment: props.equipment,
-      image: props.image,
-      group: props.group,
-    }),
-    ({ active, view, equipment, image, group }, previous) => {
-      if (seenElytra || equipment !== 'elytra' || !group) return
-      seenElytra = true
-      if (view === 'front' && previous?.image === image && previous.group === group) {
-        rotateTo('back', active)
-      }
+    () => ({ active: stage(), url: props.group?.texture ?? null, equipment: props.equipment }),
+    ({ active, url, equipment }) => {
+      if (!active) return
+      active.cape.select(url, equipment)
+      // 只在初始视角自动转身一次。手动旋转、缩放和重置都保留用户选好的视角。
+      if (canRevealElytra && equipment === 'elytra' && url) rotateTo('back', active)
     },
   )
 
