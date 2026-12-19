@@ -9,7 +9,7 @@ import type { RasterImage } from '../core/raster'
 
 import { IconRotateCcw } from './icons'
 import { cameraOrbit } from './stage-camera'
-import { loadStageCape, type CapeStatus } from './stage-cape'
+import { createStageCape, type BackEquipment, type CapeStatus } from './stage-cape'
 import { stageSkinCanvas } from './stage-skin'
 import { bindStageGestures } from './stage-touch'
 import { observeStage } from './stage-viewport'
@@ -17,7 +17,10 @@ import { StageBackdrop } from './StageBackdrop'
 
 type Pose = 'stand' | 'walk' | 'wave'
 type CameraView = 'front' | 'back' | 'side'
-type Stage = ReturnType<typeof observeStage> & { readonly viewer: SkinViewer }
+type Stage = ReturnType<typeof observeStage> & {
+  readonly viewer: SkinViewer
+  readonly cape: ReturnType<typeof createStageCape>
+}
 
 const POSES: ReadonlyArray<{ readonly id: Pose; readonly label: string }> = [
   { id: 'stand', label: '静态' },
@@ -41,7 +44,7 @@ const toggleClass =
 export interface StageAppearance {
   model: PlayerModel
   group: CapeGroup | undefined
-  showCape: boolean
+  equipment: BackEquipment
 }
 
 interface DressingStageProps extends StageAppearance {
@@ -56,19 +59,20 @@ export function DressingStage(props: DressingStageProps) {
   let canvasEl: HTMLCanvasElement | undefined
 
   const [stage, setStage] = createSignal<Stage | null>(null)
-  const [capeRetry, setCapeRetry] = createSignal(0)
-  const capeUrl = createMemo(() =>
-    stage() && props.showCape ? (props.group?.texture ?? null) : null,
-  )
-  const [capeStatus, setCapeStatus] = createSignal<CapeStatus>(() =>
-    capeUrl() ? 'loading' : 'hidden',
-  )
-  const capeLabel = () => `${props.group?.name ?? ''}披风`
+  const [capeStatus, setCapeStatus] = createSignal<CapeStatus>('hidden')
+  const equipmentName = () => (props.equipment === 'elytra' ? '鞘翅' : '披风')
+  const equipmentLabel = () => `${props.group?.name ?? ''}${equipmentName()}`
   const previewPending = () => props.pending || capeStatus() === 'loading'
+  const equipmentDescription = () => {
+    const status = capeStatus()
+    if (status === 'ready') return `穿戴${equipmentLabel()}`
+    if (status === 'loading') return `正在加载${equipmentLabel()}`
+    if (status === 'failed') return `${equipmentLabel()}加载失败`
+    return '无背部装备'
+  }
   const previewLabel = () => {
     const model = props.model === 'slim' ? '纤细' : '粗壮'
-    const cape = capeStatus() === 'ready' ? `穿戴${capeLabel()}` : '无披风'
-    return `${props.subject}的 3D 试穿预览，${model}手臂，${cape}。左右方向键旋转，上下方向键缩放，Home 键重置视角。`
+    return `${props.subject}的 3D 试穿预览，${model}手臂，${equipmentDescription()}。左右方向键旋转，上下方向键缩放，Home 键重置视角。`
   }
   const [pose, setPose] = createSignal<Pose>('stand')
   const [cameraView, setCameraView] = createSignal<CameraView | null>('front')
@@ -103,7 +107,11 @@ export function DressingStage(props: DressingStageProps) {
     viewer.resetCameraPose()
     viewer.controls.update()
     const viewport = observeStage(viewer, mount)
-    setStage({ viewer, ...viewport })
+    const cape = createStageCape(viewer, (status) => {
+      setCapeStatus(status)
+      viewport.refresh()
+    })
+    setStage({ viewer, cape, ...viewport })
     setCameraView('front')
 
     const unbindGestures = bindStageGestures(canvas, () => {
@@ -113,6 +121,7 @@ export function DressingStage(props: DressingStageProps) {
 
     // eslint-disable-next-line typescript/consistent-return -- onSettled 的回调允许返回清理函数
     return () => {
+      cape.disconnect()
       viewport.disconnect()
       unbindGestures()
       viewer.dispose()
@@ -136,17 +145,8 @@ export function DressingStage(props: DressingStageProps) {
   )
 
   createEffect(
-    () => ({ active: stage(), url: capeUrl(), retry: capeRetry() }),
-    ({ active, url }) => {
-      const cleanup = active
-        ? loadStageCape(active.viewer, url, (status) => {
-            setCapeStatus(status)
-            active.refresh()
-          })
-        : undefined
-      active?.refresh()
-      return cleanup
-    },
+    () => ({ active: stage(), url: props.group?.texture ?? null, equipment: props.equipment }),
+    ({ active, url, equipment }) => active?.cape.select(url, equipment),
   )
 
   createEffect(
@@ -178,8 +178,7 @@ export function DressingStage(props: DressingStageProps) {
     if (next === 'stand' || next === 'walk' || next === 'wave') setPose(next)
   }
 
-  const rotateTo = (view: CameraView) => {
-    const active = stage()
+  const rotateTo = (view: CameraView, active = stage()) => {
     if (!active || active.viewer.disposed) return
     const targetView = CAMERA_VIEWS.find((item) => item.id === view)
     if (!targetView) return
@@ -192,6 +191,25 @@ export function DressingStage(props: DressingStageProps) {
     })
     active.setTween(animate)
   }
+
+  // 只在同一成品上首次主动切到鞘翅时转身。恢复成品和手动选好的视角都保持原样。
+  let seenElytra = false
+  createEffect(
+    () => ({
+      active: stage(),
+      view: cameraView(),
+      equipment: props.equipment,
+      image: props.image,
+      group: props.group,
+    }),
+    ({ active, view, equipment, image, group }, previous) => {
+      if (seenElytra || equipment !== 'elytra' || !group) return
+      seenElytra = true
+      if (view === 'front' && previous?.image === image && previous.group === group) {
+        rotateTo('back', active)
+      }
+    },
+  )
 
   const resetCamera = () => {
     const active = stage()
@@ -260,20 +278,19 @@ export function DressingStage(props: DressingStageProps) {
             class="size-3 animate-spin rounded-full border-[1.6px] border-white/30 border-t-white"
             aria-hidden="true"
           />
-          {props.pending ? '正在更新预览' : '正在加载披风'}
+          {props.pending ? '正在更新预览' : `正在加载${equipmentName()}`}
         </output>
       </Show>
 
       <Show when={!props.pending && capeStatus() === 'failed'}>
         <div class="absolute top-3 left-1/2 z-[3] flex -translate-x-1/2 items-center gap-1 rounded-full bg-card-bright pl-3 text-xs whitespace-nowrap text-ink-soft shadow-dock">
-          <output>披风加载失败</output>
+          <output>{equipmentName()}加载失败</output>
           <Button
-            aria-label={`重试加载${capeLabel()}`}
+            aria-label={`重试加载${equipmentLabel()}`}
             class="min-h-9 rounded-full px-3 font-semibold text-sakura-700 hover:bg-sakura-50 max-[840px]:min-h-10"
             onClick={() => {
               canvasEl?.focus({ preventScroll: true })
-              setCapeStatus('loading')
-              setCapeRetry((attempt) => attempt + 1)
+              stage()?.cape.select(props.group?.texture ?? null, props.equipment)
             }}
           >
             重试

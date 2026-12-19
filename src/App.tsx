@@ -1,5 +1,6 @@
 import { Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js'
 
+import type { BackEquipment } from './components/stage-cape'
 import type { AssetKind, PlayerModel } from './core/contracts'
 import type { AssetSource } from './model/workspace'
 
@@ -54,7 +55,7 @@ export default function App() {
   const workspace = createWorkspace()
   const { slots, previewVersion, stemEdit, editStem, changeVersion } = workspace
   const [model, setModel] = createSignal<PlayerModel>('default')
-  const [showCape, setShowCape] = createSignal(true)
+  const [equipment, setEquipment] = createSignal<BackEquipment>('cape')
   const [feedback, setFeedback] = createSignal<DownloadFeedback>({ kind: 'idle' })
   const download = createDownloadFeedback(setFeedback)
 
@@ -104,7 +105,7 @@ export default function App() {
     const current = slots()
     return (
       model() === 'default' &&
-      showCape() &&
+      equipment() === 'cape' &&
       previewVersion() === 'result' &&
       skinAsset()?.preset === BUILTIN_SKIN &&
       capeAsset()?.preset === DEFAULT_SHAWL &&
@@ -143,7 +144,7 @@ export default function App() {
 
   const resetExamples = () => {
     setModel('default')
-    setShowCape(true)
+    setEquipment('cape')
     changeVersion('result')
     load({ kind: 'builtin', preset: BUILTIN_SKIN })
     load({ kind: 'builtin', preset: DEFAULT_SHAWL })
@@ -254,8 +255,8 @@ export default function App() {
               composition={data().composition}
               model={model()}
               group={group()}
-              showCape={showCape()}
-              onCapeChange={setShowCape}
+              equipment={equipment()}
+              onEquipmentChange={setEquipment}
               mobileGallery={galleryInStage() ? gallery() : null}
               previewVersion={previewVersion()}
               onVersionChange={changeVersion}

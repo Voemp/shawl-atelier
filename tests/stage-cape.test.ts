@@ -1,8 +1,13 @@
 /// <reference lib="dom" />
 
+import { PlayerObject, WalkingAnimation, WaveAnimation } from 'skinview3d'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { loadStageCape, markCapeThumbnailFailed } from '../src/components/stage-cape'
+import {
+  createStageCape,
+  markCapeThumbnailFailed,
+  type BackEquipment,
+} from '../src/components/stage-cape'
 
 function setup() {
   const requests: { image: TestImage; resolve: () => void; reject: () => void }[] = []
@@ -22,14 +27,14 @@ function setup() {
   }
   vi.stubGlobal('Image', TestImage)
 
-  const viewer = { disposed: false, loadCape: vi.fn() }
+  const player = new PlayerObject()
+  player.backEquipment = null
+  const viewer = { disposed: false, loadCape: vi.fn(), playerObject: player }
   const report = vi.fn()
-  let cleanup: (() => void) | undefined
-  const select = (url: string | null) => {
-    cleanup?.()
-    cleanup = loadStageCape(viewer, url, report)
-  }
-  return { requests, viewer, report, select }
+  const cape = createStageCape(viewer, report)
+  const select = (url: string | null, equipment: BackEquipment = 'cape') =>
+    cape.select(url, equipment)
+  return { requests, viewer, player, report, select, disconnect: cape.disconnect }
 }
 
 afterEach(() => {
@@ -37,7 +42,52 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('3D cape preview', () => {
+describe('3D back equipment preview', () => {
+  it('shares one decode and texture across both models, even when switching mid-load', async () => {
+    const { requests, viewer, player, select, report } = setup()
+    select('cape.png')
+    select('cape.png', 'elytra')
+    expect(player.backEquipment).toBeNull()
+    expect(requests[0].image.removeAttribute).not.toHaveBeenCalled()
+    expect(report).toHaveBeenCalledExactlyOnceWith('loading')
+    requests[0].resolve()
+    await Promise.resolve()
+    expect(player.elytra.visible).toBe(true)
+    expect(player.cape.visible).toBe(false)
+    expect(viewer.loadCape).toHaveBeenLastCalledWith(requests[0].image, { makeVisible: false })
+
+    select('cape.png', 'cape')
+    expect(player.elytra.visible).toBe(false)
+    expect(player.cape.visible).toBe(true)
+    select('cape.png', 'none')
+    expect(player.backEquipment).toBeNull()
+    expect(report).toHaveBeenLastCalledWith('hidden')
+    select('cape.png', 'elytra')
+    expect(player.backEquipment).toBe('elytra')
+    expect(report).toHaveBeenLastCalledWith('ready')
+    expect(requests).toHaveLength(1)
+    expect(viewer.loadCape).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the selected model through native walking, waving and pose resets', async () => {
+    const { player, select, requests } = setup()
+    select('cape.png', 'elytra')
+    requests[0].resolve()
+    await Promise.resolve()
+    for (const animation of [new WalkingAnimation(), new WaveAnimation('right')]) {
+      for (const equipment of ['elytra', 'cape', 'none'] as const) {
+        select('cape.png', equipment)
+        animation.update(player, 1 / 60)
+        animation.update(player, 1 / 60)
+        expect(player.elytra.visible).toBe(equipment === 'elytra')
+        expect(player.cape.visible).toBe(equipment === 'cape')
+        player.resetJoints()
+        expect(player.backEquipment).toBe(equipment === 'none' ? null : equipment)
+      }
+    }
+    expect(requests).toHaveLength(1)
+  })
+
   it('reuses only the matching failed thumbnail and keeps it visible after changing capes', async () => {
     const { requests, viewer, report, select } = setup()
     const thumbnail = new Image()
@@ -59,7 +109,7 @@ describe('3D cape preview', () => {
     select('cape.png')
     requests[2].resolve()
     await Promise.resolve()
-    expect(viewer.loadCape).toHaveBeenLastCalledWith(thumbnail)
+    expect(viewer.loadCape).toHaveBeenLastCalledWith(thumbnail, { makeVisible: false })
     expect(thumbnail.crossOrigin).toBe('anonymous')
     expect(thumbnail.referrerPolicy).toBe('no-referrer')
     expect(thumbnail.hidden).toBe(false)
@@ -83,41 +133,60 @@ describe('3D cape preview', () => {
     await Promise.resolve()
     expect(thumbnail.hidden).toBe(true)
 
+    select(null)
     select('cape.png')
     expect(requests[1].image).not.toBe(thumbnail)
     select(null)
   })
 
   it('clears the previous cape immediately and ignores late success and failure', async () => {
-    const { requests, viewer, report, select } = setup()
+    const { requests, viewer, player, report, select } = setup()
     select('first.png')
     requests[0].resolve()
     await Promise.resolve()
-    expect(viewer.loadCape).toHaveBeenLastCalledWith(requests[0].image)
+    expect(player.backEquipment).toBe('cape')
 
-    select('slow.png')
+    select('slow.png', 'elytra')
+    expect(player.backEquipment).toBeNull()
     expect(viewer.loadCape).toHaveBeenLastCalledWith(null)
     select('broken.png')
-    select('current.png')
+    select('current.png', 'elytra')
     expect(requests[1].image.removeAttribute).toHaveBeenCalledWith('src')
     expect(requests[3].image.src).toBe('current.png')
     requests[3].resolve()
     requests[1].resolve()
     requests[2].reject()
     await Promise.resolve()
-    expect(viewer.loadCape).toHaveBeenLastCalledWith(requests[3].image)
+    expect(viewer.loadCape).toHaveBeenLastCalledWith(requests[3].image, { makeVisible: false })
+    expect(player.backEquipment).toBe('elytra')
     expect(report).toHaveBeenLastCalledWith('ready')
   })
 
   it('keeps the original skin or a custom shawl cape-free even during a pending load', async () => {
-    const { requests, viewer, report, select } = setup()
-    select('slow.png')
-    select(null)
+    const { requests, player, report, select } = setup()
+    select('slow.png', 'none')
+    expect(requests).toHaveLength(0)
+    select('slow.png', 'elytra')
+    select('slow.png', 'none')
     requests[0].resolve()
     await Promise.resolve()
     expect(requests).toHaveLength(1)
-    expect(viewer.loadCape).toHaveBeenLastCalledWith(null)
-    expect(report).not.toHaveBeenCalled()
+    expect(requests[0].image.src).toBe('')
+    expect(player.backEquipment).toBeNull()
+    expect(report).toHaveBeenLastCalledWith('hidden')
+    select(null, 'elytra')
+    expect(requests).toHaveLength(1)
+    expect(player.backEquipment).toBeNull()
+  })
+
+  it('disconnects pending work before the viewer is disposed', async () => {
+    const { requests, select, disconnect, report } = setup()
+    select('cape.png', 'elytra')
+    disconnect()
+    requests[0].resolve()
+    await Promise.resolve()
+    expect(requests[0].image.src).toBe('')
+    expect(report).toHaveBeenCalledExactlyOnceWith('loading')
   })
 
   it('does not update the viewer after disposal', async () => {
@@ -126,30 +195,31 @@ describe('3D cape preview', () => {
     viewer.disposed = true
     requests[0].resolve()
     await Promise.resolve()
-    expect(viewer.loadCape).toHaveBeenCalledExactlyOnceWith(null)
-    expect(report).not.toHaveBeenCalled()
+    expect(viewer.loadCape).not.toHaveBeenCalled()
+    expect(report).toHaveBeenCalledExactlyOnceWith('loading')
   })
 
   it('times out a stalled request and ignores it after the retry succeeds', async () => {
     vi.useFakeTimers()
-    const { requests, viewer, report, select } = setup()
+    const { requests, viewer, player, report, select } = setup()
     const thumbnail = new Image()
     thumbnail.src = 'cape.png'
     const forget = markCapeThumbnailFailed(thumbnail)
     select('cape.png')
     vi.advanceTimersByTime(8000)
-    expect(report).toHaveBeenCalledExactlyOnceWith('failed')
+    expect(report).toHaveBeenLastCalledWith('failed')
     expect(thumbnail.src).toBe('')
     expect(thumbnail.hidden).toBe(true)
-    select('cape.png')
+    select('cape.png', 'elytra')
     expect(requests[1].image).toBe(thumbnail)
     expect(thumbnail.src).toBe('cape.png')
     requests[1].resolve()
     requests[0].resolve()
     await Promise.resolve()
     vi.advanceTimersByTime(8000)
-    expect(report.mock.calls).toEqual([['failed'], ['ready']])
-    expect(viewer.loadCape).toHaveBeenLastCalledWith(thumbnail)
+    expect(report.mock.calls).toEqual([['loading'], ['failed'], ['loading'], ['ready']])
+    expect(player.backEquipment).toBe('elytra')
+    expect(viewer.loadCape).toHaveBeenLastCalledWith(thumbnail, { makeVisible: false })
     expect(thumbnail.hidden).toBe(false)
     forget()
   })
@@ -173,7 +243,7 @@ describe('3D cape preview', () => {
     requests[0].resolve()
     await Promise.resolve()
     expect(report).toHaveBeenLastCalledWith('failed')
-    expect(viewer.loadCape).toHaveBeenCalledExactlyOnceWith(null)
+    expect(viewer.loadCape).not.toHaveBeenCalled()
 
     select('cape.png')
     requests[1].reject()
@@ -185,6 +255,6 @@ describe('3D cape preview', () => {
     requests[2].resolve()
     await Promise.resolve()
     expect(report).toHaveBeenLastCalledWith('ready')
-    expect(viewer.loadCape).toHaveBeenLastCalledWith(requests[2].image)
+    expect(viewer.loadCape).toHaveBeenLastCalledWith(requests[2].image, { makeVisible: false })
   })
 })

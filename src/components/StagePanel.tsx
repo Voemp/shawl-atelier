@@ -1,12 +1,11 @@
 import type { JSX } from '@solidjs/web'
 
-import { Field, FieldDescription, FieldLabel } from '@ui-sdk/solid/field'
 import { SegmentedControl, SegmentedControlItem } from '@ui-sdk/solid/segmented-control'
-import { Switch, SwitchThumb } from '@ui-sdk/solid/switch'
 import { For, Show, createSignal, onSettled } from 'solid-js'
 
 import type { Composition } from '../core/compose'
 import type { Asset, PreviewVersion } from '../model/workspace'
+import type { BackEquipment } from './stage-cape'
 
 import { DressingStage, type StageAppearance } from './DressingStage'
 import { TextureInspector } from './TextureInspector'
@@ -14,7 +13,7 @@ import { TextureInspector } from './TextureInspector'
 interface StagePanelProps extends StageAppearance {
   skin: Asset
   cape: Asset
-  onCapeChange: (visible: boolean) => void
+  onEquipmentChange: (value: BackEquipment) => void
   composition: Composition
   previewVersion: PreviewVersion
   onVersionChange: (version: PreviewVersion) => void
@@ -23,14 +22,17 @@ interface StagePanelProps extends StageAppearance {
   children?: JSX.Element
 }
 
+const equipmentDescription = '背部装备仅用于 3D 预览，切换到「背面」可查看穿戴效果。'
+const controlClass = 'max-w-full rounded-full border border-ink/5 bg-[#f0e9e2] p-[3px]'
 const segmentClass =
-  'h-7 flex-auto rounded-full px-3.5 text-xs font-semibold whitespace-nowrap text-muted hover:text-ink data-[checked]:bg-ink data-[checked]:text-[#fffaf5] data-[checked]:shadow-[0_4px_10px_-6px_rgba(36,27,34,0.5)] max-[840px]:h-9 max-[720px]:px-3 max-[360px]:px-2'
+  'min-h-7 cursor-pointer rounded-full px-3 text-xs font-semibold whitespace-nowrap text-muted hover:text-ink data-[checked]:text-card-bright data-[checked]:shadow-[0_4px_10px_-6px_rgba(36,27,34,0.5)] max-[840px]:min-h-9 @max-[27rem]:px-2 @max-[10rem]:px-1'
+const versionClass = `${segmentClass} flex-auto data-[checked]:bg-ink`
+const equipmentClass = `${segmentClass} data-[checked]:bg-sakura-700`
 
 export function StagePanel(props: StagePanelProps) {
   const viewingSkin = () => props.previewVersion === 'skin'
   const previewImage = () => (viewingSkin() ? props.skin.image : props.composition.image)
-  const canWearCape = () => !viewingSkin() && Boolean(props.group)
-  const capeDescription = () => `${props.group?.name ?? ''}披风仅用于 3D 预览，关闭可查看背面披肩。`
+  const canEquip = () => !viewingSkin() && Boolean(props.group)
   const [unavailable, setUnavailable] = createSignal(false)
 
   // 移动端先导出再检视，DOM 顺序也跟随布局，保证 Tab 键顺序一致。
@@ -60,34 +62,10 @@ export function StagePanel(props: StagePanelProps) {
           </output>
         }
       >
-        <header class="@container flex min-h-[62px] shrink-0 flex-wrap items-center gap-x-3.5 gap-y-1 border-b border-line bg-card-bright px-[22px] py-[5px] max-[1260px]:px-[18px] max-[720px]:min-h-14 max-[720px]:gap-x-2.5 max-[720px]:px-4 max-[360px]:gap-x-2 max-[360px]:px-3 short-desktop:min-h-[52px]">
-          <div class="mr-auto flex min-h-10 items-center gap-3">
-            <h2 class="m-0 text-sm font-bold tracking-[0.02em] whitespace-nowrap text-ink">
-              3D 试穿
-            </h2>
-            <span class="text-xs whitespace-nowrap text-muted max-[720px]:hidden">
-              拖动旋转 · 滚轮缩放
-            </span>
-          </div>
-
-          <Show when={canWearCape()}>
-            <Field
-              class="relative inline-flex min-h-10 shrink-0 items-center gap-2 max-[360px]:gap-1.5"
-              title={capeDescription()}
-            >
-              <FieldLabel class="cursor-pointer text-xs font-semibold whitespace-nowrap text-ink-soft select-none after:absolute after:inset-0">
-                披风
-              </FieldLabel>
-              <Switch
-                checked={props.showCape}
-                onCheckedChange={(checked) => props.onCapeChange(checked)}
-                class="relative inline-flex h-5 w-9 cursor-pointer items-center rounded-full bg-muted p-0.5 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sakura-700 data-[checked]:bg-sakura-700"
-              >
-                <SwitchThumb class="block size-4 rounded-full bg-card-bright shadow-sm transition-transform duration-150 ease-out data-[checked]:translate-x-4" />
-              </Switch>
-              <FieldDescription class="sr-only">{capeDescription()}</FieldDescription>
-            </Field>
-          </Show>
+        <header class="@container flex min-h-[62px] shrink-0 flex-wrap items-center gap-x-3.5 gap-y-1 border-b border-line bg-card-bright px-[22px] py-[5px] max-[1260px]:px-[18px] max-[720px]:min-h-14 max-[720px]:gap-x-2 max-[720px]:px-4 max-[360px]:px-3 short-desktop:min-h-[52px]">
+          <h2 class="m-0 text-sm font-bold tracking-[0.02em] whitespace-nowrap text-ink">
+            3D 试穿
+          </h2>
 
           <SegmentedControl
             aria-label="试穿版本"
@@ -95,15 +73,47 @@ export function StagePanel(props: StagePanelProps) {
             onValueChange={(value) => {
               if (value) props.onVersionChange(value)
             }}
-            class="inline-flex shrink-0 rounded-full border border-ink/5 bg-[#f0e9e2] p-[3px] @max-[16rem]:w-full"
+            class={`${controlClass} inline-flex @max-[18.5rem]:ml-auto @max-[11rem]:w-full`}
           >
-            <SegmentedControlItem value="skin" class={segmentClass}>
+            <SegmentedControlItem value="skin" class={versionClass}>
               原皮肤
             </SegmentedControlItem>
-            <SegmentedControlItem value="result" class={segmentClass}>
+            <SegmentedControlItem value="result" class={versionClass}>
               成品
             </SegmentedControlItem>
           </SegmentedControl>
+
+          <span class="text-xs whitespace-nowrap text-muted max-[720px]:hidden @max-[36rem]:hidden">
+            拖动旋转 · 滚轮缩放
+          </span>
+
+          <Show when={canEquip()}>
+            <div class="ml-auto flex max-w-full items-center gap-2 @max-[18.5rem]:w-full">
+              <span class="text-xs font-semibold whitespace-nowrap text-ink-soft @max-[27rem]:hidden">
+                背部装备
+              </span>
+              <SegmentedControl
+                aria-label="背部装备"
+                aria-description={equipmentDescription}
+                title={equipmentDescription}
+                value={props.equipment}
+                onValueChange={(value) => {
+                  if (value) props.onEquipmentChange(value)
+                }}
+                class={`${controlClass} grid flex-auto grid-cols-3`}
+              >
+                <SegmentedControlItem value="none" class={equipmentClass}>
+                  无
+                </SegmentedControlItem>
+                <SegmentedControlItem value="cape" class={equipmentClass}>
+                  披风
+                </SegmentedControlItem>
+                <SegmentedControlItem value="elytra" class={equipmentClass}>
+                  鞘翅
+                </SegmentedControlItem>
+              </SegmentedControl>
+            </div>
+          </Show>
         </header>
       </Show>
 
@@ -113,7 +123,7 @@ export function StagePanel(props: StagePanelProps) {
             image={previewImage()}
             model={props.model}
             group={props.group}
-            showCape={props.showCape && canWearCape()}
+            equipment={canEquip() ? props.equipment : 'none'}
             subject={viewingSkin() ? `${props.skin.label}原皮肤` : '叠加披肩后的成品皮肤'}
             pending={props.pending && !viewingSkin()}
             onUnavailable={() => setUnavailable(true)}

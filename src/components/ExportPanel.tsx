@@ -53,7 +53,7 @@ export function ExportPanel(props: ExportPanelProps) {
       </h2>
 
       <p class="mx-auto mb-2 max-w-[380px] text-xs leading-[1.6] text-muted">
-        PNG 包含皮肤和披肩。披风仅用于预览。
+        PNG 只包含皮肤和披肩。披风与鞘翅仅供预览。
       </p>
 
       <Field name="output-stem" class="mx-auto w-full max-w-[380px]">

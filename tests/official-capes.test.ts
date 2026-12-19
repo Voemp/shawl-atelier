@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 import { OFFICIAL_CAPES, type CapeId } from '../src/core/official-capes'
-import { countVisiblePixels } from '../src/core/raster'
+import { readPixel, type RasterImage } from '../src/core/raster'
 import { decodePngRaster } from '../src/lib/png'
 
 // Mojang 返回的 PNG 原始字节的 SHA-256，部分与纹理 URL 末尾的 ID 不同。
@@ -24,6 +24,16 @@ const originals = {
   twisted: 'e47990cfcf9009d4ad1356375134a4a42bc16188c1f392511856d62628f9c891',
   'snow-golem': '8ceca07cadf7ab8ece2cb9506f440ea3c69c28f6e0aec1c01b7c0e995ab40295',
 } satisfies Record<CapeId, string>
+
+// 披风和鞘翅共用材质，两个朝外的面都宽 10 像素，不能只看整张图是否透明。
+function hasVisibleFace(image: RasterImage, x: number, y: number, height: number) {
+  for (let row = y; row < y + height; row++) {
+    for (let col = x; col < x + 10; col++) {
+      if (readPixel(image, col, row)[3] !== 0) return true
+    }
+  }
+  return false
+}
 
 describe('official capes', () => {
   const capes = Object.entries(OFFICIAL_CAPES)
@@ -66,7 +76,8 @@ describe('official capes', () => {
         expect(createHash('sha256').update(bytes).digest('hex')).toBe(checksums.get(id))
         const image = decodePngRaster(bytes)
         expect([image.width, image.height]).toEqual([64, 32])
-        expect(countVisiblePixels(image)).toBeGreaterThan(0)
+        expect(hasVisibleFace(image, 12, 1, 16), '披风背面').toBe(true)
+        expect(hasVisibleFace(image, 36, 2, 20), '鞘翅翼面').toBe(true)
       },
       10000,
     )
