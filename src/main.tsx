@@ -1,12 +1,12 @@
-import { render } from '@solidjs/web';
-import '@fontsource-variable/noto-sans-sc';
-import '@fontsource-variable/fraunces/wght-italic.css';
-import '@fontsource-variable/jetbrains-mono';
-import '@fontsource/zcool-xiaowei/400.css';
-import './styles.css';
-import App from './App';
+import { render } from '@solidjs/web'
+import '@fontsource-variable/noto-sans-sc'
+import '@fontsource-variable/fraunces/wght-italic.css'
+import '@fontsource-variable/jetbrains-mono'
+import '@fontsource/zcool-xiaowei/400.css'
+import './styles.css'
+import App from './App'
 
-const root = document.getElementById('root');
-if (!root) throw new Error('找不到 #root 挂载节点');
+const root = document.getElementById('root')
+if (!root) throw new Error('找不到 #root 挂载节点')
 
-render(() => <App />, root);
+render(() => <App />, root)

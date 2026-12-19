@@ -1,40 +1,51 @@
-import { Show } from 'solid-js';
-import { Button } from '@ui-sdk/solid/button';
-import type { AssetKind } from '../core/contracts';
-import { createDropTarget } from '../hooks/createDropTarget';
-import type { SlotState } from '../model/workspace';
-import { IconAlert, IconUpload } from './icons';
+import { Show } from 'solid-js'
+import { Button } from '@ui-sdk/solid/button'
+import type { AssetKind } from '../core/contracts'
+import { createDropTarget } from '../hooks/createDropTarget'
+import type { SlotState } from '../model/workspace'
+import { IconAlert, IconUpload } from './icons'
 
 interface AssetSlotProps {
-  kind: AssetKind;
-  title: string;
-  hint: string;
-  slot: SlotState;
-  onPickFile: (file: File) => void;
+  kind: AssetKind
+  title: string
+  hint: string
+  slot: SlotState
+  onPickFile: (file: File) => void
 }
 
 export function AssetSlot(props: AssetSlotProps) {
-  let inputEl: HTMLInputElement | undefined;
-  const drop = createDropTarget((file) => props.onPickFile(file));
+  let inputEl: HTMLInputElement | undefined
+  const drop = createDropTarget((file) => props.onPickFile(file))
 
   const badge = () => {
-    const asset = props.slot.asset;
-    return asset ? `${asset.image.width} × ${asset.image.height}` : props.hint;
-  };
+    const asset = props.slot.asset
+    return asset ? `${asset.image.width} × ${asset.image.height}` : props.hint
+  }
 
   const subtitle = () => {
-    const asset = props.slot.asset;
-    if (!asset) return '点击或拖入 PNG';
-    return asset.builtinId ? asset.fileName : `本地文件 · ${asset.image.width} × ${asset.image.height}`;
-  };
+    const asset = props.slot.asset
+    if (!asset) return '点击或拖入 PNG'
+    return asset.builtinId
+      ? asset.fileName
+      : `本地文件 · ${asset.image.width} × ${asset.image.height}`
+  }
 
   return (
-    <section class="min-w-0" aria-labelledby={`${props.kind}-title`} data-name={`asset-${props.kind}`}>
+    <section
+      class="min-w-0"
+      aria-labelledby={`${props.kind}-title`}
+      data-name={`asset-${props.kind}`}
+    >
       <div class="mb-2 flex items-center justify-between gap-3">
-        <h2 class="m-0 text-[12.5px] font-bold tracking-[0.06em] text-ink-soft" id={`${props.kind}-title`}>
+        <h2
+          class="m-0 text-[12.5px] font-bold tracking-[0.06em] text-ink-soft"
+          id={`${props.kind}-title`}
+        >
           {props.title}
         </h2>
-        <span class="font-mono text-[10.5px] tracking-[0.02em] whitespace-nowrap text-muted">{badge()}</span>
+        <span class="font-mono text-[10.5px] tracking-[0.02em] whitespace-nowrap text-muted">
+          {badge()}
+        </span>
       </div>
 
       <div
@@ -43,7 +54,9 @@ export function AssetSlot(props: AssetSlotProps) {
           'relative rounded-[14px] border bg-card-bright transition-[border-color,box-shadow,background-color] duration-200',
           'hover:border-ink/25 hover:shadow-slot-hover',
           props.slot.error ? 'border-[#be3758]/45 bg-[#fffafb]' : 'border-line',
-          drop.isDragging() ? 'border-sakura-500 bg-sakura-50 shadow-[0_0_0_3px_rgba(228,98,178,0.18)]' : '',
+          drop.isDragging()
+            ? 'border-sakura-500 bg-sakura-50 shadow-[0_0_0_3px_rgba(228,98,178,0.18)]'
+            : '',
         ]}
         onDragEnter={drop.onDragEnter}
         onDragOver={drop.onDragOver}
@@ -93,7 +106,9 @@ export function AssetSlot(props: AssetSlotProps) {
                   ? '正在载入示例…'
                   : `选择${props.title}`}
             </span>
-            <span class="truncate font-mono text-[11px] tracking-[-0.01em] text-muted">{subtitle()}</span>
+            <span class="truncate font-mono text-[11px] tracking-[-0.01em] text-muted">
+              {subtitle()}
+            </span>
           </span>
 
           <span
@@ -116,15 +131,15 @@ export function AssetSlot(props: AssetSlotProps) {
 
         <input
           ref={(el) => {
-            inputEl = el;
+            inputEl = el
           }}
           type="file"
           accept="image/png,.png"
           hidden
           onChange={(event) => {
-            const file = event.currentTarget.files?.[0];
-            event.currentTarget.value = '';
-            if (file) props.onPickFile(file);
+            const file = event.currentTarget.files?.[0]
+            event.currentTarget.value = ''
+            if (file) props.onPickFile(file)
           }}
         />
       </div>
@@ -142,5 +157,5 @@ export function AssetSlot(props: AssetSlotProps) {
         )}
       </Show>
     </section>
-  );
+  )
 }

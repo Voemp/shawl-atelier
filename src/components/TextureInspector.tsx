@@ -1,14 +1,14 @@
-import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
-import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from '@ui-sdk/solid/tabs';
-import { scaleNearest, type Composition } from '../core/compose';
-import { readPixel, toHexColor, type RasterImage } from '../core/raster';
+import { For, Show, createEffect, createMemo, createSignal } from 'solid-js'
+import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from '@ui-sdk/solid/tabs'
+import { scaleNearest, type Composition } from '../core/compose'
+import { readPixel, toHexColor, type RasterImage } from '../core/raster'
 
-type InspectLayer = 'result' | 'skin' | 'cape' | 'diff';
+type InspectLayer = 'result' | 'skin' | 'cape' | 'diff'
 
 interface LayerMeta {
-  readonly id: InspectLayer;
-  readonly label: string;
-  readonly caption: string;
+  readonly id: InspectLayer
+  readonly label: string
+  readonly caption: string
 }
 
 const INSPECT_LAYERS: readonly LayerMeta[] = [
@@ -16,99 +16,99 @@ const INSPECT_LAYERS: readonly LayerMeta[] = [
   { id: 'skin', label: '原皮肤', caption: '未加披肩时的皮肤底图。' },
   { id: 'cape', label: '披肩', caption: '透明底图层，只有带颜色的像素会叠加。' },
   { id: 'diff', label: '改动', caption: '高亮实际变化的像素，其余区域淡化。' },
-];
+]
 
-const CANVAS_SIZE = 512;
+const CANVAS_SIZE = 512
 
 function buildDiffPreview(skin: RasterImage, result: RasterImage): RasterImage {
-  const data = new Uint8ClampedArray(skin.data.length);
+  const data = new Uint8ClampedArray(skin.data.length)
   for (let offset = 0; offset < skin.data.length; offset += 4) {
     const changed =
       skin.data[offset] !== result.data[offset] ||
       skin.data[offset + 1] !== result.data[offset + 1] ||
       skin.data[offset + 2] !== result.data[offset + 2] ||
-      skin.data[offset + 3] !== result.data[offset + 3];
+      skin.data[offset + 3] !== result.data[offset + 3]
 
     if (changed) {
-      data[offset] = result.data[offset];
-      data[offset + 1] = result.data[offset + 1];
-      data[offset + 2] = result.data[offset + 2];
-      data[offset + 3] = result.data[offset + 3];
+      data[offset] = result.data[offset]
+      data[offset + 1] = result.data[offset + 1]
+      data[offset + 2] = result.data[offset + 2]
+      data[offset + 3] = result.data[offset + 3]
     } else {
-      data[offset] = skin.data[offset];
-      data[offset + 1] = skin.data[offset + 1];
-      data[offset + 2] = skin.data[offset + 2];
-      data[offset + 3] = Math.round(skin.data[offset + 3] * 0.16);
+      data[offset] = skin.data[offset]
+      data[offset + 1] = skin.data[offset + 1]
+      data[offset + 2] = skin.data[offset + 2]
+      data[offset + 3] = Math.round(skin.data[offset + 3] * 0.16)
     }
   }
-  return { width: skin.width, height: skin.height, data };
+  return { width: skin.width, height: skin.height, data }
 }
 
 function pixelChanged(skin: RasterImage, result: RasterImage, x: number, y: number): boolean {
-  const offset = (y * skin.width + x) * 4;
+  const offset = (y * skin.width + x) * 4
   return (
     skin.data[offset] !== result.data[offset] ||
     skin.data[offset + 1] !== result.data[offset + 1] ||
     skin.data[offset + 2] !== result.data[offset + 2] ||
     skin.data[offset + 3] !== result.data[offset + 3]
-  );
+  )
 }
 
 interface InspectorPanelViewProps {
-  layer: LayerMeta;
-  image: RasterImage;
-  skin: RasterImage;
-  result: RasterImage;
+  layer: LayerMeta
+  image: RasterImage
+  skin: RasterImage
+  result: RasterImage
 }
 
 function InspectorPanelView(props: InspectorPanelViewProps) {
-  let canvasEl: HTMLCanvasElement | undefined;
-  const [hover, setHover] = createSignal<{ x: number; y: number } | null>(null);
+  let canvasEl: HTMLCanvasElement | undefined
+  const [hover, setHover] = createSignal<{ x: number; y: number } | null>(null)
 
   const probe = createMemo(() => {
-    const point = hover();
-    if (!point) return null;
-    const source = props.layer.id === 'diff' ? props.result : props.image;
-    const pixel = readPixel(source, point.x, point.y);
+    const point = hover()
+    if (!point) return null
+    const source = props.layer.id === 'diff' ? props.result : props.image
+    const pixel = readPixel(source, point.x, point.y)
     const changed =
-      props.layer.id === 'diff' ? pixelChanged(props.skin, props.result, point.x, point.y) : false;
-    return { x: point.x, y: point.y, pixel, changed };
-  });
+      props.layer.id === 'diff' ? pixelChanged(props.skin, props.result, point.x, point.y) : false
+    return { x: point.x, y: point.y, pixel, changed }
+  })
 
   createEffect(
     () => props.image,
     (image) => {
-      if (!canvasEl) return;
-      const context = canvasEl.getContext('2d');
-      if (!context) return;
+      if (!canvasEl) return
+      const context = canvasEl.getContext('2d')
+      if (!context) return
 
-      const buffer = document.createElement('canvas');
-      buffer.width = image.width;
-      buffer.height = image.height;
-      const bufferContext = buffer.getContext('2d');
-      if (!bufferContext) return;
+      const buffer = document.createElement('canvas')
+      buffer.width = image.width
+      buffer.height = image.height
+      const bufferContext = buffer.getContext('2d')
+      if (!bufferContext) return
       bufferContext.putImageData(
         new ImageData(new Uint8ClampedArray(image.data), image.width, image.height),
         0,
         0,
-      );
+      )
 
-      context.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
-      context.imageSmoothingEnabled = false;
-      context.drawImage(buffer, 0, 0, CANVAS_SIZE, CANVAS_SIZE);
+      context.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE)
+      context.imageSmoothingEnabled = false
+      context.drawImage(buffer, 0, 0, CANVAS_SIZE, CANVAS_SIZE)
     },
-  );
+  )
 
   const locatePixel = (clientX: number, clientY: number, canvas: HTMLCanvasElement) => {
-    const rect = canvas.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) return null;
-    const relativeX = Math.min(0.999999, Math.max(0, (clientX - rect.left) / rect.width));
-    const relativeY = Math.min(0.999999, Math.max(0, (clientY - rect.top) / rect.height));
+    const rect = canvas.getBoundingClientRect()
+    if (rect.width === 0 || rect.height === 0) return null
+    const relativeX = Math.min(0.999999, Math.max(0, (clientX - rect.left) / rect.width))
+    const relativeY = Math.min(0.999999, Math.max(0, (clientY - rect.top) / rect.height))
     return {
       x: Math.min(props.image.width - 1, Math.floor(relativeX * props.image.width)),
       y: Math.min(props.image.height - 1, Math.floor(relativeY * props.image.height)),
-    };
-  };
+    }
+  }
 
   return (
     <div class="flex flex-col gap-[9px]">
@@ -130,18 +130,18 @@ function InspectorPanelView(props: InspectorPanelViewProps) {
       >
         <canvas
           ref={(el) => {
-            canvasEl = el;
+            canvasEl = el
           }}
           class="block aspect-square w-full cursor-crosshair touch-manipulation [image-rendering:pixelated]"
           width={CANVAS_SIZE}
           height={CANVAS_SIZE}
           aria-label={`${props.layer.label}图层预览，指向画布可查看像素颜色`}
           onPointerMove={(event) => {
-            if (event.pointerType === 'touch') return;
-            setHover(locatePixel(event.clientX, event.clientY, event.currentTarget));
+            if (event.pointerType === 'touch') return
+            setHover(locatePixel(event.clientX, event.clientY, event.currentTarget))
           }}
           onPointerDown={(event) => {
-            setHover(locatePixel(event.clientX, event.clientY, event.currentTarget));
+            setHover(locatePixel(event.clientX, event.clientY, event.currentTarget))
           }}
         >
           {props.layer.label}图层预览
@@ -196,13 +196,13 @@ function InspectorPanelView(props: InspectorPanelViewProps) {
         </Show>
       </div>
     </div>
-  );
+  )
 }
 
 interface TextureInspectorProps {
-  skin: RasterImage;
-  cape: RasterImage;
-  composition: Composition;
+  skin: RasterImage
+  cape: RasterImage
+  composition: Composition
 }
 
 export function TextureInspector(props: TextureInspectorProps) {
@@ -211,7 +211,7 @@ export function TextureInspector(props: TextureInspectorProps) {
     skin: props.skin,
     cape: scaleNearest(props.cape, props.skin.width, props.skin.height),
     diff: buildDiffPreview(props.skin, props.composition.image),
-  }));
+  }))
 
   return (
     <aside
@@ -262,5 +262,5 @@ export function TextureInspector(props: TextureInspectorProps) {
         </For>
       </Tabs>
     </aside>
-  );
+  )
 }

@@ -1,10 +1,10 @@
-import { Button } from '@ui-sdk/solid/button';
-import { BrandMark } from './BrandMark';
-import { IconShieldCheck } from './icons';
+import { Button } from '@ui-sdk/solid/button'
+import { BrandMark } from './BrandMark'
+import { IconShieldCheck } from './icons'
 
 interface SiteHeaderProps {
-  canReset: boolean;
-  onReset: () => void;
+  canReset: boolean
+  onReset: () => void
 }
 
 export function SiteHeader(props: SiteHeaderProps) {
@@ -41,5 +41,5 @@ export function SiteHeader(props: SiteHeaderProps) {
         </span>
       </div>
     </header>
-  );
+  )
 }

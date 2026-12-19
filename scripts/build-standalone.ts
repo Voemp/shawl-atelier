@@ -15,87 +15,94 @@
  *   bun run build:standalone --target=bun-linux-x64           # 交叉编译
  *   bun run build:standalone --skip-web-build                 # 复用已有 dist/
  */
-import fs from "node:fs";
-import path from "node:path";
-import type { BunPlugin } from "bun";
-import pkg from "../package.json";
-import { optimizeDistAssets } from "./optimize-assets";
+import fs from 'node:fs'
+import path from 'node:path'
+import type { BunPlugin } from 'bun'
+import pkg from '../package.json'
+import { optimizeDistAssets } from './optimize-assets'
 
-const root = path.resolve(import.meta.dir, "..");
-const distDir = path.join(root, "dist");
-const stagingDir = path.join(root, ".bun-cache", "standalone-dist");
-const serverEntry = path.join(root, "scripts", "standalone-server.ts");
-const releaseDir = path.join(root, "release");
+const root = path.resolve(import.meta.dir, '..')
+const distDir = path.join(root, 'dist')
+const stagingDir = path.join(root, '.bun-cache', 'standalone-dist')
+const serverEntry = path.join(root, 'scripts', 'standalone-server.ts')
+const releaseDir = path.join(root, 'release')
 
 const TARGETS = [
-  "bun-windows-x64",
-  "bun-windows-arm64",
-  "bun-linux-x64",
-  "bun-linux-arm64",
-  "bun-linux-x64-musl",
-  "bun-linux-arm64-musl",
-  "bun-darwin-x64",
-  "bun-darwin-arm64",
-] as const;
+  'bun-windows-x64',
+  'bun-windows-arm64',
+  'bun-linux-x64',
+  'bun-linux-arm64',
+  'bun-linux-x64-musl',
+  'bun-linux-arm64-musl',
+  'bun-darwin-x64',
+  'bun-darwin-arm64',
+] as const
 
-type Target = (typeof TARGETS)[number];
+type Target = (typeof TARGETS)[number]
 
-const MIN_BUN_VERSION = "1.5.0";
-const VIRTUAL_ASSETS_ID = "virtual:embedded-assets";
+const MIN_BUN_VERSION = '1.5.0'
+const VIRTUAL_ASSETS_ID = 'virtual:embedded-assets'
 
 interface BuildOptions {
-  readonly targets: Target[];
-  readonly skipWebBuild: boolean;
-  readonly trim: boolean;
-  readonly fontSubset: boolean;
+  readonly targets: Target[]
+  readonly skipWebBuild: boolean
+  readonly trim: boolean
+  readonly fontSubset: boolean
 }
 
 function fail(message: string): never {
-  console.error(message);
-  process.exit(1);
+  console.error(message)
+  process.exit(1)
+}
+
+function mb(bytes: number): string {
+  return (bytes / 1024 / 1024).toFixed(2)
 }
 
 function compareVersions(a: string, b: string): number {
-  const left = a.split(".").map((part) => Number.parseInt(part, 10) || 0);
-  const right = b.split(".").map((part) => Number.parseInt(part, 10) || 0);
+  const left = a.split('.').map((part) => Number.parseInt(part, 10) || 0)
+  const right = b.split('.').map((part) => Number.parseInt(part, 10) || 0)
   for (let index = 0; index < Math.max(left.length, right.length); index += 1) {
-    const difference = (left[index] ?? 0) - (right[index] ?? 0);
-    if (difference !== 0) return difference;
+    const difference = (left[index] ?? 0) - (right[index] ?? 0)
+    if (difference !== 0) return difference
   }
-  return 0;
+  return 0
 }
 
 function ensureBunVersion(): void {
   if (compareVersions(Bun.version, MIN_BUN_VERSION) < 0) {
-    fail(`需要 Bun ${MIN_BUN_VERSION} 或更新版本（当前 ${Bun.version}）。`);
+    fail(`需要 Bun ${MIN_BUN_VERSION} 或更新版本（当前 ${Bun.version}）。`)
   }
 }
 
 function hostPlatformTarget(): Target | null {
   const platform =
-    process.platform === "win32" ? "windows" : process.platform === "darwin" ? "darwin" : "linux";
-  const architecture = process.arch === "arm64" ? "arm64" : "x64";
-  const candidate = `bun-${platform}-${architecture}`;
-  return (TARGETS as readonly string[]).includes(candidate) ? (candidate as Target) : null;
+    process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'darwin' : 'linux'
+  const architecture = process.arch === 'arm64' ? 'arm64' : 'x64'
+  const candidate = `bun-${platform}-${architecture}`
+  return (TARGETS as readonly string[]).includes(candidate) ? (candidate as Target) : null
 }
 
 function hostTarget(): Target {
-  const target = hostPlatformTarget();
-  if (target) return target;
-  fail(`暂不支持当前平台 ${process.platform}-${process.arch}，请用 --target 显式指定目标。`);
+  const target = hostPlatformTarget()
+  if (target) return target
+  fail(`暂不支持当前平台 ${process.platform}-${process.arch}，请用 --target 显式指定目标。`)
 }
 
 function parseTargets(raw: string): Target[] {
-  const targets: Target[] = [];
-  for (const piece of raw.split(",").map((item) => item.trim()).filter(Boolean)) {
-    const candidate = piece.startsWith("bun-") ? piece : `bun-${piece}`;
+  const targets: Target[] = []
+  for (const piece of raw
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean)) {
+    const candidate = piece.startsWith('bun-') ? piece : `bun-${piece}`
     if (!(TARGETS as readonly string[]).includes(candidate)) {
-      fail(`未知目标：${piece}\n可用目标：${TARGETS.join("、")}`);
+      fail(`未知目标：${piece}\n可用目标：${TARGETS.join('、')}`)
     }
-    targets.push(candidate as Target);
+    targets.push(candidate as Target)
   }
-  if (targets.length === 0) fail("--target 不能为空。");
-  return targets;
+  if (targets.length === 0) fail('--target 不能为空。')
+  return targets
 }
 
 function printHelp(): void {
@@ -112,39 +119,39 @@ function printHelp(): void {
   -h, --help            显示本帮助
 
 可用目标：
-  ${TARGETS.join("\n  ")}
+  ${TARGETS.join('\n  ')}
 
 产物输出到 release/ 目录，文件名形如 shawl-atelier-<平台>-<架构>[.exe]。
-当前平台的产物会启用 AOT + trim（最小、启动最快）；交叉编译的产物启用 trim 但不带 AOT（Bun 1.5 的 AOT 只能编译本机平台）。`);
+当前平台的产物会启用 AOT + trim（最小、启动最快）；交叉编译的产物启用 trim 但不带 AOT（Bun 1.5 的 AOT 只能编译本机平台）。`)
 }
 
 function parseArgs(argv: string[]): BuildOptions {
-  const targets: Target[] = [];
-  let skipWebBuild = false;
-  let trim = true;
-  let fontSubset = true;
+  const targets: Target[] = []
+  let skipWebBuild = false
+  let trim = true
+  let fontSubset = true
 
   for (let index = 0; index < argv.length; index += 1) {
-    const arg = argv[index];
-    if (arg === "--") continue;
-    if (arg === "--help" || arg === "-h") {
-      printHelp();
-      process.exit(0);
-    } else if (arg === "--skip-web-build") {
-      skipWebBuild = true;
-    } else if (arg === "--no-trim") {
-      trim = false;
-    } else if (arg === "--no-font-subset") {
-      fontSubset = false;
-    } else if (arg === "--target" || arg === "-t") {
-      index += 1;
-      const value = argv[index];
-      if (value === undefined) fail(`选项 ${arg} 需要一个目标名称。`);
-      targets.push(...parseTargets(value));
-    } else if (arg.startsWith("--target=")) {
-      targets.push(...parseTargets(arg.slice("--target=".length)));
+    const arg = argv[index]
+    if (arg === '--') continue
+    if (arg === '--help' || arg === '-h') {
+      printHelp()
+      process.exit(0)
+    } else if (arg === '--skip-web-build') {
+      skipWebBuild = true
+    } else if (arg === '--no-trim') {
+      trim = false
+    } else if (arg === '--no-font-subset') {
+      fontSubset = false
+    } else if (arg === '--target' || arg === '-t') {
+      index += 1
+      const value = argv[index]
+      if (value === undefined) fail(`选项 ${arg} 需要一个目标名称。`)
+      targets.push(...parseTargets(value))
+    } else if (arg.startsWith('--target=')) {
+      targets.push(...parseTargets(arg.slice('--target='.length)))
     } else {
-      fail(`未知参数：${arg}\n使用 --help 查看用法。`);
+      fail(`未知参数：${arg}\n使用 --help 查看用法。`)
     }
   }
 
@@ -153,42 +160,42 @@ function parseArgs(argv: string[]): BuildOptions {
     skipWebBuild,
     trim,
     fontSubset,
-  };
+  }
 }
 
 function runWebBuild(): void {
-  console.log("→ 构建前端（bun run build）…");
-  const result = Bun.spawnSync([process.execPath, "run", "build"], {
+  console.log('→ 构建前端（bun run build）…')
+  const result = Bun.spawnSync([process.execPath, 'run', 'build'], {
     cwd: root,
-    stdin: "inherit",
-    stdout: "inherit",
-    stderr: "inherit",
-  });
+    stdin: 'inherit',
+    stdout: 'inherit',
+    stderr: 'inherit',
+  })
   if (result.exitCode !== 0) {
-    fail(`前端构建失败（退出码 ${result.exitCode ?? "未知"}）。`);
+    fail(`前端构建失败（退出码 ${result.exitCode ?? '未知'}）。`)
   }
 }
 
 interface EmbeddedFile {
-  readonly urlPath: string;
-  readonly diskPath: string;
+  readonly urlPath: string
+  readonly diskPath: string
 }
 
-function listEmbeddedFiles(directory: string, urlPrefix = ""): EmbeddedFile[] {
-  const files: EmbeddedFile[] = [];
+function listEmbeddedFiles(directory: string, urlPrefix = ''): EmbeddedFile[] {
+  const files: EmbeddedFile[] = []
   const entries = fs
     .readdirSync(directory, { withFileTypes: true })
-    .sort((left, right) => left.name.localeCompare(right.name));
+    .toSorted((left, right) => left.name.localeCompare(right.name))
   for (const entry of entries) {
-    const diskPath = path.join(directory, entry.name);
-    const urlPath = `${urlPrefix}/${entry.name}`;
+    const diskPath = path.join(directory, entry.name)
+    const urlPath = `${urlPrefix}/${entry.name}`
     if (entry.isDirectory()) {
-      files.push(...listEmbeddedFiles(diskPath, urlPath));
+      files.push(...listEmbeddedFiles(diskPath, urlPath))
     } else if (entry.isFile()) {
-      files.push({ urlPath, diskPath });
+      files.push({ urlPath, diskPath })
     }
   }
-  return files;
+  return files
 }
 
 /**
@@ -198,54 +205,54 @@ function listEmbeddedFiles(directory: string, urlPrefix = ""): EmbeddedFile[] {
  */
 function createEmbeddedAssetsPlugin(assetsRoot: string): BunPlugin {
   return {
-    name: "embedded-assets",
+    name: 'embedded-assets',
     setup(build) {
       build.onResolve({ filter: /^virtual:embedded-assets$/ }, () => ({
         path: VIRTUAL_ASSETS_ID,
-        namespace: "embedded-assets",
-      }));
-      build.onLoad({ filter: /.*/, namespace: "embedded-assets" }, () => {
-        const files = listEmbeddedFiles(assetsRoot);
+        namespace: 'embedded-assets',
+      }))
+      build.onLoad({ filter: /.*/, namespace: 'embedded-assets' }, () => {
+        const files = listEmbeddedFiles(assetsRoot)
         const lines = files.map(
           (file, index) =>
             `import asset${index} from ${JSON.stringify(file.diskPath)} with { type: "file" };`,
-        );
-        lines.push("export const embeddedAssets = {");
+        )
+        lines.push('export const embeddedAssets = {')
         files.forEach((file, index) => {
-          lines.push(`  ${JSON.stringify(file.urlPath)}: asset${index},`);
-        });
-        lines.push("};");
-        return { contents: lines.join("\n"), loader: "js", resolveDir: root };
-      });
+          lines.push(`  ${JSON.stringify(file.urlPath)}: asset${index},`)
+        })
+        lines.push('};')
+        return { contents: lines.join('\n'), loader: 'js', resolveDir: root }
+      })
     },
-  };
+  }
 }
 
 function outputPathFor(target: Target): string {
-  const suffix = target.slice("bun-".length);
+  const suffix = target.slice('bun-'.length)
   // 只有 Windows 需要 .exe 后缀，其它平台保持无后缀的可执行文件。
-  const extension = target.startsWith("bun-windows") ? ".exe" : "";
-  return path.join(releaseDir, `${pkg.name}-${suffix}${extension}`);
+  const extension = target.startsWith('bun-windows') ? '.exe' : ''
+  return path.join(releaseDir, `${pkg.name}-${suffix}${extension}`)
 }
 
 async function compileTarget(target: Target, options: BuildOptions): Promise<void> {
-  const outfile = outputPathFor(target);
-  fs.mkdirSync(path.dirname(outfile), { recursive: true });
+  const outfile = outputPathFor(target)
+  fs.mkdirSync(path.dirname(outfile), { recursive: true })
 
-  const canSetWindowsMetadata = process.platform === "win32" && target.startsWith("bun-windows");
+  const canSetWindowsMetadata = process.platform === 'win32' && target.startsWith('bun-windows')
   // Bun 1.5 的 AOT 只能编译当前运行平台；交叉编译目标仍然启用 trim，只是不带 AOT。
-  const canUseAot = options.trim && target === hostPlatformTarget();
-  console.log(`→ 打包 ${target} → ${path.relative(root, outfile)}`);
-  const startedAt = performance.now();
+  const canUseAot = options.trim && target === hostPlatformTarget()
+  console.log(`→ 打包 ${target} → ${path.relative(root, outfile)}`)
+  const startedAt = performance.now()
 
   const executableSize = {
     minify: true as const,
-    sourcemap: "none" as const,
+    sourcemap: 'none' as const,
     plugins: [createEmbeddedAssetsPlugin(stagingDir)],
     define: { __APP_VERSION__: JSON.stringify(pkg.version) },
-  };
+  }
 
-  let result: Awaited<ReturnType<typeof Bun.build>>;
+  let result: Awaited<ReturnType<typeof Bun.build>>
   try {
     result = await Bun.build({
       ...executableSize,
@@ -264,75 +271,74 @@ async function compileTarget(target: Target, options: BuildOptions): Promise<voi
         ...(canSetWindowsMetadata
           ? {
               windows: {
-                title: "披肩铺",
+                title: '披肩铺',
                 description: pkg.description,
                 version: pkg.version,
               },
             }
           : {}),
       },
-    });
+    })
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = error instanceof Error ? error.message : String(error)
     if (/EPERM|EBUSY|EACCES/i.test(message)) {
       fail(
         `无法写入 ${path.relative(root, outfile)}：文件可能正在运行。\n请先关闭正在运行的披肩铺窗口，再重新运行打包命令。`,
-      );
+      )
     }
-    throw error;
+    throw error
   }
 
   if (!result.success) {
-    for (const log of result.logs) console.error(log);
-    fail(`打包 ${target} 失败。`);
+    for (const log of result.logs) console.error(log)
+    fail(`打包 ${target} 失败。`)
   }
 
-  const size = fs.statSync(outfile).size;
-  const seconds = ((performance.now() - startedAt) / 1000).toFixed(1);
-  console.log(`  ✓ ${outfile}（${(size / 1024 / 1024).toFixed(1)} MB，用时 ${seconds} s）`);
+  const size = fs.statSync(outfile).size
+  const seconds = ((performance.now() - startedAt) / 1000).toFixed(1)
+  console.log(`  ✓ ${outfile}（${(size / 1024 / 1024).toFixed(1)} MB，用时 ${seconds} s）`)
 }
 
 async function main(): Promise<void> {
-  ensureBunVersion();
-  const options = parseArgs(process.argv.slice(2));
+  ensureBunVersion()
+  const options = parseArgs(process.argv.slice(2))
 
-  if (!options.skipWebBuild) runWebBuild();
-  if (!fs.existsSync(path.join(distDir, "index.html"))) {
-    fail("dist/index.html 不存在，请先运行 bun run build 或去掉 --skip-web-build。");
+  if (!options.skipWebBuild) runWebBuild()
+  if (!fs.existsSync(path.join(distDir, 'index.html'))) {
+    fail('dist/index.html 不存在，请先运行 bun run build 或去掉 --skip-web-build。')
   }
 
-  const mb = (bytes: number): string => (bytes / 1024 / 1024).toFixed(2);
   if (options.fontSubset) {
-    console.log("→ 优化前端资源（字体子集化）…");
+    console.log('→ 优化前端资源（字体子集化）…')
     const summary = await optimizeDistAssets({
       projectRoot: root,
       sourceDist: distDir,
       outputDist: stagingDir,
-    });
+    })
     console.log(
       `  资源：${summary.originalFiles} 个文件 / ${mb(summary.originalBytes)} MB → ${summary.files} 个文件 / ${mb(summary.bytes)} MB`,
-    );
+    )
     console.log(
       `  字体：保留 ${summary.fontBlocksKept} 个分片、移除 ${summary.fontBlocksDropped} 个未用分片；子集后 ${mb(summary.fontBytesAfter)} MB（原 ${mb(summary.fontBytesBefore)} MB）`,
-    );
+    )
     console.log(
       `  CSS：${(summary.cssBytesBefore / 1024).toFixed(1)} KB → ${(summary.cssBytesAfter / 1024).toFixed(1)} KB`,
-    );
+    )
   } else {
-    fs.rmSync(stagingDir, { recursive: true, force: true });
-    fs.cpSync(distDir, stagingDir, { recursive: true });
+    fs.rmSync(stagingDir, { recursive: true, force: true })
+    fs.cpSync(distDir, stagingDir, { recursive: true })
   }
 
-  const staged = listEmbeddedFiles(stagingDir);
-  const stagedBytes = staged.reduce((total, file) => total + fs.statSync(file.diskPath).size, 0);
-  console.log(`→ 内嵌前端资源：${staged.length} 个文件，共 ${mb(stagedBytes)} MB`);
+  const staged = listEmbeddedFiles(stagingDir)
+  const stagedBytes = staged.reduce((total, file) => total + fs.statSync(file.diskPath).size, 0)
+  console.log(`→ 内嵌前端资源：${staged.length} 个文件，共 ${mb(stagedBytes)} MB`)
 
   for (const target of options.targets) {
-    await compileTarget(target, options);
+    await compileTarget(target, options)
   }
 
-  fs.rmSync(stagingDir, { recursive: true, force: true });
-  console.log("全部完成。把 release/ 里的可执行文件单独发给用户即可运行。");
+  fs.rmSync(stagingDir, { recursive: true, force: true })
+  console.log('全部完成。把 release/ 里的可执行文件单独发给用户即可运行。')
 }
 
-await main();
+await main()

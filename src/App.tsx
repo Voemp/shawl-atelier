@@ -1,34 +1,34 @@
-import { Show, createMemo, createSignal, onSettled } from 'solid-js';
-import { AssetSlot } from './components/AssetSlot';
-import { CapeGallery } from './components/CapeGallery';
-import { ExportPanel } from './components/ExportPanel';
-import { SiteHeader } from './components/SiteHeader';
-import { StagePanel } from './components/StagePanel';
-import { IconCheck, IconInfo } from './components/icons';
-import { composeShawl } from './core/compose';
-import type { AssetKind } from './core/contracts';
-import { normalizeOutputStem, stripPngExtension, suggestOutputStem } from './core/filename';
+import { Show, createMemo, createSignal, onSettled } from 'solid-js'
+import { AssetSlot } from './components/AssetSlot'
+import { CapeGallery } from './components/CapeGallery'
+import { ExportPanel } from './components/ExportPanel'
+import { SiteHeader } from './components/SiteHeader'
+import { StagePanel } from './components/StagePanel'
+import { IconCheck, IconInfo } from './components/icons'
+import { composeShawl } from './core/compose'
+import type { AssetKind } from './core/contracts'
+import { normalizeOutputStem, stripPngExtension, suggestOutputStem } from './core/filename'
 import {
   BUILTIN_CAPES,
   BUILTIN_SKIN,
   DEFAULT_CAPE_ID,
   type BuiltinCapePreset,
-} from './core/presets';
-import type { RasterImage } from './core/raster';
-import { fetchAsset, parseAssetFile, type AssetParseResult } from './lib/assets';
-import { downloadBlob, rasterToCanvas, rasterToPngBlob } from './lib/dom';
+} from './core/presets'
+import type { RasterImage } from './core/raster'
+import { fetchAsset, parseAssetFile, type AssetParseResult } from './lib/assets'
+import { downloadBlob, rasterToCanvas, rasterToPngBlob } from './lib/dom'
 import type {
   Asset,
   DownloadStatus,
   PreviewVersion,
   SlotState,
   WorkspaceSlots,
-} from './model/workspace';
+} from './model/workspace'
 
-let uploadSequence = 0;
+let uploadSequence = 0
 
 function defaultCapePreset(): BuiltinCapePreset {
-  return BUILTIN_CAPES.find((cape) => cape.id === DEFAULT_CAPE_ID) ?? BUILTIN_CAPES[0];
+  return BUILTIN_CAPES.find((cape) => cape.id === DEFAULT_CAPE_ID) ?? BUILTIN_CAPES[0]
 }
 
 function createAsset(
@@ -38,7 +38,7 @@ function createAsset(
   fileName: string,
   builtinId: string | null,
 ): Asset {
-  const id = builtinId ? `builtin:${kind}:${builtinId}` : `upload:${kind}:${(uploadSequence += 1)}`;
+  const id = builtinId ? `builtin:${kind}:${builtinId}` : `upload:${kind}:${(uploadSequence += 1)}`
   return {
     id,
     kind,
@@ -47,13 +47,13 @@ function createAsset(
     image,
     previewUrl: rasterToCanvas(image).toDataURL('image/png'),
     builtinId,
-  };
+  }
 }
 
 const INITIAL_SLOTS: WorkspaceSlots = {
   skin: { asset: null, pending: true, error: null },
   cape: { asset: null, pending: true, error: null },
-};
+}
 
 function StagePlaceholder(props: { hasError: boolean }) {
   return (
@@ -71,7 +71,9 @@ function StagePlaceholder(props: { hasError: boolean }) {
                 aria-hidden="true"
               />
               <strong class="text-base">正在准备试穿台</strong>
-              <span class="max-w-[30em] text-[12.5px] leading-[1.7] text-muted">示例皮肤马上就好。</span>
+              <span class="max-w-[30em] text-[12.5px] leading-[1.7] text-muted">
+                示例皮肤马上就好。
+              </span>
             </>
           }
         >
@@ -82,80 +84,80 @@ function StagePlaceholder(props: { hasError: boolean }) {
         </Show>
       </div>
     </section>
-  );
+  )
 }
 
 export default function App() {
-  const [slots, setSlots] = createSignal<WorkspaceSlots>(INITIAL_SLOTS);
-  const [previewVersion, setPreviewVersion] = createSignal<PreviewVersion>('result');
-  const [stemEdit, setStemEdit] = createSignal<string | null>(null);
-  const [downloadStatus, setDownloadStatus] = createSignal<DownloadStatus>('idle');
-  const [downloadError, setDownloadError] = createSignal<string | null>(null);
+  const [slots, setSlots] = createSignal<WorkspaceSlots>(INITIAL_SLOTS)
+  const [previewVersion, setPreviewVersion] = createSignal<PreviewVersion>('result')
+  const [stemEdit, setStemEdit] = createSignal<string | null>(null)
+  const [downloadStatus, setDownloadStatus] = createSignal<DownloadStatus>('idle')
+  const [downloadError, setDownloadError] = createSignal<string | null>(null)
 
-  const requestIds = { skin: 0, cape: 0 };
-  let downloadTimer: number | undefined;
+  const requestIds = { skin: 0, cape: 0 }
+  let downloadTimer: number | undefined
 
-  const skinAsset = createMemo(() => slots().skin.asset);
-  const capeAsset = createMemo(() => slots().cape.asset);
-  const pendingAny = createMemo(() => slots().skin.pending || slots().cape.pending);
+  const skinAsset = createMemo(() => slots().skin.asset)
+  const capeAsset = createMemo(() => slots().cape.asset)
+  const pendingAny = createMemo(() => slots().skin.pending || slots().cape.pending)
 
   const composition = createMemo(() => {
-    const skin = skinAsset();
-    const cape = capeAsset();
-    return skin && cape ? composeShawl(skin.image, cape.image) : null;
-  });
+    const skin = skinAsset()
+    const cape = capeAsset()
+    return skin && cape ? composeShawl(skin.image, cape.image) : null
+  })
 
   const stageData = createMemo(() => {
-    const skin = skinAsset();
-    const cape = capeAsset();
-    const composed = composition();
-    if (!skin || !cape || !composed) return null;
-    return { skin, cape, composition: composed };
-  });
+    const skin = skinAsset()
+    const cape = capeAsset()
+    const composed = composition()
+    if (!skin || !cape || !composed) return null
+    return { skin, cape, composition: composed }
+  })
 
   const suggestedStem = createMemo(() => {
-    const skin = skinAsset();
-    const cape = capeAsset();
-    return skin && cape ? suggestOutputStem(skin.fileName, cape.fileName) : '';
-  });
+    const skin = skinAsset()
+    const cape = capeAsset()
+    return skin && cape ? suggestOutputStem(skin.fileName, cape.fileName) : ''
+  })
 
-  const outputStem = createMemo(() => stemEdit() ?? suggestedStem());
+  const outputStem = createMemo(() => stemEdit() ?? suggestedStem())
 
-  const ready = createMemo(() => Boolean(stageData() && !pendingAny()));
+  const ready = createMemo(() => Boolean(stageData() && !pendingAny()))
   const isExamplePair = createMemo(() => {
-    const current = slots();
+    const current = slots()
     return (
       current.skin.asset?.builtinId === BUILTIN_SKIN.id &&
       current.cape.asset?.builtinId === DEFAULT_CAPE_ID &&
       !current.skin.error &&
       !current.cape.error
-    );
-  });
-  const hasLoadError = createMemo(() => Boolean(slots().skin.error || slots().cape.error));
+    )
+  })
+  const hasLoadError = createMemo(() => Boolean(slots().skin.error || slots().cape.error))
 
   const updateSlot = (kind: AssetKind, next: (slot: SlotState) => SlotState) => {
-    setSlots((previous) => ({ ...previous, [kind]: next(previous[kind]) }));
-  };
+    setSlots((previous) => ({ ...previous, [kind]: next(previous[kind]) }))
+  }
 
   const beginRequest = (kind: AssetKind): number => {
-    requestIds[kind] += 1;
-    const requestId = requestIds[kind];
-    updateSlot(kind, (slot) => ({ ...slot, pending: true, error: null }));
-    return requestId;
-  };
+    requestIds[kind] += 1
+    const requestId = requestIds[kind]
+    updateSlot(kind, (slot) => ({ ...slot, pending: true, error: null }))
+    return requestId
+  }
 
   const clearDownloadTimer = () => {
     if (downloadTimer !== undefined) {
-      window.clearTimeout(downloadTimer);
-      downloadTimer = undefined;
+      window.clearTimeout(downloadTimer)
+      downloadTimer = undefined
     }
-  };
+  }
 
   const resetExportFeedback = () => {
-    clearDownloadTimer();
-    setDownloadStatus('idle');
-    setDownloadError(null);
-  };
+    clearDownloadTimer()
+    setDownloadStatus('idle')
+    setDownloadError(null)
+  }
 
   const commitResult = (
     kind: AssetKind,
@@ -163,17 +165,17 @@ export default function App() {
     result: AssetParseResult,
     makeAsset: (image: RasterImage) => Asset,
   ) => {
-    if (requestIds[kind] !== requestId) return;
+    if (requestIds[kind] !== requestId) return
     if (result.ok) {
-      const asset = makeAsset(result.image);
-      updateSlot(kind, () => ({ asset, pending: false, error: null }));
-      setPreviewVersion('result');
-      setStemEdit(null);
-      resetExportFeedback();
+      const asset = makeAsset(result.image)
+      updateSlot(kind, () => ({ asset, pending: false, error: null }))
+      setPreviewVersion('result')
+      setStemEdit(null)
+      resetExportFeedback()
     } else {
-      updateSlot(kind, (slot) => ({ ...slot, pending: false, error: result.error }));
+      updateSlot(kind, (slot) => ({ ...slot, pending: false, error: result.error }))
     }
-  };
+  }
 
   const commitBuiltin = (
     kind: AssetKind,
@@ -183,93 +185,93 @@ export default function App() {
   ) => {
     commitResult(kind, requestId, result, (image) =>
       createAsset(kind, image, preset.name, preset.fileName, preset.id),
-    );
-  };
+    )
+  }
 
   onSettled(() => {
-    let cancelled = false;
-    const capePreset = defaultCapePreset();
-    const skinRequest = (requestIds.skin += 1);
-    const capeRequest = (requestIds.cape += 1);
+    let cancelled = false
+    const capePreset = defaultCapePreset()
+    const skinRequest = (requestIds.skin += 1)
+    const capeRequest = (requestIds.cape += 1)
 
     void Promise.all([
       fetchAsset('skin', BUILTIN_SKIN.url),
       fetchAsset('cape', capePreset.url),
     ]).then(([skinResult, capeResult]) => {
-      if (cancelled) return;
-      commitBuiltin('skin', skinRequest, skinResult, BUILTIN_SKIN);
-      commitBuiltin('cape', capeRequest, capeResult, capePreset);
-    });
+      if (cancelled) return
+      commitBuiltin('skin', skinRequest, skinResult, BUILTIN_SKIN)
+      commitBuiltin('cape', capeRequest, capeResult, capePreset)
+    })
 
     return () => {
-      cancelled = true;
-      clearDownloadTimer();
-    };
-  });
+      cancelled = true
+      clearDownloadTimer()
+    }
+  })
 
   const loadBuiltinCape = async (preset: BuiltinCapePreset) => {
-    const requestId = beginRequest('cape');
-    const result = await fetchAsset('cape', preset.url);
-    commitBuiltin('cape', requestId, result, preset);
-  };
+    const requestId = beginRequest('cape')
+    const result = await fetchAsset('cape', preset.url)
+    commitBuiltin('cape', requestId, result, preset)
+  }
 
   const pickFile = async (kind: AssetKind, file: File) => {
-    const requestId = beginRequest(kind);
-    const result = await parseAssetFile(kind, file);
-    const label = stripPngExtension(file.name) || file.name;
+    const requestId = beginRequest(kind)
+    const result = await parseAssetFile(kind, file)
+    const label = stripPngExtension(file.name) || file.name
     commitResult(kind, requestId, result, (image) =>
       createAsset(kind, image, label, file.name, null),
-    );
-  };
+    )
+  }
 
   const resetExamples = async () => {
-    const capePreset = defaultCapePreset();
-    setPreviewVersion('result');
-    resetExportFeedback();
+    const capePreset = defaultCapePreset()
+    setPreviewVersion('result')
+    resetExportFeedback()
 
-    const skinRequest = beginRequest('skin');
-    const capeRequest = beginRequest('cape');
+    const skinRequest = beginRequest('skin')
+    const capeRequest = beginRequest('cape')
     const [skinResult, capeResult] = await Promise.all([
       fetchAsset('skin', BUILTIN_SKIN.url),
       fetchAsset('cape', capePreset.url),
-    ]);
-    commitBuiltin('skin', skinRequest, skinResult, BUILTIN_SKIN);
-    commitBuiltin('cape', capeRequest, capeResult, capePreset);
-  };
+    ])
+    commitBuiltin('skin', skinRequest, skinResult, BUILTIN_SKIN)
+    commitBuiltin('cape', capeRequest, capeResult, capePreset)
+  }
 
   const changeOutputStem = (value: string) => {
-    resetExportFeedback();
-    setStemEdit(value);
-  };
+    resetExportFeedback()
+    setStemEdit(value)
+  }
 
   const normalizeStem = () => {
-    setStemEdit(normalizeOutputStem(outputStem(), suggestedStem() || 'Skin_WithCape'));
-  };
+    setStemEdit(normalizeOutputStem(outputStem(), suggestedStem() || 'Skin_WithCape'))
+  }
 
   const downloadSkin = () => {
-    const current = stageData();
-    if (!current || pendingAny()) return;
+    const current = stageData()
+    if (!current || pendingAny()) return
 
-    const fallback = suggestedStem() || 'Skin_WithCape';
-    const stem = normalizeOutputStem(outputStem(), fallback);
-    setStemEdit(stem);
+    const fallback = suggestedStem() || 'Skin_WithCape'
+    const stem = normalizeOutputStem(outputStem(), fallback)
+    setStemEdit(stem)
 
     try {
-      const blob = rasterToPngBlob(current.composition.image);
-      downloadBlob(blob, `${stem}.png`);
-      setDownloadError(null);
-      setDownloadStatus('saved');
-      clearDownloadTimer();
+      const blob = rasterToPngBlob(current.composition.image)
+      downloadBlob(blob, `${stem}.png`)
+      setDownloadError(null)
+      setDownloadStatus('saved')
+      clearDownloadTimer()
       downloadTimer = window.setTimeout(() => {
-        setDownloadStatus('idle');
-        downloadTimer = undefined;
-      }, 2400);
+        setDownloadStatus('idle')
+        downloadTimer = undefined
+      }, 2400)
     } catch (error) {
-      console.error('导出皮肤失败', error);
-      setDownloadStatus('error');
-      setDownloadError('导出失败，请再试一次。');
+      console.error('导出皮肤失败', error)
+      setDownloadStatus('error')
+      setDownloadError('导出失败，请再试一次。')
     }
-  };
+  }
 
   return (
     <div class="mx-auto flex min-h-screen w-full max-w-[1520px] flex-col px-7 max-[1260px]:px-[22px] max-[1120px]:max-w-[980px] max-[720px]:max-w-none max-[720px]:px-3.5">
@@ -325,7 +327,8 @@ export default function App() {
           <p class="mt-auto flex items-start gap-2 border-t border-dashed border-line-strong pt-3.5 text-[11.5px] leading-[1.65] text-muted max-[1120px]:col-span-full max-[1120px]:mt-[18px] max-[720px]:mt-[18px] max-[720px]:pt-[13px]">
             <IconInfo class="mt-0.5 size-3.5 flex-shrink-0 text-sakura-600" />
             <span>
-              披肩图层是 64×64 透明底 PNG，像素位置与皮肤对齐。原版 64×32 披肩材质需要先转换成这种图层。
+              披肩图层是 64×64 透明底 PNG，像素位置与皮肤对齐。原版 64×32
+              披肩材质需要先转换成这种图层。
             </span>
           </p>
         </section>
@@ -367,8 +370,10 @@ export default function App() {
           </span>
           示例核对：Skin_Squint + SakuraCape 与示例成品 151 / 151 像素一致
         </span>
-        <span class="tracking-[0.01em]">合成规则：透明像素保留 · 半透明按 alpha 混合 · 不透明直接覆盖</span>
+        <span class="tracking-[0.01em]">
+          合成规则：透明像素保留 · 半透明按 alpha 混合 · 不透明直接覆盖
+        </span>
       </footer>
     </div>
-  );
+  )
 }

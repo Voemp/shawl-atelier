@@ -1,182 +1,201 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
-import { parseAssetBytes } from '../src/lib/assets';
-import { decodePngRaster, encodePngRaster } from '../src/lib/png';
-import { composeShawl } from '../src/core/compose';
-import { validateAsset } from '../src/core/contracts';
-import { normalizeOutputStem, suggestOutputStem } from '../src/core/filename';
-import type { RasterImage } from '../src/core/raster';
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+import { parseAssetBytes } from '../src/lib/assets'
+import { decodePngRaster, encodePngRaster } from '../src/lib/png'
+import { composeShawl } from '../src/core/compose'
+import { validateAsset } from '../src/core/contracts'
+import { normalizeOutputStem, suggestOutputStem } from '../src/core/filename'
+import type { RasterImage } from '../src/core/raster'
 
 function fixture(relativePath: string): Uint8Array {
-  return new Uint8Array(readFileSync(fileURLToPath(new URL(relativePath, import.meta.url))));
+  return new Uint8Array(readFileSync(fileURLToPath(new URL(relativePath, import.meta.url))))
 }
 
 function imageOf(width: number, height: number, pixels: number[][]): RasterImage {
-  return { width, height, data: new Uint8ClampedArray(pixels.flat()) };
+  return { width, height, data: new Uint8ClampedArray(pixels.flat()) }
 }
 
 function expectPixels(actual: Uint8ClampedArray, expected: number[][]): void {
-  expect(Array.from(actual)).toEqual(expected.flat());
+  expect(Array.from(actual)).toEqual(expected.flat())
+}
+
+function blank(width: number, height: number): RasterImage {
+  return {
+    width,
+    height,
+    data: new Uint8ClampedArray(width * height * 4),
+  }
+}
+
+function visible(width: number, height: number): RasterImage {
+  const image = blank(width, height)
+  image.data[3] = 255
+  return image
 }
 
 describe('composeShawl', () => {
   it('reproduces the supplied Sakura example pixel for pixel', () => {
-    const skin = decodePngRaster(fixture('../src/assets/examples/Skin_Squint.png'));
-    const cape = decodePngRaster(fixture('../src/assets/examples/SakuraCape.png'));
-    const expected = decodePngRaster(fixture('./fixtures/Skin_SakuraCape.expected.png'));
+    const skin = decodePngRaster(fixture('../src/assets/examples/Skin_Squint.png'))
+    const cape = decodePngRaster(fixture('../src/assets/examples/SakuraCape.png'))
+    const expected = decodePngRaster(fixture('./fixtures/Skin_SakuraCape.expected.png'))
 
-    const result = composeShawl(skin, cape);
+    const result = composeShawl(skin, cape)
 
-    expect(result.image.width).toBe(64);
-    expect(result.image.height).toBe(64);
-    expect(Array.from(result.image.data)).toEqual(Array.from(expected.data));
+    expect(result.image.width).toBe(64)
+    expect(result.image.height).toBe(64)
+    expect(Array.from(result.image.data)).toEqual(Array.from(expected.data))
     expect(result.stats).toMatchObject({
       totalPixels: 4096,
       appliedPixels: 151,
       opaquePixels: 151,
       translucentPixels: 0,
       changedPixels: 151,
-    });
-    expect(result.stats.coverage).toBeCloseTo(151 / 4096, 10);
-  });
+    })
+    expect(result.stats.coverage).toBeCloseTo(151 / 4096, 10)
+  })
 
   it.each([
     ['VanillaCape.png', 'Skin_VanillaCape.expected.png', 353],
     ['TikTokCape.png', 'Skin_TikTokCape.expected.png', 325],
   ])('matches the supplied %s result pixel for pixel', (capeFile, expectedFile, capePixels) => {
-    const skin = decodePngRaster(fixture('../src/assets/examples/Skin_Squint.png'));
-    const cape = decodePngRaster(fixture(`../src/assets/examples/${capeFile}`));
-    const expected = decodePngRaster(fixture(`./fixtures/${expectedFile}`));
+    const skin = decodePngRaster(fixture('../src/assets/examples/Skin_Squint.png'))
+    const cape = decodePngRaster(fixture(`../src/assets/examples/${capeFile}`))
+    const expected = decodePngRaster(fixture(`./fixtures/${expectedFile}`))
 
-    const result = composeShawl(skin, cape);
+    const result = composeShawl(skin, cape)
 
-    expect(Array.from(result.image.data)).toEqual(Array.from(expected.data));
+    expect(Array.from(result.image.data)).toEqual(Array.from(expected.data))
     expect(result.stats).toMatchObject({
       appliedPixels: capePixels,
       changedPixels: capePixels,
-    });
-  });
+    })
+  })
 
   it('keeps transparent cape pixels, replaces opaque pixels, and blends translucent pixels', () => {
     const skin: RasterImage = {
       width: 2,
       height: 2,
-      data: new Uint8ClampedArray([
-        10, 20, 30, 255,
-        10, 20, 30, 255,
-        7, 8, 9, 0,
-        10, 20, 30, 128,
-      ]),
-    };
+      data: new Uint8ClampedArray([10, 20, 30, 255, 10, 20, 30, 255, 7, 8, 9, 0, 10, 20, 30, 128]),
+    }
     const cape: RasterImage = {
       width: 2,
       height: 2,
       data: new Uint8ClampedArray([
-        0, 0, 0, 0,
-        100, 150, 200, 128,
-        250, 240, 230, 255,
-        100, 200, 40, 64,
+        0, 0, 0, 0, 100, 150, 200, 128, 250, 240, 230, 255, 100, 200, 40, 64,
       ]),
-    };
+    }
 
-    const result = composeShawl(skin, cape);
+    const result = composeShawl(skin, cape)
 
     expectPixels(result.image.data, [
       [10, 20, 30, 255],
       [55, 85, 115, 255],
       [250, 240, 230, 255],
       [46, 92, 34, 160],
-    ]);
+    ])
     expect(result.stats).toMatchObject({
       appliedPixels: 3,
       opaquePixels: 1,
       translucentPixels: 2,
       changedPixels: 3,
-    });
-  });
+    })
+  })
 
   it('reports unchanged pixels accurately when the cape repeats the skin', () => {
-    const skin = imageOf(2, 2, [[10, 20, 30, 255], [0, 0, 0, 0], [40, 50, 60, 255], [70, 80, 90, 255]]);
-    const cape = imageOf(2, 2, [[10, 20, 30, 255], [0, 0, 0, 0], [0, 0, 0, 0], [70, 80, 90, 128]]);
+    const skin = imageOf(2, 2, [
+      [10, 20, 30, 255],
+      [0, 0, 0, 0],
+      [40, 50, 60, 255],
+      [70, 80, 90, 255],
+    ])
+    const cape = imageOf(2, 2, [
+      [10, 20, 30, 255],
+      [0, 0, 0, 0],
+      [0, 0, 0, 0],
+      [70, 80, 90, 128],
+    ])
 
-    const result = composeShawl(skin, cape);
+    const result = composeShawl(skin, cape)
 
-    expectPixels(result.image.data, [[10, 20, 30, 255], [0, 0, 0, 0], [40, 50, 60, 255], [70, 80, 90, 255]]);
-    expect(result.stats).toMatchObject({ appliedPixels: 2, changedPixels: 0 });
-  });
+    expectPixels(result.image.data, [
+      [10, 20, 30, 255],
+      [0, 0, 0, 0],
+      [40, 50, 60, 255],
+      [70, 80, 90, 255],
+    ])
+    expect(result.stats).toMatchObject({ appliedPixels: 2, changedPixels: 0 })
+  })
 
   it('scales a 64px cape layer onto an HD skin with nearest-neighbour pixels', () => {
-    const capeData = new Uint8ClampedArray(64 * 64 * 4);
-    capeData.set([200, 100, 50, 255], (0 * 64 + 1) * 4);
-    const cape: RasterImage = { width: 64, height: 64, data: capeData };
+    const capeData = new Uint8ClampedArray(64 * 64 * 4)
+    // 披肩像素 (1, 0)
+    capeData.set([200, 100, 50, 255], 4)
+    const cape: RasterImage = { width: 64, height: 64, data: capeData }
     const skin: RasterImage = {
       width: 128,
       height: 128,
       data: new Uint8ClampedArray(128 * 128 * 4).fill(11),
-    };
-    for (let i = 3; i < skin.data.length; i += 4) skin.data[i] = 255;
+    }
+    for (let i = 3; i < skin.data.length; i += 4) skin.data[i] = 255
 
-    const result = composeShawl(skin, cape);
+    const result = composeShawl(skin, cape)
 
-    expect(result.stats).toMatchObject({ width: 128, height: 128, appliedPixels: 4, changedPixels: 4 });
-    expect(Array.from(result.image.data.subarray((0 * 128 + 2) * 4, (0 * 128 + 2) * 4 + 4))).toEqual([200, 100, 50, 255]);
-    expect(Array.from(result.image.data.subarray((1 * 128 + 3) * 4, (1 * 128 + 3) * 4 + 4))).toEqual([200, 100, 50, 255]);
-    expect(Array.from(result.image.data.subarray((0 * 128 + 4) * 4, (0 * 128 + 4) * 4 + 4))).toEqual([11, 11, 11, 255]);
-  });
-});
+    expect(result.stats).toMatchObject({
+      width: 128,
+      height: 128,
+      appliedPixels: 4,
+      changedPixels: 4,
+    })
+    // 放大两倍后覆盖 (2, 0)、(3, 0)、(2, 1)、(3, 1) 四个像素
+    expect(Array.from(result.image.data.subarray(2 * 4, 2 * 4 + 4))).toEqual([200, 100, 50, 255])
+    expect(Array.from(result.image.data.subarray((128 + 3) * 4, (128 + 3) * 4 + 4))).toEqual([
+      200, 100, 50, 255,
+    ])
+    expect(Array.from(result.image.data.subarray(4 * 4, 4 * 4 + 4))).toEqual([11, 11, 11, 255])
+  })
+})
 
 describe('asset validation', () => {
-  const blank = (width: number, height: number): RasterImage => ({
-    width,
-    height,
-    data: new Uint8ClampedArray(width * height * 4),
-  });
-  const visible = (width: number, height: number): RasterImage => {
-    const image = blank(width, height);
-    image.data[3] = 255;
-    return image;
-  };
-
   it('accepts 64×64 and HD square textures', () => {
-    expect(validateAsset('skin', blank(64, 64))).toBeNull();
-    expect(validateAsset('skin', blank(128, 128))).toBeNull();
-    expect(validateAsset('cape', visible(64, 64))).toBeNull();
-    expect(validateAsset('cape', visible(128, 128))).toBeNull();
-  });
+    expect(validateAsset('skin', blank(64, 64))).toBeNull()
+    expect(validateAsset('skin', blank(128, 128))).toBeNull()
+    expect(validateAsset('cape', visible(64, 64))).toBeNull()
+    expect(validateAsset('cape', visible(128, 128))).toBeNull()
+  })
 
   it('rejects a 64×32 skin with a skin-specific message', () => {
-    expect(validateAsset('skin', blank(64, 32))?.code).toBe('skin-dimensions');
-  });
+    expect(validateAsset('skin', blank(64, 32))?.code).toBe('skin-dimensions')
+  })
 
   it('explains that a 64×32 cape is the wrong format', () => {
-    expect(validateAsset('cape', blank(64, 32))?.code).toBe('legacy-cape');
-  });
+    expect(validateAsset('cape', blank(64, 32))?.code).toBe('legacy-cape')
+  })
 
   it('rejects empty or non-square cape layers', () => {
-    expect(validateAsset('cape', blank(64, 64))?.code).toBe('empty-cape');
-    const nonSquare = visible(96, 96);
-    expect(validateAsset('cape', nonSquare)?.code).toBe('cape-dimensions');
-  });
+    expect(validateAsset('cape', blank(64, 64))?.code).toBe('empty-cape')
+    const nonSquare = visible(96, 96)
+    expect(validateAsset('cape', nonSquare)?.code).toBe('cape-dimensions')
+  })
 
   it('rejects HD textures beyond the 1024px limit', () => {
-    expect(validateAsset('skin', blank(2048, 2048))?.code).toBe('skin-dimensions');
-    expect(validateAsset('cape', visible(2048, 2048))?.code).toBe('cape-dimensions');
-    expect(validateAsset('cape', visible(1024, 1024))).toBeNull();
-  });
+    expect(validateAsset('skin', blank(2048, 2048))?.code).toBe('skin-dimensions')
+    expect(validateAsset('cape', visible(2048, 2048))?.code).toBe('cape-dimensions')
+    expect(validateAsset('cape', visible(1024, 1024))).toBeNull()
+  })
 
   it('turns corrupt or non-PNG bytes into an invalid-png result', () => {
     expect(parseAssetBytes('skin', new Uint8Array([1, 2, 3, 4]))).toMatchObject({
       ok: false,
       error: { code: 'invalid-png' },
-    });
-    const truncated = fixture('../src/assets/examples/Skin_Squint.png').slice(0, 80);
+    })
+    const truncated = fixture('../src/assets/examples/Skin_Squint.png').slice(0, 80)
     expect(parseAssetBytes('skin', truncated)).toMatchObject({
       ok: false,
       error: { code: 'invalid-png' },
-    });
-  });
-});
+    })
+  })
+})
 
 describe('PNG boundary', () => {
   it('round-trips RGBA pixels including hidden colour under zero alpha', () => {
@@ -184,24 +203,24 @@ describe('PNG boundary', () => {
       width: 2,
       height: 1,
       data: new Uint8ClampedArray([12, 34, 56, 0, 200, 100, 50, 128]),
-    };
+    }
 
-    const decoded = decodePngRaster(encodePngRaster(source));
+    const decoded = decodePngRaster(encodePngRaster(source))
 
-    expect(decoded.width).toBe(2);
-    expect(decoded.height).toBe(1);
-    expect(Array.from(decoded.data)).toEqual(Array.from(source.data));
-  });
-});
+    expect(decoded.width).toBe(2)
+    expect(decoded.height).toBe(1)
+    expect(Array.from(decoded.data)).toEqual(Array.from(source.data))
+  })
+})
 
 describe('output file names', () => {
   it('follows the supplied Skin_ naming pattern', () => {
-    expect(suggestOutputStem('Skin_Squint.png', 'SakuraCape.png')).toBe('Skin_SakuraCape');
-    expect(suggestOutputStem('steve.png', 'SakuraCape.png')).toBe('steve_SakuraCape');
-  });
+    expect(suggestOutputStem('Skin_Squint.png', 'SakuraCape.png')).toBe('Skin_SakuraCape')
+    expect(suggestOutputStem('steve.png', 'SakuraCape.png')).toBe('steve_SakuraCape')
+  })
 
   it('removes path characters and trailing .png while keeping a fallback', () => {
-    expect(normalizeOutputStem('  我的/披肩?.png ', 'fallback')).toBe('我的披肩');
-    expect(normalizeOutputStem(' ... ', 'fallback')).toBe('fallback');
-  });
-});
+    expect(normalizeOutputStem('  我的/披肩?.png ', 'fallback')).toBe('我的披肩')
+    expect(normalizeOutputStem(' ... ', 'fallback')).toBe('fallback')
+  })
+})

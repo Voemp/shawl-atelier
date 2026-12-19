@@ -1,27 +1,32 @@
-import { For, Show } from 'solid-js';
-import type { BuiltinCapePreset } from '../core/presets';
-import { IconCheck } from './icons';
+import { For, Show } from 'solid-js'
+import type { BuiltinCapePreset } from '../core/presets'
+import { IconCheck } from './icons'
 
 interface CapeGalleryProps {
-  capes: readonly BuiltinCapePreset[];
-  selectedId: string | null;
-  onSelect: (cape: BuiltinCapePreset) => void;
+  capes: readonly BuiltinCapePreset[]
+  selectedId: string | null
+  onSelect: (cape: BuiltinCapePreset) => void
 }
 
 export function CapeGallery(props: CapeGalleryProps) {
   return (
     <section aria-labelledby="cape-gallery-title">
       <div class="mb-2 flex items-center justify-between gap-3">
-        <h2 id="cape-gallery-title" class="m-0 text-[12.5px] font-bold tracking-[0.06em] text-ink-soft">
+        <h2
+          id="cape-gallery-title"
+          class="m-0 text-[12.5px] font-bold tracking-[0.06em] text-ink-soft"
+        >
           示例披肩
         </h2>
-        <span class="font-mono text-[10.5px] tracking-[0.02em] text-muted">{props.capes.length} 款</span>
+        <span class="font-mono text-[10.5px] tracking-[0.02em] text-muted">
+          {props.capes.length} 款
+        </span>
       </div>
 
       <div class="grid grid-cols-4 gap-x-[7px] gap-y-2 max-[720px]:gap-x-1 max-[720px]:gap-y-1.5">
         <For each={props.capes}>
           {(cape) => {
-            const selected = () => props.selectedId === cape.id;
+            const selected = () => props.selectedId === cape.id
             return (
               <button
                 type="button"
@@ -53,10 +58,10 @@ export function CapeGallery(props: CapeGalleryProps) {
                   {cape.tileName}
                 </span>
               </button>
-            );
+            )
           }}
         </For>
       </div>
     </section>
-  );
+  )
 }

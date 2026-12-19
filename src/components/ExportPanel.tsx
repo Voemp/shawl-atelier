@@ -1,41 +1,41 @@
-import { Show, createMemo } from 'solid-js';
-import { Button } from '@ui-sdk/solid/button';
-import { Field, FieldLabel } from '@ui-sdk/solid/field';
-import { Input, InputGroup } from '@ui-sdk/solid/input';
-import type { ComposeStats } from '../core/compose';
-import type { DownloadStatus } from '../model/workspace';
-import { IconCheck, IconDownload, IconLockKeyhole } from './icons';
+import { Show, createMemo } from 'solid-js'
+import { Button } from '@ui-sdk/solid/button'
+import { Field, FieldLabel } from '@ui-sdk/solid/field'
+import { Input, InputGroup } from '@ui-sdk/solid/input'
+import type { ComposeStats } from '../core/compose'
+import type { DownloadStatus } from '../model/workspace'
+import { IconCheck, IconDownload, IconLockKeyhole } from './icons'
 
 interface ExportPanelProps {
-  stats: ComposeStats | null;
-  outputStem: string;
-  fallbackStem: string;
-  ready: boolean;
-  pending: boolean;
-  status: DownloadStatus;
-  error: string | null;
-  onChangeStem: (value: string) => void;
-  onBlurStem: () => void;
-  onDownload: () => void;
+  stats: ComposeStats | null
+  outputStem: string
+  fallbackStem: string
+  ready: boolean
+  pending: boolean
+  status: DownloadStatus
+  error: string | null
+  onChangeStem: (value: string) => void
+  onBlurStem: () => void
+  onDownload: () => void
 }
 
-const countFormatter = new Intl.NumberFormat('zh-CN');
+const countFormatter = new Intl.NumberFormat('zh-CN')
 
 function formatCoverage(stats: ComposeStats): string {
-  if (stats.changedPixels === 0) return '0%';
-  const percent = stats.coverage * 100;
-  if (percent < 0.1) return '<0.1%';
-  return `${percent.toFixed(1)}%`;
+  if (stats.changedPixels === 0) return '0%'
+  const percent = stats.coverage * 100
+  if (percent < 0.1) return '<0.1%'
+  return `${percent.toFixed(1)}%`
 }
 
 export function ExportPanel(props: ExportPanelProps) {
-  const saved = () => props.status === 'saved';
+  const saved = () => props.status === 'saved'
   const buttonLabel = createMemo(() => {
-    if (props.pending) return '正在准备皮肤…';
-    if (props.status === 'saved') return '已开始下载';
-    if (props.status === 'error') return '重新下载 PNG';
-    return '下载皮肤 PNG';
-  });
+    if (props.pending) return '正在准备皮肤…'
+    if (props.status === 'saved') return '已开始下载'
+    if (props.status === 'error') return '重新下载 PNG'
+    return '下载皮肤 PNG'
+  })
 
   return (
     <section
@@ -53,7 +53,9 @@ export function ExportPanel(props: ExportPanelProps) {
         name="output-stem"
         class="flex flex-col gap-1.5 max-[840px]:mx-auto max-[840px]:w-full max-[840px]:max-w-[380px]"
       >
-        <FieldLabel class="text-[11px] font-semibold tracking-[0.04em] text-muted">文件名</FieldLabel>
+        <FieldLabel class="text-[11px] font-semibold tracking-[0.04em] text-muted">
+          文件名
+        </FieldLabel>
         <InputGroup class="flex h-10 items-center rounded-[11px] border border-line bg-card-bright px-3 transition-[border-color,box-shadow] duration-200 focus-within:border-sakura-500 focus-within:shadow-[0_0_0_3px_rgba(228,98,178,0.14)]">
           <Input
             id="output-stem"
@@ -151,5 +153,5 @@ export function ExportPanel(props: ExportPanelProps) {
         </Show>
       </div>
     </section>
-  );
+  )
 }

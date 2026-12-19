@@ -4,7 +4,7 @@
 
 ![披肩铺界面预览](docs/preview.png)
 
-技术栈为 Solid 2.0、Vercel UI SDK、Tailwind CSS 4、TypeScript 7.1、Vite 8 与 pnpm；单文件程序用 Bun 1.5.0 打包。
+技术栈为 Solid 2.0、Vercel UI SDK、Tailwind CSS 4、TypeScript 7.1、Vite 8、Bun 1.5 与 oxc（oxlint / oxfmt）；单文件程序用 Bun 1.5.0 打包。
 
 ## 功能
 
@@ -19,10 +19,10 @@
 
 披肩图层与皮肤像素坐标一一对齐，逐像素处理：
 
-| 披肩像素 | 结果 |
-| --- | --- |
-| 透明，alpha = 0 | 保留原皮肤像素 |
-| 不透明，alpha = 255 | 直接覆盖为披肩像素 |
+| 披肩像素                | 结果                |
+| ----------------------- | ------------------- |
+| 透明，alpha = 0         | 保留原皮肤像素      |
+| 不透明，alpha = 255     | 直接覆盖为披肩像素  |
 | 半透明，0 < alpha < 255 | 按 source-over 混合 |
 
 披肩与皮肤尺寸不同时（例如 64×64 披肩用于 128×128 高清皮肤），披肩按最近邻放大到皮肤尺寸后再合成。
@@ -40,27 +40,41 @@
   - `Button`：下载、恢复示例与重置视角。
 - **Tailwind CSS 4.3.5**：`@tailwindcss/vite` 插件、`@theme` 设计变量、状态变体 `data-[selected]` / `data-[pressed]` / `data-[checked]`，以及 `checker`、`stage-grid`、`stage-bloom` 三个自定义 utility。未引入 UI SDK 的默认 `web.css`，保留披肩铺自己的视觉。
 - **TypeScript 7.1.2**：`jsx: preserve`、`jsxImportSource: "@solidjs/web"`、严格模式。
-- **pnpm 12**：依赖安装与脚本执行。
+- **Bun 1.5.0**：包管理与脚本执行（`bun.lock`），以及内置的 `bun check`、`bun lint`、`bun fmt`。
+- **oxc**：`.oxlintrc.json` 与 `.oxfmtrc.json` 分别配置 lint 规则和格式化（单引号、无分号、行宽 100），直接由 Bun 内置的 oxlint / oxfmt 引擎读取，无需安装额外包。
 
 ## 运行
 
-需要 Node.js 22.12 或更新版本，以及 pnpm 12。
+需要 Bun 1.5.0 或更新版本，不再依赖 Node.js 或 pnpm。
 
 ```powershell
-pnpm install
-pnpm dev
+bun install
+bun dev
 ```
 
-打开终端显示的本地地址，默认是 `http://localhost:5173/`。Windows 下也可以直接双击 `start.cmd`，脚本会安装依赖并打开页面。
+打开终端显示的本地地址，默认是 `http://localhost:5173/`。`bun install` 会自动运行 `prepare`（`simple-git-hooks`）安装提交检查。
 
 ## 构建与测试
 
 ```powershell
-pnpm test          # 15 项核心行为测试，包含与 3 份示例成品的逐像素比对
-pnpm build         # TypeScript 类型检查、Solid 编译、Tailwind 生成并输出 dist/
-pnpm preview       # 预览构建产物
-pnpm verify        # 依次运行测试与构建
+bun run test          # 15 项核心行为测试，包含与 3 份示例成品的逐像素比对
+bun run build         # bun check 类型检查、Solid 编译、Tailwind 生成并输出 dist/
+bun run preview       # 预览构建产物
+bun run check         # 类型检查：src、scripts、tests、配置文件与 Vite 配置
+bun run lint          # bun lint（内置 oxlint），读取 .oxlintrc.json
+bun run lint:fix      # lint 并自动修复
+bun run fmt           # bun fmt（内置 oxfmt），读取 .oxfmtrc.json：单引号、无分号
+bun run fmt:check     # 只检查格式，不写入文件
+bun run verify        # 依次运行 fmt:check、lint、check、test、build
 ```
+
+## 代码质量与提交检查
+
+- **Lint**：[.oxlintrc.json](.oxlintrc.json) 开启 `correctness: error` 与 `suspicious: warn`，关闭 `no-console`；`bun lint` 使用 Bun 内置 linter，规则与 oxlint 一致。
+- **格式化**：[.oxfmtrc.json](.oxfmtrc.json) 设置 `singleQuote: true`、`semi: false`、`printWidth: 100`、`trailingComma: "all"`；`bun fmt` 使用 Bun 内置 formatter，同时格式化 TS/TSX、CSS、HTML、JSON、Markdown 等文件。
+- **提交钩子**：使用 `simple-git-hooks`，在 `package.json` 的 `simple-git-hooks.pre-commit` 中配置 `bun run precommit`，它会写入 `.git/hooks/pre-commit`。`bun run precommit` 依次运行 `bun fmt --staged`（格式化暂存文件并重新暂存）、`bun lint --staged --deny-warnings`、`bun check` 和 `bun run test`，任一步失败都会阻止提交。
+- **启用方式**：`prepare` 脚本为 `simple-git-hooks`，`bun install` 时自动安装钩子，也可手动运行 `bun run prepare`。紧急情况下可用 `git commit --no-verify` 跳过，或设置环境变量 `SKIP_SIMPLE_GIT_HOOKS=1`。
+- Bun 内置的 linter / formatter 直接读取这两个 JSON 配置，因此 `package.json` 不安装 `oxlint`、`oxfmt` 包；需要编辑器 JSON Schema 校验时可自行按需安装。
 
 开发模式与生产预览都通过了 47 项真实 Chrome 浏览器核对，覆盖：
 
@@ -74,7 +88,7 @@ pnpm verify        # 依次运行测试与构建
 项目可以用 Bun 1.5.0 打包成一个自带运行时和全部前端资源的可执行文件。最终用户不需要安装 Node.js、Bun，也不需要 `npm install`，双击即可在浏览器里使用。
 
 ```powershell
-# 构建前端（tsc + vite build）并打包当前平台
+# 构建前端（bun check + vite build）并打包当前平台
 bun run build:standalone
 
 # 复用已有 dist/，只重新打包
@@ -89,19 +103,19 @@ bun run build:standalone --skip-web-build --target=bun-darwin-arm64,bun-darwin-x
 - 产物输出到 `release/shawl-atelier-<平台>-<架构>[.exe]`，例如 Windows x64 为 `release/shawl-atelier-windows-x64.exe`。只有 Windows 目标会带 `.exe` 后缀，其它平台是无后缀的可执行文件。
 - 运行时由内置的 `Bun.serve` 在 `127.0.0.1` 提供页面并自动打开默认浏览器。默认端口 `38173`；被其它程序占用时自动换一个空闲端口，如果占用者已经是披肩铺则直接打开它。关闭窗口或按 `Ctrl+C` 即可退出。
 - 运行参数：`--port <端口>`（`0` 为随机端口）、`--no-open`（不自动打开浏览器）、`--version`、`--help`。
-- 打包机需要现有的 Node.js 22.12+、pnpm 12 与已安装的依赖（含 `subset-font`）来执行 `tsc` / `vite build`；Bun 1.5.0+ 负责打包编译，生成的单文件程序不依赖它们。
+- 打包机只需要 Bun 1.5.0+ 与已安装的依赖（含 `subset-font`），不再需要 Node.js 或 pnpm；`build:standalone` 会先调用 `bun run build`，生成的单文件程序不依赖这些工具。
 
 ### 体积与运行时优化
 
 Windows x64 产物的实测变化（同一台机器）：
 
-| 项目 | 第一版（仅 trim） | 当前版本 |
-| --- | --- | --- |
-| 可执行文件 | 100.5 MB | **64.8 MB**（完整运行时为 165.8 MB） |
-| 内嵌前端资源 | 281 个文件 / 10.75 MB | **39 个文件 / 1.06 MB** |
-| 启动到就绪 | 约 15.5 ms | **约 12 ms** |
-| 空闲内存（工作集 / 私有） | 13.5 MB / 47.8 MB | **12.3 MB / 42.3 MB** |
-| 载入全部资源后工作集 | 25.2 MB | **14.1 MB** |
+| 项目                      | 第一版（仅 trim）     | 当前版本                             |
+| ------------------------- | --------------------- | ------------------------------------ |
+| 可执行文件                | 100.5 MB              | **64.8 MB**（完整运行时为 165.8 MB） |
+| 内嵌前端资源              | 281 个文件 / 10.75 MB | **39 个文件 / 1.06 MB**              |
+| 启动到就绪                | 约 15.5 ms            | **约 12 ms**                         |
+| 空闲内存（工作集 / 私有） | 13.5 MB / 47.8 MB     | **12.3 MB / 42.3 MB**                |
+| 载入全部资源后工作集      | 25.2 MB               | **14.1 MB**                          |
 
 具体做法：
 
@@ -125,13 +139,17 @@ scripts/
   build-standalone.ts        打包单文件程序：前端构建、字体优化、Bun 编译与资源内嵌
   optimize-assets.ts         前端资源优化：字体子集化、移除未用分片与 .woff 回退
   standalone-server.ts       单文件程序内置的本地静态服务器（AOT 友好、无 Node 兼容层依赖）
+  subset-font.d.ts           subset-font 的类型声明
   virtual-embedded-assets.d.ts  虚拟资源模块的类型声明
+.oxlintrc.json               oxlint 配置（bun lint 读取）
+.oxfmtrc.json                oxfmt 配置（bun fmt 读取：单引号、无分号）
 tests/
   core.test.ts   合成、校验、文件名与 PNG 读写测试
   fixtures/      Sakura、Vanilla、TikTok 示例参考成品
 public/          favicon
 release/         单文件程序输出（不提交）
 docs/preview.png README 预览图
+bun.lock         Bun 锁文件
 ```
 
 ## 说明

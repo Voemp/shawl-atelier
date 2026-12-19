@@ -14,5 +14,5 @@ export function BrandMark() {
       <rect x="3" y="5" width="1" height="2" fill="#e462b2" />
       <rect x="12" y="5" width="1" height="2" fill="#e462b2" />
     </svg>
-  );
+  )
 }

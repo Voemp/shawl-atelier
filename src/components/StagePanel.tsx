@@ -1,30 +1,30 @@
-import type { JSX } from '@solidjs/web';
+import type { JSX } from '@solidjs/web'
 import {
   SegmentedControl,
   SegmentedControlIndicator,
   SegmentedControlItem,
-} from '@ui-sdk/solid/segmented-control';
-import type { Composition } from '../core/compose';
-import type { Asset, PreviewVersion } from '../model/workspace';
-import { DressingStage } from './DressingStage';
-import { TextureInspector } from './TextureInspector';
+} from '@ui-sdk/solid/segmented-control'
+import type { Composition } from '../core/compose'
+import type { Asset, PreviewVersion } from '../model/workspace'
+import { DressingStage } from './DressingStage'
+import { TextureInspector } from './TextureInspector'
 
 interface StagePanelProps {
-  skin: Asset;
-  cape: Asset;
-  composition: Composition;
-  previewVersion: PreviewVersion;
-  onVersionChange: (version: PreviewVersion) => void;
-  pending: boolean;
-  children?: JSX.Element;
+  skin: Asset
+  cape: Asset
+  composition: Composition
+  previewVersion: PreviewVersion
+  onVersionChange: (version: PreviewVersion) => void
+  pending: boolean
+  children?: JSX.Element
 }
 
 const segmentClass =
-  'relative z-10 h-7 rounded-full px-3.5 text-xs font-semibold whitespace-nowrap text-muted transition-colors duration-200 hover:text-ink data-[checked]:text-[#fffaf5] max-[720px]:px-3';
+  'relative z-10 h-7 rounded-full px-3.5 text-xs font-semibold whitespace-nowrap text-muted transition-colors duration-200 hover:text-ink data-[checked]:text-[#fffaf5] max-[720px]:px-3'
 
 export function StagePanel(props: StagePanelProps) {
-  const viewingSkin = () => props.previewVersion === 'skin';
-  const previewImage = () => (viewingSkin() ? props.skin.image : props.composition.image);
+  const viewingSkin = () => props.previewVersion === 'skin'
+  const previewImage = () => (viewingSkin() ? props.skin.image : props.composition.image)
 
   return (
     <section
@@ -37,7 +37,9 @@ export function StagePanel(props: StagePanelProps) {
             class="size-2 flex-shrink-0 rounded-full bg-sakura-500 shadow-[0_0_0_3px_rgba(228,98,178,0.18)]"
             aria-hidden="true"
           />
-          <h2 class="m-0 text-sm font-bold tracking-[0.02em] whitespace-nowrap text-ink">3D 试穿</h2>
+          <h2 class="m-0 text-sm font-bold tracking-[0.02em] whitespace-nowrap text-ink">
+            3D 试穿
+          </h2>
           <span class="ml-1 text-[11.5px] whitespace-nowrap text-muted max-[720px]:hidden">
             拖动旋转 · 滚轮缩放
           </span>
@@ -47,7 +49,7 @@ export function StagePanel(props: StagePanelProps) {
           aria-label="试穿版本"
           value={props.previewVersion}
           onValueChange={(value) => {
-            if (value) props.onVersionChange(value);
+            if (value) props.onVersionChange(value)
           }}
           class="relative isolate inline-flex flex-shrink-0 rounded-full border border-ink/5 bg-[#f0e9e2] p-[3px]"
         >
@@ -69,10 +71,14 @@ export function StagePanel(props: StagePanelProps) {
         />
 
         <div class="flex min-h-0 min-w-0 flex-col overflow-y-auto border-l border-line bg-card max-[840px]:overflow-visible max-[840px]:border-t max-[840px]:border-l-0">
-          <TextureInspector skin={props.skin.image} cape={props.cape.image} composition={props.composition} />
+          <TextureInspector
+            skin={props.skin.image}
+            cape={props.cape.image}
+            composition={props.composition}
+          />
           {props.children}
         </div>
       </div>
     </section>
-  );
+  )
 }

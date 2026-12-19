@@ -1,13 +1,13 @@
-import type { JSX } from '@solidjs/web';
+import type { JSX } from '@solidjs/web'
 
 interface IconProps {
-  class?: string;
+  class?: string
 }
 
 interface IconBaseProps extends IconProps {
-  children?: JSX.Element;
-  size?: number;
-  strokeWidth?: number;
+  children?: JSX.Element
+  size?: number
+  strokeWidth?: number
 }
 
 function IconBase(props: IconBaseProps) {
@@ -27,7 +27,7 @@ function IconBase(props: IconBaseProps) {
     >
       {props.children}
     </svg>
-  );
+  )
 }
 
 export function IconUpload(props: IconProps) {
@@ -37,7 +37,7 @@ export function IconUpload(props: IconProps) {
       <path d="m17 8-5-5-5 5" />
       <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
     </IconBase>
-  );
+  )
 }
 
 export function IconDownload(props: IconProps) {
@@ -47,7 +47,7 @@ export function IconDownload(props: IconProps) {
       <path d="m7 10 5 5 5-5" />
       <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
     </IconBase>
-  );
+  )
 }
 
 export function IconCheck(props: IconProps) {
@@ -55,7 +55,7 @@ export function IconCheck(props: IconProps) {
     <IconBase class={props.class} size={14} strokeWidth={3}>
       <path d="M20 6 9 17l-5-5" />
     </IconBase>
-  );
+  )
 }
 
 export function IconInfo(props: IconProps) {
@@ -65,7 +65,7 @@ export function IconInfo(props: IconProps) {
       <path d="M12 16v-4" />
       <path d="M12 8h.01" />
     </IconBase>
-  );
+  )
 }
 
 export function IconAlert(props: IconProps) {
@@ -75,7 +75,7 @@ export function IconAlert(props: IconProps) {
       <path d="M12 8v4" />
       <path d="M12 16h.01" />
     </IconBase>
-  );
+  )
 }
 
 export function IconLockKeyhole(props: IconProps) {
@@ -85,7 +85,7 @@ export function IconLockKeyhole(props: IconProps) {
       <rect x="3" y="10" width="18" height="12" rx="2" />
       <path d="M7 10V7a5 5 0 0 1 10 0v3" />
     </IconBase>
-  );
+  )
 }
 
 export function IconShieldCheck(props: IconProps) {
@@ -94,7 +94,7 @@ export function IconShieldCheck(props: IconProps) {
       <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
       <path d="m9 12 2 2 4-4" />
     </IconBase>
-  );
+  )
 }
 
 export function IconRotateCcw(props: IconProps) {
@@ -103,5 +103,5 @@ export function IconRotateCcw(props: IconProps) {
       <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
       <path d="M3 3v5h5" />
     </IconBase>
-  );
+  )
 }
