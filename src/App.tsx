@@ -1,7 +1,7 @@
 import { Show, createMemo, createSignal, onSettled } from 'solid-js'
 
 import type { AssetKind, PlayerModel } from './core/contracts'
-import type { AssetSource, PreviewVersion, WorkspaceSlots } from './model/workspace'
+import type { AssetSource } from './model/workspace'
 
 import { headline } from './brand'
 import { AssetSlot } from './components/AssetSlot'
@@ -16,12 +16,7 @@ import { normalizeOutputStem, suggestOutputStem } from './core/filename'
 import { CAPE_GROUPS, BUILTIN_SKIN, DEFAULT_SHAWL } from './core/presets'
 import { downloadBlob, rasterToPngBlob } from './lib/dom'
 import { createDownloadFeedback, type DownloadFeedback } from './model/download'
-import { loadAssets, selectModel } from './model/workspace'
-
-const INITIAL_SLOTS: WorkspaceSlots = {
-  skin: { asset: null, pending: true, error: null },
-  cape: { asset: null, pending: true, error: null },
-}
+import { createWorkspace, selectModel } from './model/workspace'
 
 function StagePlaceholder(props: { hasError: boolean }) {
   return (
@@ -55,31 +50,31 @@ function StagePlaceholder(props: { hasError: boolean }) {
 export default function App() {
   const narrow = window.matchMedia('(width < 720px)')
   const [phone, setPhone] = createSignal(narrow.matches)
-  const [slots, setSlots] = createSignal<WorkspaceSlots>(INITIAL_SLOTS)
+  const workspace = createWorkspace()
+  const { slots, previewVersion, stemEdit, editStem, changeVersion } = workspace
   const [model, setModel] = createSignal<PlayerModel>('default')
   const [showCape, setShowCape] = createSignal(true)
-  const [previewVersion, setPreviewVersion] = createSignal<PreviewVersion>('result')
-  const [stemEdit, setStemEdit] = createSignal<string | null>(null)
   const [feedback, setFeedback] = createSignal<DownloadFeedback>({ kind: 'idle' })
   const download = createDownloadFeedback(setFeedback)
-
-  const requestIds = { skin: 0, cape: 0 }
 
   const skinSlot = createMemo(() => selectModel(slots().skin, model()))
   const capeSlot = createMemo(() => selectModel(slots().cape, model()))
   const skinAsset = createMemo(() => skinSlot().asset)
   const capeAsset = createMemo(() => capeSlot().asset)
-  const shawl = createMemo(() => {
+  const group = createMemo(() => {
     const preset = capeAsset()?.preset
-    return preset?.kind === 'cape' ? preset : undefined
+    return preset?.kind === 'cape'
+      ? CAPE_GROUPS.find((cape) => cape.id === preset.capeId)
+      : undefined
   })
-  const group = createMemo(() => CAPE_GROUPS.find((cape) => cape.id === shawl()?.capeId))
   const shawlDetail = createMemo(() => {
     const asset = capeAsset()
     if (asset?.kind !== 'builtin' || asset.preset.kind !== 'cape') return '自定义 PNG'
     return `${asset.preset.style} · ${model() === 'slim' ? '纤细' : '粗壮'}${asset.adapted ? '适配' : '版'}`
   })
-  const pendingAny = createMemo(() => slots().skin.pending || slots().cape.pending)
+  const pendingAny = createMemo(
+    () => slots().skin.kind === 'loading' || slots().cape.kind === 'loading',
+  )
 
   const composition = createMemo(() => {
     const skin = skinAsset()
@@ -112,52 +107,33 @@ export default function App() {
       previewVersion() === 'result' &&
       skinAsset()?.preset === BUILTIN_SKIN &&
       capeAsset()?.preset === DEFAULT_SHAWL &&
-      !current.skin.error &&
-      !current.cape.error
+      stemEdit() === null &&
+      current.skin.kind === 'ready' &&
+      current.cape.kind === 'ready'
     )
   })
   const failedAsset = createMemo(() => {
     const { skin, cape } = slots()
-    if (skin.error && cape.error) return '皮肤和披肩图层'
-    if (skin.error) return '皮肤'
-    if (cape.error) return '披肩图层'
+    if (skin.kind === 'failed' && cape.kind === 'failed') return '皮肤和披肩图层'
+    if (skin.kind === 'failed') return '皮肤'
+    if (cape.kind === 'failed') return '披肩图层'
     return null
   })
 
-  const updateSlot = (
-    kind: AssetKind,
-    next: (slot: WorkspaceSlots[AssetKind]) => WorkspaceSlots[AssetKind],
-  ) => {
-    setSlots((previous) => ({ ...previous, [kind]: next(previous[kind]) }))
-  }
-
   const resetExportFeedback = () => download.update({ kind: 'idle' })
-
-  const load = async (source: AssetSource) => {
-    const kind = source.kind === 'builtin' ? source.preset.kind : source.target
+  const load = (source: AssetSource) => {
     resetExportFeedback()
-    const requestId = ++requestIds[kind]
-    updateSlot(kind, (slot) => ({ ...slot, pending: true, error: null }))
-    const result = await loadAssets(source)
-    if (requestIds[kind] !== requestId) return
-    if (result.ok) {
-      updateSlot(kind, () => ({ asset: result.assets, pending: false, error: null }))
-      setPreviewVersion('result')
-      setStemEdit(null)
-    } else {
-      updateSlot(kind, (slot) => ({ ...slot, pending: false, error: result.error }))
-    }
+    void workspace.load(source)
   }
 
   onSettled(() => {
     const updateLayout = () => setPhone(narrow.matches)
     narrow.addEventListener('change', updateLayout)
-    void load({ kind: 'builtin', preset: BUILTIN_SKIN })
-    void load({ kind: 'builtin', preset: DEFAULT_SHAWL })
+    load({ kind: 'builtin', preset: BUILTIN_SKIN })
+    load({ kind: 'builtin', preset: DEFAULT_SHAWL })
     return () => {
       narrow.removeEventListener('change', updateLayout)
-      requestIds.skin++
-      requestIds.cape++
+      workspace.dispose()
       download.dispose()
     }
   })
@@ -167,20 +143,20 @@ export default function App() {
   const resetExamples = () => {
     setModel('default')
     setShowCape(true)
-    setPreviewVersion('result')
-    void load({ kind: 'builtin', preset: BUILTIN_SKIN })
-    void load({ kind: 'builtin', preset: DEFAULT_SHAWL })
+    changeVersion('result')
+    load({ kind: 'builtin', preset: BUILTIN_SKIN })
+    load({ kind: 'builtin', preset: DEFAULT_SHAWL })
   }
 
   const changeOutputStem = (value: string) => {
     resetExportFeedback()
-    setStemEdit(value)
+    editStem(value)
   }
 
   const normalizeStem = () => {
     const suggested = suggestedStem() || 'Skin_WithCape'
     const stem = normalizeOutputStem(outputStem(), suggested)
-    setStemEdit(stem === suggested ? null : stem)
+    if (stemEdit() !== null) editStem(stem === suggested ? null : stem)
     return stem
   }
 
@@ -201,12 +177,7 @@ export default function App() {
   }
 
   const Gallery = () => (
-    <CapeGallery
-      selected={shawl()}
-      group={group()}
-      custom={capeAsset()?.kind === 'upload'}
-      onSelect={(preset) => void load({ kind: 'builtin', preset })}
-    />
+    <CapeGallery slot={capeSlot()} onSelect={(preset) => load({ kind: 'builtin', preset })} />
   )
 
   return (
@@ -234,7 +205,7 @@ export default function App() {
                 kind="skin"
                 title="皮肤"
                 slot={skinSlot()}
-                onPickFile={(file) => void pickFile('skin', file)}
+                onPickFile={(file) => pickFile('skin', file)}
               >
                 <ModelPicker
                   model={model()}
@@ -249,7 +220,7 @@ export default function App() {
                 title="披肩图层"
                 slot={capeSlot()}
                 detail={shawlDetail()}
-                onPickFile={(file) => void pickFile('cape', file)}
+                onPickFile={(file) => pickFile('cape', file)}
               />
             </div>
           </div>
@@ -271,7 +242,7 @@ export default function App() {
               onCapeChange={setShowCape}
               mobileGallery={phone() ? <Gallery /> : null}
               previewVersion={previewVersion()}
-              onVersionChange={(version) => setPreviewVersion(version)}
+              onVersionChange={changeVersion}
               pending={pendingAny()}
             >
               <ExportPanel

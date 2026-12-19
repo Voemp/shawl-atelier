@@ -50,6 +50,10 @@ export function AssetSlot(props: AssetSlotProps) {
   let inputEl: HTMLInputElement | undefined
   const drop = createDropTarget((file) => props.onPickFile(file))
 
+  const slotError = () => {
+    const slot = props.slot
+    return slot.kind === 'failed' ? slot.error : null
+  }
   const badge = () => {
     const asset = props.slot.asset
     return asset ? `${asset.image.width} × ${asset.image.height}` : 'PNG'
@@ -57,7 +61,8 @@ export function AssetSlot(props: AssetSlotProps) {
 
   const name = createMemo(() => {
     const label =
-      props.slot.asset?.label ?? (props.slot.pending ? '正在载入…' : `选择${props.title}`)
+      props.slot.asset?.label ??
+      (props.slot.kind === 'loading' ? '正在载入…' : `选择${props.title}`)
     const chars = Array.from(label)
     return { start: chars.slice(0, -6).join(''), end: chars.slice(-6).join('') }
   })
@@ -94,7 +99,7 @@ export function AssetSlot(props: AssetSlotProps) {
         class={[
           'relative rounded-[14px] border bg-card-bright transition-[border-color,box-shadow,background-color] duration-200',
           'hover:border-ink/25 hover:shadow-slot-hover',
-          props.slot.error ? 'border-[#be3758]/45 bg-[#fffafb]' : 'border-line',
+          slotError() ? 'border-[#be3758]/45 bg-[#fffafb]' : 'border-line',
           drop.isDragging()
             ? 'border-sakura-500 bg-sakura-50 shadow-[0_0_0_3px_rgba(228,98,178,0.18)]'
             : '',
@@ -112,7 +117,7 @@ export function AssetSlot(props: AssetSlotProps) {
               ? '上传自定义披肩图层 PNG'
               : `${props.slot.asset ? '更换' : '选择'}${props.title} PNG`
           }
-          aria-describedby={`${props.kind}-name${props.slot.error ? ` ${props.kind}-error` : ''}`}
+          aria-describedby={`${props.kind}-name${slotError() ? ` ${props.kind}-error` : ''}`}
           title={props.slot.asset?.fileName}
           onClick={() => inputEl?.click()}
         >
@@ -128,7 +133,7 @@ export function AssetSlot(props: AssetSlotProps) {
             >
               {(asset) => <AssetThumbnail image={asset().image} />}
             </Show>
-            <Show when={props.slot.pending}>
+            <Show when={props.slot.kind === 'loading'}>
               <span class="absolute inset-0 grid place-items-center bg-card/60" aria-hidden="true">
                 <span class="size-[18px] animate-spin rounded-full border-2 border-ink/15 border-t-sakura-600" />
               </span>
@@ -191,7 +196,7 @@ export function AssetSlot(props: AssetSlotProps) {
         />
       </div>
 
-      <Show when={props.slot.error}>
+      <Show when={slotError()}>
         {(error) => (
           <p
             data-name="slot-error"

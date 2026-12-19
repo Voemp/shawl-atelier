@@ -1,10 +1,11 @@
 /// <reference types="vite/client" />
 
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { flush } from 'solid-js'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { DEFAULT_SHAWL } from '../src/core/presets'
-import { loadAssets } from '../src/model/workspace'
+import { BUILTIN_SKIN, CAPE_GROUPS, DEFAULT_SHAWL } from '../src/core/presets'
+import { createWorkspace, loadAssets, selectedShawl, selectModel } from '../src/model/workspace'
 
 const ribbon = readFileSync(new URL('../src/assets/shawls/SakuraCape.png', import.meta.url))
 
@@ -35,5 +36,119 @@ describe('workspace assets', () => {
     expect(slim).toMatchObject({ kind: 'builtin', adapted: true, fileName: 'SakuraCape.slim.png' })
     expect(wide.preset).toBe(preset)
     expect(slim.preset).toBe(preset)
+  })
+})
+
+const original = new Uint8Array(ribbon)
+
+function delayedResponse() {
+  let resolveResponse: (response: Response) => void
+  const pending = new Promise<Response>((resolve) => {
+    resolveResponse = resolve
+  })
+  return {
+    pending,
+    respond: (ok = true) => resolveResponse(new Response(ok ? original : 'corrupt')),
+  }
+}
+
+function setup() {
+  const fetchImage = vi.fn<typeof fetch>(async () => new Response(original))
+  vi.stubGlobal('fetch', fetchImage)
+  const workspace = createWorkspace()
+  const cape = () => {
+    flush()
+    return selectModel(workspace.slots().cape, 'default')
+  }
+  const choose = (preset = DEFAULT_SHAWL) => workspace.load({ kind: 'builtin', preset })
+  return { workspace, fetchImage, choose, cape }
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('workspace requests', () => {
+  it.each([true, false])(
+    'keeps the last A in A → B → A even if the earlier B resolves with success=%s',
+    async (ok) => {
+      const { fetchImage, choose, cape } = setup()
+      const second = CAPE_GROUPS.find((group) => group.id === 'sakura')?.styles[1]
+      if (!second) throw new Error('Missing second style')
+      await choose()
+      const firstAsset = cape().asset
+      const slow = delayedResponse()
+      fetchImage.mockReturnValueOnce(slow.pending)
+      const loading = choose(second)
+      expect(cape().kind).toBe('loading')
+      expect(selectedShawl(cape())).toBe(second)
+      expect(cape().asset).toBe(firstAsset)
+      const returned = choose()
+      expect(selectedShawl(cape())).toBe(DEFAULT_SHAWL)
+      await returned
+      const lastAsset = cape().asset
+      slow.respond(ok)
+      await loading
+      expect(cape().kind).toBe('ready')
+      expect(cape().asset).toBe(lastAsset)
+      expect(cape().asset?.preset).toBe(DEFAULT_SHAWL)
+    },
+  )
+
+  it('reverts the selection on failure and preserves the last successful file', async () => {
+    const { workspace, choose, cape } = setup()
+    await choose()
+    const previous = cape().asset
+    const loading = workspace.load({
+      kind: 'upload',
+      target: 'cape',
+      file: new File(['bad'], 'bad.png'),
+    })
+    expect(selectedShawl(cape())).toBeUndefined()
+    await loading
+    expect(cape().kind).toBe('failed')
+    expect(cape().asset).toBe(previous)
+    expect(selectedShawl(cape())).toBe(DEFAULT_SHAWL)
+  })
+
+  it('respects edits made while both slots are loading independently', async () => {
+    const { workspace, fetchImage, choose, cape } = setup()
+    const slow = delayedResponse()
+    fetchImage.mockReturnValueOnce(slow.pending)
+    const skin = workspace.load({ kind: 'builtin', preset: BUILTIN_SKIN })
+    const layer = choose()
+    workspace.editStem('新的文件名')
+    workspace.changeVersion('skin')
+    await layer
+    expect(cape().kind).toBe('ready')
+    expect(workspace.slots().skin.kind).toBe('loading')
+    slow.respond()
+    await skin
+    flush()
+    expect(workspace.slots().skin.kind).toBe('ready')
+    expect(workspace.stemEdit()).toBe('新的文件名')
+    expect(workspace.previewVersion()).toBe('skin')
+    await choose()
+    flush()
+    expect(workspace.stemEdit()).toBeNull()
+    expect(workspace.previewVersion()).toBe('result')
+  })
+
+  it('resets only untouched controls and ignores a late response after disposal', async () => {
+    const { workspace, fetchImage, choose, cape } = setup()
+    workspace.changeVersion('skin')
+    const layer = choose()
+    workspace.editStem('保留名字')
+    await layer
+    flush()
+    expect(workspace.stemEdit()).toBe('保留名字')
+    expect(workspace.previewVersion()).toBe('result')
+    const slow = delayedResponse()
+    fetchImage.mockReturnValueOnce(slow.pending)
+    const inFlight = choose()
+    const asset = cape().asset
+    workspace.dispose()
+    slow.respond()
+    await inFlight
+    expect(cape().asset).toBe(asset)
+    expect(workspace.stemEdit()).toBe('保留名字')
   })
 })

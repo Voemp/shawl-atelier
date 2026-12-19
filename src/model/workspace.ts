@@ -1,9 +1,12 @@
+import { createSignal } from 'solid-js'
+
 import type { AssetKind, PlayerModel } from '../core/contracts'
 import type { BuiltinPreset } from '../core/presets'
 import type { RasterImage } from '../core/raster'
 import type { AssetProblem, BuiltinResult } from '../lib/assets'
 
 import { stripPngExtension } from '../core/filename'
+import { BUILTIN_SKIN, DEFAULT_SHAWL } from '../core/presets'
 import { fetchBuiltin, parseAssetFile } from '../lib/assets'
 
 interface NamedImage {
@@ -64,16 +67,78 @@ export async function loadAssets(source: AssetSource): Promise<LoadResult> {
   return { ok: true, assets: { default: asset, slim: asset } }
 }
 
-export interface SlotState<T = Asset> {
-  readonly asset: T | null
-  readonly pending: boolean
-  readonly error: AssetProblem | null
-}
+export type SlotState<T = Asset> =
+  | { readonly kind: 'loading'; readonly asset: T | null; readonly requested: BuiltinPreset | null }
+  | { readonly kind: 'ready'; readonly asset: T }
+  | { readonly kind: 'failed'; readonly asset: T | null; readonly error: AssetProblem }
 
-export type WorkspaceSlots = Record<AssetKind, SlotState<ModelAssets>>
+type WorkspaceSlots = Readonly<Record<AssetKind, SlotState<ModelAssets>>>
 
-export function selectModel(slot: WorkspaceSlots[AssetKind], model: PlayerModel): SlotState {
+export function selectModel(slot: SlotState<ModelAssets>, model: PlayerModel): SlotState {
+  if (slot.kind === 'ready') return { kind: 'ready', asset: slot.asset[model] }
   return { ...slot, asset: slot.asset?.[model] ?? null }
 }
 
+// 控件立即跟随最近一次选择。试穿和导出始终读取已经成功载入的图层。
+export function selectedShawl(slot: SlotState) {
+  const preset = slot.kind === 'loading' ? slot.requested : slot.asset?.preset
+  return preset?.kind === 'cape' ? preset : undefined
+}
+
 export type PreviewVersion = 'result' | 'skin'
+
+export function createWorkspace() {
+  const [slots, setSlots] = createSignal<WorkspaceSlots>({
+    skin: { kind: 'loading', asset: null, requested: BUILTIN_SKIN },
+    cape: { kind: 'loading', asset: null, requested: DEFAULT_SHAWL },
+  })
+  const [previewVersion, setPreviewVersion] = createSignal<PreviewVersion>('result')
+  const [stemEdit, setStemEdit] = createSignal<string | null>(null)
+  const requests = { skin: 0, cape: 0 }
+  let stemRevision = 0
+  let versionRevision = 0
+
+  function editStem(value: string | null) {
+    stemRevision++
+    setStemEdit(value)
+  }
+
+  function changeVersion(version: PreviewVersion) {
+    versionRevision++
+    setPreviewVersion(version)
+  }
+
+  function updateSlot(
+    kind: AssetKind,
+    next: (asset: ModelAssets | null) => SlotState<ModelAssets>,
+  ) {
+    setSlots((previous) => ({ ...previous, [kind]: next(previous[kind].asset) }))
+  }
+
+  async function load(source: AssetSource) {
+    const kind = source.kind === 'builtin' ? source.preset.kind : source.target
+    const requested = source.kind === 'builtin' ? source.preset : null
+    const request = ++requests[kind]
+    const stemBefore = stemRevision
+    const versionBefore = versionRevision
+    updateSlot(kind, (asset) => ({ kind: 'loading', asset, requested }))
+
+    const result = await loadAssets(source)
+    if (request !== requests[kind]) return
+    if (!result.ok) {
+      updateSlot(kind, (asset) => ({ kind: 'failed', asset, error: result.error }))
+      return
+    }
+    updateSlot(kind, () => ({ kind: 'ready', asset: result.assets }))
+    // 只重置这次请求开始后用户没有改过的选择。
+    if (versionRevision === versionBefore) setPreviewVersion('result')
+    if (stemRevision === stemBefore) setStemEdit(null)
+  }
+
+  function dispose() {
+    requests.skin++
+    requests.cape++
+  }
+
+  return { slots, previewVersion, stemEdit, editStem, changeVersion, load, dispose }
+}

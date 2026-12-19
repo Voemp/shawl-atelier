@@ -1,16 +1,15 @@
 import { SegmentedControl, SegmentedControlItem } from '@ui-sdk/solid/segmented-control'
-import { For, Show, onSettled } from 'solid-js'
+import { For, Show, createMemo, onSettled } from 'solid-js'
 
 import { CAPE_GROUPS, SHAWLS, type CapeGroup, type ShawlPreset } from '../core/presets'
 import { STAGE_THEMES } from '../core/stage-themes'
+import { selectedShawl, type SlotState } from '../model/workspace'
 import { AuthorCredit } from './AuthorCredit'
 import { IconCheck } from './icons'
 import { markCapeThumbnailFailed } from './stage-cape'
 
 interface CapeGalleryProps {
-  group: CapeGroup | undefined
-  selected: ShawlPreset | undefined
-  custom: boolean
+  slot: SlotState
   onSelect: (preset: ShawlPreset) => void
 }
 
@@ -53,6 +52,8 @@ function CapeThumbnail(props: { cape: CapeGroup }) {
 }
 
 export function CapeGallery(props: CapeGalleryProps) {
+  const selected = createMemo(() => selectedShawl(props.slot))
+  const selectedGroup = createMemo(() => CAPE_GROUPS.find((item) => item.id === selected()?.capeId))
   return (
     <section
       class="mt-5 flex min-w-0 flex-1 flex-col stacked:mt-0 max-[720px]:p-3.5 short-desktop:mt-2"
@@ -69,7 +70,7 @@ export function CapeGallery(props: CapeGalleryProps) {
 
       <SegmentedControl
         aria-label="披风系列，按 Java 版发行时间排列"
-        value={props.group?.id ?? null}
+        value={selectedGroup()?.id ?? null}
         onValueChange={(value) => {
           const group = CAPE_GROUPS.find((cape) => cape.id === value)
           if (group) props.onSelect(group.styles[0])
@@ -103,9 +104,9 @@ export function CapeGallery(props: CapeGalleryProps) {
       <div class="mt-1 pt-4 max-[720px]:mt-0 max-[720px]:pt-2.5 short-desktop:pt-2">
         <div class="flex min-h-[88px] flex-col justify-center gap-2 border-t border-dashed border-line-strong pt-3 max-[720px]:min-h-0 max-[720px]:pt-2 short-desktop:min-h-[78px] short-desktop:gap-1 short-desktop:pt-2">
           <Show
-            when={props.group}
+            when={selectedGroup()}
             fallback={
-              <Show when={props.custom}>
+              <Show when={props.slot.kind !== 'loading' && props.slot.asset?.kind === 'upload'}>
                 <p class="text-xs leading-relaxed text-muted">
                   自定义披肩使用中性背景。请确认图层与所选手臂宽度一致。
                 </p>
@@ -120,13 +121,13 @@ export function CapeGallery(props: CapeGalleryProps) {
                     when={group().styles.length > 1}
                     fallback={
                       <span class="text-[13px] font-semibold text-ink-soft">
-                        {props.selected?.style}
+                        {selected()?.style}
                       </span>
                     }
                   >
                     <SegmentedControl
                       aria-label="披肩款式"
-                      value={props.selected?.id ?? null}
+                      value={selected()?.id ?? null}
                       onValueChange={(value) => {
                         const preset = group().styles.find((item) => item.id === value)
                         if (preset) props.onSelect(preset)
@@ -146,10 +147,8 @@ export function CapeGallery(props: CapeGalleryProps) {
                     </SegmentedControl>
                   </Show>
                 </div>
-                <Show when={props.selected}>
-                  {(selected) => (
-                    <AuthorCredit author={selected().author} styleId={selected().id} />
-                  )}
+                <Show when={selected()}>
+                  {(style) => <AuthorCredit author={style().author} styleId={style().id} />}
                 </Show>
               </>
             )}
