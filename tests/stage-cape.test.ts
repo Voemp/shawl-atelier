@@ -5,14 +5,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   createStageCape,
-  markCapeThumbnailFailed,
+  registerCapeThumbnail,
   type BackEquipment,
 } from '../src/components/stage-cape'
 
 function setup() {
+  vi.useFakeTimers()
+  const fetch = vi.fn<typeof globalThis.fetch>(async () => new Response('png'))
+  vi.stubGlobal('fetch', fetch)
+  const revoke = vi.spyOn(URL, 'revokeObjectURL')
   const requests: { image: TestImage; resolve: () => void; reject: () => void }[] = []
   class TestImage {
     src = ''
+    hidden = false
     naturalWidth = 64
     naturalHeight = 32
     removeAttribute = vi.fn((name: string) => {
@@ -34,20 +39,32 @@ function setup() {
   const cape = createStageCape(viewer, report)
   const select = (url: string | null, equipment: BackEquipment = 'cape') =>
     cape.select(url, equipment)
-  return { requests, viewer, player, report, select, disconnect: cape.disconnect }
+  return { requests, fetch, revoke, viewer, player, report, select, disconnect: cape.disconnect }
+}
+
+function mountThumbnail() {
+  const thumbnail = new Image()
+  thumbnail.src = 'cape.png'
+  return { thumbnail, forget: registerCapeThumbnail(thumbnail) }
 }
 
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 describe('3D back equipment preview', () => {
   it('shares one decode and texture across both models, even when switching mid-load', async () => {
-    const { requests, viewer, player, select, report } = setup()
+    const { requests, fetch, viewer, player, select, report } = setup()
     select('cape.png')
     select('cape.png', 'elytra')
     expect(player.backEquipment).toBeNull()
+    expect(requests[0].image).toMatchObject({
+      src: 'cape.png',
+      crossOrigin: 'anonymous',
+      referrerPolicy: 'no-referrer',
+    })
     expect(requests[0].image.removeAttribute).not.toHaveBeenCalled()
     expect(report).toHaveBeenCalledExactlyOnceWith('loading')
     requests[0].resolve()
@@ -66,6 +83,7 @@ describe('3D back equipment preview', () => {
     expect(player.backEquipment).toBe('elytra')
     expect(report).toHaveBeenLastCalledWith('ready')
     expect(requests).toHaveLength(1)
+    expect(fetch).not.toHaveBeenCalled()
     expect(viewer.loadCape).toHaveBeenCalledTimes(1)
   })
 
@@ -88,54 +106,90 @@ describe('3D back equipment preview', () => {
     expect(requests).toHaveLength(1)
   })
 
-  it('reuses only the matching failed thumbnail and keeps it visible after changing capes', async () => {
-    const { requests, viewer, report, select } = setup()
-    const thumbnail = new Image()
-    thumbnail.src = 'cape.png'
-    const forget = markCapeThumbnailFailed(thumbnail)
-    expect(thumbnail.hidden).toBe(true)
+  it('只为失败的披风重新请求一次，切换装备和系列后仍复用恢复的缩略图', async () => {
+    const { requests, fetch, revoke, viewer, player, report, select } = setup()
+    const { thumbnail, forget } = mountThumbnail()
 
     select('other.png')
+    expect(requests[0].image).not.toBe(thumbnail)
     requests[0].resolve()
     await Promise.resolve()
-    expect(thumbnail.hidden).toBe(true)
 
     select('cape.png')
+    expect(requests[1].image).toBe(thumbnail)
     requests[1].reject()
     await Promise.resolve()
     expect(report).toHaveBeenLastCalledWith('failed')
     expect(thumbnail.hidden).toBe(true)
 
     select('cape.png')
+    select('cape.png', 'elytra')
+    await vi.advanceTimersByTimeAsync(0)
+    const signal = fetch.mock.calls[0][1]?.signal
+    expect(signal).toBeInstanceOf(AbortSignal)
+    expect(fetch).toHaveBeenCalledExactlyOnceWith('cape.png', {
+      mode: 'cors',
+      credentials: 'omit',
+      cache: 'no-store',
+      referrerPolicy: 'no-referrer',
+      signal,
+    })
+    expect(thumbnail.src).toMatch(/^blob:/)
+    expect(thumbnail.hidden).toBe(true)
     requests[2].resolve()
     await Promise.resolve()
     expect(viewer.loadCape).toHaveBeenLastCalledWith(thumbnail, { makeVisible: false })
-    expect(thumbnail.crossOrigin).toBe('anonymous')
-    expect(thumbnail.referrerPolicy).toBe('no-referrer')
+    expect(player.backEquipment).toBe('elytra')
+    expect(revoke).toHaveBeenCalledExactlyOnceWith(thumbnail.src)
     expect(thumbnail.hidden).toBe(false)
 
     select(null)
-    expect(thumbnail.src).toBe('cape.png')
+    expect(thumbnail.hidden).toBe(false)
     select('cape.png')
-    expect(requests[3].image).not.toBe(thumbnail)
-    select(null)
+    expect(requests[3].image).toBe(thumbnail)
+    requests[3].resolve()
+    await Promise.resolve()
+    expect(player.backEquipment).toBe('cape')
+    expect(fetch).toHaveBeenCalledTimes(1)
+    forget()
+  })
+
+  it('切回原皮肤时保留图库正在下载的原图，回来无需额外请求', async () => {
+    const { requests, fetch, select, viewer, player } = setup()
+    const { thumbnail, forget } = mountThumbnail()
+    select('cape.png')
+    select('cape.png', 'none')
+    requests[0].resolve()
+    await vi.advanceTimersByTimeAsync(8000)
+    expect(viewer.loadCape).not.toHaveBeenCalled()
+    expect(thumbnail.src).toBe('cape.png')
+    expect(thumbnail.hidden).toBe(false)
+    select('cape.png', 'elytra')
+    requests[1].resolve()
+    await Promise.resolve()
+    expect(viewer.loadCape).toHaveBeenCalledExactlyOnceWith(thumbnail, { makeVisible: false })
+    expect(player.backEquipment).toBe('elytra')
+    expect(fetch).not.toHaveBeenCalled()
     forget()
   })
 
   it('forgets a failed thumbnail even when the gallery unmounts mid-retry', async () => {
-    const { requests, select } = setup()
-    const thumbnail = new Image()
-    thumbnail.src = 'cape.png'
-    const forget = markCapeThumbnailFailed(thumbnail)
+    const { requests, select, revoke } = setup()
+    const { thumbnail, forget } = mountThumbnail()
     select('cape.png')
+    requests[0].reject()
+    await Promise.resolve()
+    select('cape.png')
+    await vi.advanceTimersByTimeAsync(0)
     forget()
-    requests[0].resolve()
+    requests[1].resolve()
     await Promise.resolve()
     expect(thumbnail.hidden).toBe(true)
+    expect(revoke).toHaveBeenCalledExactlyOnceWith(thumbnail.src)
 
     select(null)
     select('cape.png')
-    expect(requests[1].image).not.toBe(thumbnail)
+    expect(requests[2].image).not.toBe(thumbnail)
     select(null)
   })
 
@@ -199,30 +253,104 @@ describe('3D back equipment preview', () => {
     expect(report).toHaveBeenCalledExactlyOnceWith('loading')
   })
 
-  it('times out a stalled request and ignores it after the retry succeeds', async () => {
-    vi.useFakeTimers()
-    const { requests, viewer, player, report, select } = setup()
-    const thumbnail = new Image()
-    thumbnail.src = 'cape.png'
-    const forget = markCapeThumbnailFailed(thumbnail)
+  it('首个缩略图挂起 8 秒后独立重试，旧请求晚到不会覆盖鞘翅', async () => {
+    const { requests, fetch, revoke, viewer, player, report, select } = setup()
+    const { thumbnail, forget } = mountThumbnail()
     select('cape.png')
+    expect(fetch).not.toHaveBeenCalled()
     vi.advanceTimersByTime(8000)
     expect(report).toHaveBeenLastCalledWith('failed')
     expect(thumbnail.src).toBe('')
     expect(thumbnail.hidden).toBe(true)
     select('cape.png', 'elytra')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(fetch).toHaveBeenCalledTimes(1)
     expect(requests[1].image).toBe(thumbnail)
-    expect(thumbnail.src).toBe('cape.png')
+    expect(thumbnail.src).toMatch(/^blob:/)
     requests[1].resolve()
     requests[0].resolve()
     await Promise.resolve()
     vi.advanceTimersByTime(8000)
     expect(report.mock.calls).toEqual([['loading'], ['failed'], ['loading'], ['ready']])
     expect(player.backEquipment).toBe('elytra')
+    expect(viewer.loadCape).toHaveBeenCalledTimes(1)
     expect(viewer.loadCape).toHaveBeenLastCalledWith(thumbnail, { makeVisible: false })
+    expect(thumbnail.hidden).toBe(false)
+    expect(revoke).toHaveBeenCalledExactlyOnceWith(thumbnail.src)
+    forget()
+  })
+
+  it('缩略图已断图时选中即重取，服务返回错误状态或超时后仍能再次重试', async () => {
+    const { requests, fetch, select, report, player } = setup()
+    const { thumbnail, forget } = mountThumbnail()
+    Object.assign(thumbnail, { complete: true, naturalWidth: 0, hidden: true })
+    fetch.mockResolvedValueOnce(new Response('error', { status: 503 }))
+    select('cape.png')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(requests).toHaveLength(0)
+    expect(report).toHaveBeenLastCalledWith('failed')
+
+    select('cape.png')
+    vi.advanceTimersByTime(8000)
+    expect(fetch.mock.calls[1][1]?.signal?.aborted).toBe(true)
+    expect(report).toHaveBeenLastCalledWith('failed')
+    select('cape.png', 'elytra')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(fetch).toHaveBeenCalledTimes(3)
+    expect(requests).toHaveLength(1)
+    requests[0].image.naturalWidth = 64
+    requests[0].resolve()
+    await Promise.resolve()
+    expect(player.backEquipment).toBe('elytra')
     expect(thumbnail.hidden).toBe(false)
     forget()
   })
+
+  it('重试下载中切换系列会中止请求，迟到的响应不再解码', async () => {
+    const { requests, fetch, select, viewer, player } = setup()
+    select('cape.png')
+    requests[0].reject()
+    await Promise.resolve()
+    select('cape.png')
+    select('other.png', 'elytra')
+    expect(fetch.mock.calls[0][1]?.signal?.aborted).toBe(true)
+    requests[1].resolve()
+    await vi.advanceTimersByTimeAsync(8000)
+    expect(requests).toHaveLength(2)
+    expect(viewer.loadCape).toHaveBeenLastCalledWith(requests[1].image, { makeVisible: false })
+    expect(player.backEquipment).toBe('elytra')
+  })
+
+  it.each(['隐藏', '卸载', '超时', '解码失败'])(
+    '重试解码期间%s，及时释放临时地址且忽略迟到结果',
+    async (reason) => {
+      const { requests, select, player, revoke, disconnect, report } = setup()
+      const { thumbnail, forget } = mountThumbnail()
+      select('cape.png')
+      requests[0].reject()
+      await Promise.resolve()
+      select('cape.png')
+      await vi.advanceTimersByTimeAsync(0)
+      const url = thumbnail.src
+      expect(url).toMatch(/^blob:/)
+      if (reason === '隐藏') select('cape.png', 'none')
+      if (reason === '卸载') disconnect()
+      if (reason === '超时') vi.advanceTimersByTime(8000)
+      if (reason === '解码失败') {
+        requests[1].reject()
+        await Promise.resolve()
+      }
+      expect(revoke).toHaveBeenCalledExactlyOnceWith(url)
+      const calls = report.mock.calls.length
+      requests[1].resolve()
+      await vi.advanceTimersByTimeAsync(8000)
+      expect(report).toHaveBeenCalledTimes(calls)
+      expect(revoke).toHaveBeenCalledTimes(1)
+      expect(thumbnail.hidden).toBe(true)
+      expect(player.backEquipment).toBeNull()
+      forget()
+    },
+  )
 
   it('removes a partially applied texture if the viewer rejects the image', async () => {
     const { requests, viewer, report, select } = setup()
@@ -236,25 +364,40 @@ describe('3D back equipment preview', () => {
     expect(report).toHaveBeenLastCalledWith('failed')
   })
 
-  it('rejects a square shawl, handles a failed decode and allows retry', async () => {
-    const { requests, viewer, report, select } = setup()
-    select('shawl.png')
+  it('可解码的 64×64 错图始终隐藏，每次重试都重新取图，恢复后同步显示披风', async () => {
+    const { requests, fetch, revoke, viewer, player, report, select } = setup()
+    const { thumbnail, forget } = mountThumbnail()
+    select('cape.png')
     requests[0].image.naturalHeight = 64
     requests[0].resolve()
     await Promise.resolve()
     expect(report).toHaveBeenLastCalledWith('failed')
+    expect(thumbnail.hidden).toBe(true)
     expect(viewer.loadCape).not.toHaveBeenCalled()
 
     select('cape.png')
-    requests[1].reject()
+    await vi.advanceTimersByTimeAsync(0)
+    const wrong = thumbnail.src
+    expect(wrong).toMatch(/^blob:/)
+    requests[1].resolve()
     await Promise.resolve()
     expect(report).toHaveBeenLastCalledWith('failed')
-    expect(viewer.loadCape).toHaveBeenLastCalledWith(null)
+    expect(revoke).toHaveBeenCalledExactlyOnceWith(wrong)
+    expect(thumbnail.hidden).toBe(true)
+    expect(viewer.loadCape).not.toHaveBeenCalled()
 
     select('cape.png')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(thumbnail.src).not.toBe(wrong)
+    requests[2].image.naturalHeight = 32
     requests[2].resolve()
     await Promise.resolve()
     expect(report).toHaveBeenLastCalledWith('ready')
-    expect(viewer.loadCape).toHaveBeenLastCalledWith(requests[2].image, { makeVisible: false })
+    expect(viewer.loadCape).toHaveBeenCalledExactlyOnceWith(thumbnail, { makeVisible: false })
+    expect(player.backEquipment).toBe('cape')
+    expect(thumbnail.hidden).toBe(false)
+    expect(revoke).toHaveBeenCalledTimes(2)
+    forget()
   })
 })

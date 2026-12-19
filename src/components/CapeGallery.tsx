@@ -6,7 +6,7 @@ import { STAGE_THEMES } from '../core/stage-themes'
 import { selectedShawl, type SlotState } from '../model/workspace'
 import { AuthorCredit } from './AuthorCredit'
 import { IconCheck } from './icons'
-import { markCapeThumbnailFailed } from './stage-cape'
+import { isCapeTexture, registerCapeThumbnail } from './stage-cape'
 
 interface CapeGalleryProps {
   slot: SlotState
@@ -15,8 +15,8 @@ interface CapeGalleryProps {
 
 function CapeThumbnail(props: { cape: CapeGroup }) {
   const palette = () => STAGE_THEMES[props.cape.id]
-  let forgetFailure: (() => void) | undefined
-  onSettled(() => () => forgetFailure?.())
+  let thumbnail: HTMLImageElement | undefined
+  onSettled(() => thumbnail && registerCapeThumbnail(thumbnail))
 
   return (
     <span
@@ -34,15 +34,18 @@ function CapeThumbnail(props: { cape: CapeGroup }) {
       </Show>
       {/* 外侧图案位于 (1, 1)，宽 10 高 16。官方源不可达时保留系列纹样。 */}
       <img
+        ref={(element) => {
+          thumbnail = element
+        }}
         crossorigin="anonymous"
         referrerpolicy="no-referrer"
         alt=""
         draggable={false}
+        onLoad={(event) => {
+          if (!isCapeTexture(event.currentTarget)) event.currentTarget.hidden = true
+        }}
         onError={(event) => {
-          const thumbnail = event.currentTarget
-          if (thumbnail.isConnected && thumbnail.src) {
-            forgetFailure = markCapeThumbnailFailed(thumbnail)
-          }
+          event.currentTarget.hidden = true
         }}
         src={props.cape.texture}
         class="absolute top-[-6.25%] left-[-10%] h-[200%] w-[640%] max-w-none [image-rendering:pixelated]"

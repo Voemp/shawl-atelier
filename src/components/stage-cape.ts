@@ -7,18 +7,22 @@ type CapeViewer = Pick<SkinViewer, 'disposed' | 'loadCape'> & {
   readonly playerObject: Pick<SkinViewer['playerObject'], 'backEquipment'>
 }
 
-const failedThumbnails = new Map<string, HTMLImageElement>()
+const thumbnails = new Map<string, HTMLImageElement>()
 
-export function markCapeThumbnailFailed(thumbnail: HTMLImageElement) {
+export function registerCapeThumbnail(thumbnail: HTMLImageElement) {
   const url = thumbnail.src
-  thumbnail.hidden = true
-  failedThumbnails.set(url, thumbnail)
+  thumbnails.set(url, thumbnail)
   return () => {
-    if (failedThumbnails.get(url) === thumbnail) failedThumbnails.delete(url)
+    if (thumbnails.get(url) === thumbnail) thumbnails.delete(url)
   }
 }
 
+export function isCapeTexture(image: HTMLImageElement) {
+  return image.naturalWidth === 64 && image.naturalHeight === 32
+}
+
 export function createStageCape(viewer: CapeViewer, report: (status: CapeStatus) => void) {
+  const failedUrls = new Set<string>()
   let equipment: BackEquipment = 'none'
   let loadedUrl: string | null = null
   let request: ReturnType<typeof createCapeRequest> | undefined
@@ -52,9 +56,14 @@ export function createStageCape(viewer: CapeViewer, report: (status: CapeStatus)
       show('ready')
     } else {
       show('loading')
-      request = createCapeRequest(viewer, url, (status) => {
+      request = createCapeRequest(viewer, url, failedUrls.has(url), (status) => {
         request = undefined
-        if (status === 'ready') loadedUrl = url
+        if (status === 'ready') {
+          failedUrls.delete(url)
+          loadedUrl = url
+        } else {
+          failedUrls.add(url)
+        }
         show(status)
       })
       void request.load()
@@ -67,55 +76,75 @@ export function createStageCape(viewer: CapeViewer, report: (status: CapeStatus)
 function createCapeRequest(
   viewer: CapeViewer,
   url: string,
+  retry: boolean,
   report: (status: 'ready' | 'failed') => void,
 ) {
-  // 直接给 loadCape 传 URL 会在下载结束后自行更换贴图，无法拦截晚到的旧请求。
-  // 复用同一张失败的缩略图，禁用缓存时重试也只需一次请求。
-  const image = failedThumbnails.get(url) ?? new Image()
-  let pending = true
-  const cancel = () => {
-    if (!pending) return
-    pending = false
-    image.removeAttribute('src')
+  const controller = new AbortController()
+  const { signal } = controller
+  let image: HTMLImageElement | undefined
+  let objectUrl: string | undefined
+  const release = () => {
+    clearTimeout(timeout)
+    if (objectUrl) URL.revokeObjectURL(objectUrl)
+    objectUrl = undefined
+  }
+  const cancel = (timedOut = false) => {
+    controller.abort()
+    // 切走时让图库继续加载原图，只中止试穿台自己发起的下载和解码。
+    if (image && (timedOut || objectUrl || thumbnails.get(url) !== image)) {
+      image.hidden = true
+      image.removeAttribute('src')
+    }
+    release()
   }
   const timeout = setTimeout(() => {
-    cancel()
+    cancel(true)
     if (!viewer.disposed) report('failed')
   }, 8000)
   const load = async () => {
     try {
-      image.crossOrigin = 'anonymous'
-      image.referrerPolicy = 'no-referrer'
-      image.src = url
+      const thumbnail = thumbnails.get(url)
+      if (retry || (thumbnail?.complete && !thumbnail.naturalWidth)) {
+        // 再设同一 src 可能复用挂起的连接或已解码的错图。失败后才单独请求原地址。
+        const response = await fetch(url, {
+          mode: 'cors',
+          credentials: 'omit',
+          referrerPolicy: 'no-referrer',
+          cache: 'no-store',
+          signal,
+        })
+        if (!response.ok) throw new Error('披风下载失败')
+        const blob = await response.blob()
+        if (signal.aborted || viewer.disposed) return
+        objectUrl = URL.createObjectURL(blob)
+      }
+      // 下载期间图库可能已卸载或重建。
+      image = thumbnails.get(url) ?? new Image()
+      if (!image.src) {
+        image.crossOrigin = 'anonymous'
+        image.referrerPolicy = 'no-referrer'
+      }
+      if (objectUrl || !image.src) image.src = objectUrl ?? url
       await image.decode()
-      if (!pending || viewer.disposed) return
-      if (image.naturalWidth !== 64 || image.naturalHeight !== 32) {
+      if (signal.aborted || viewer.disposed) return
+      // skinview3d 读取元素的显示尺寸。同步绘制时隐藏缩略图，使用原始的 64×32。
+      image.hidden = true
+      if (!isCapeTexture(image)) {
         report('failed')
         return
       }
-      // skinview3d 把完整的 64×32 贴图绑定到两个模型，避免默认强制显示披风。
       viewer.loadCape(image, { makeVisible: false })
-      if (failedThumbnails.get(url) === image) {
-        failedThumbnails.delete(url)
-        image.hidden = false
-      }
+      if (thumbnails.get(url) === image) image.hidden = false
       report('ready')
     } catch {
-      if (!pending || viewer.disposed) return
+      if (signal.aborted || viewer.disposed) return
+      if (image) image.hidden = true
       viewer.loadCape(null)
       report('failed')
     } finally {
-      pending = false
-      clearTimeout(timeout)
+      release()
     }
   }
 
-  return {
-    url,
-    load,
-    cancel() {
-      clearTimeout(timeout)
-      cancel()
-    },
-  }
+  return { url, load, cancel }
 }
