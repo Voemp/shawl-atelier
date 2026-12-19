@@ -15,6 +15,7 @@ import { AssetSlot } from './components/AssetSlot'
 import { CapeGallery } from './components/CapeGallery'
 import { ExportPanel } from './components/ExportPanel'
 import { IconInfo } from './components/icons'
+import { SiteFooter } from './components/SiteFooter'
 import { SiteHeader } from './components/SiteHeader'
 import { StagePanel } from './components/StagePanel'
 import { composeShawl } from './core/compose'
@@ -283,7 +284,7 @@ export default function App() {
     <div class="mx-auto flex min-h-screen w-full max-w-[1520px] flex-col px-7 max-[1260px]:px-[22px] stacked:max-w-[980px] max-[720px]:px-3.5">
       <SiteHeader canReset={!isExamplePair()} onReset={() => void resetExamples()} />
 
-      <main class="grid flex-1 grid-cols-[340px_minmax(0,1fr)] items-start gap-x-[18px] gap-y-4 pb-3.5 max-[1260px]:grid-cols-[320px_minmax(0,1fr)] max-[1120px]:grid-cols-[296px_minmax(0,1fr)] max-[1260px]:gap-x-4 max-[1260px]:gap-y-3.5 stacked:grid-cols-1 max-[720px]:gap-3">
+      <main class="grid flex-1 grid-cols-[340px_minmax(0,1fr)] items-start gap-x-[18px] gap-y-4 max-[1260px]:grid-cols-[320px_minmax(0,1fr)] max-[1120px]:grid-cols-[296px_minmax(0,1fr)] max-[1260px]:gap-x-4 max-[1260px]:gap-y-3.5 stacked:grid-cols-1 max-[720px]:gap-3">
         <section
           class="col-start-1 row-start-1 flex min-w-0 flex-col self-stretch rounded-[22px] border border-line bg-card px-6 pt-[26px] pb-[22px] shadow-card animate-card-in max-[1260px]:px-5 max-[1120px]:px-4 stacked:min-[720px]:grid stacked:grid-cols-2 stacked:gap-x-[22px] max-[720px]:block max-[720px]:rounded-[18px] max-[720px]:p-3.5 short-desktop:py-4"
           aria-labelledby="page-title"
@@ -361,6 +362,8 @@ export default function App() {
           )}
         </Show>
       </main>
+
+      <SiteFooter />
     </div>
   )
 }

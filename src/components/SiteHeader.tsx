@@ -1,6 +1,6 @@
 import { Button } from '@ui-sdk/solid/button'
 
-import { shopName, wordmark } from '../brand'
+import { shopName } from '../brand'
 import { BrandMark } from './BrandMark'
 import { IconShieldCheck } from './icons'
 
@@ -14,20 +14,17 @@ export function SiteHeader(props: SiteHeaderProps) {
     <header class="flex h-[72px] flex-shrink-0 items-center justify-between gap-4 max-[720px]:h-14 max-[720px]:gap-2.5 short-desktop:h-14">
       <div class="flex min-w-0 items-center gap-[11px] max-[720px]:gap-[9px]">
         <BrandMark />
-        <div class="flex min-w-0 items-baseline gap-2.5">
+        <div class="flex min-w-0 items-center gap-3.5 max-[720px]:gap-2.5 max-[480px]:flex-col max-[480px]:items-start max-[480px]:gap-0.5">
           <span class="font-display text-[25px] leading-none tracking-[0.05em] whitespace-nowrap text-ink max-[720px]:text-[21px] max-[380px]:text-[20px]">
             {shopName}
           </span>
-          <span class="font-latin text-[15px] italic whitespace-nowrap text-ink-soft max-[720px]:hidden">
-            {wordmark}
+          <span class="text-xs leading-4 whitespace-nowrap text-muted min-[480px]:border-l min-[480px]:border-line-strong min-[480px]:pl-2.5 min-[480px]:font-medium min-[480px]:tracking-[0.03em] min-[720px]:pl-3.5 min-[720px]:text-[13px]">
+            Minecraft 皮肤披肩合成
           </span>
         </div>
       </div>
 
       <div class="flex items-center gap-2.5 max-[720px]:gap-1">
-        <span class="mr-1.5 text-[12.5px] tracking-[0.02em] whitespace-nowrap text-ink-soft max-[1260px]:hidden">
-          Minecraft 皮肤披肩合成
-        </span>
         <Button
           type="button"
           disabled={!props.canReset}
