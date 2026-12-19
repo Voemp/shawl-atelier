@@ -7,9 +7,9 @@ import type { PlayerModel } from '../core/contracts'
 import type { CapeId } from '../core/official-capes'
 import type { RasterImage } from '../core/raster'
 
-import { rasterToCanvas } from '../lib/dom'
 import { IconRotateCcw } from './icons'
 import { loadStageCape, type CapeStatus } from './stage-cape'
+import { stageSkinCanvas } from './stage-skin'
 import { observeStage } from './stage-viewport'
 import { StageBackdrop } from './StageBackdrop'
 
@@ -181,7 +181,7 @@ export function DressingStage(props: DressingStageProps) {
     ({ ready, image, model }, previous) => {
       if (!ready || !viewer) return
       if (!previous?.ready || previous.image !== image) {
-        viewer.loadSkin(rasterToCanvas(image), { model })
+        viewer.loadSkin(stageSkinCanvas(image), { model })
       } else if (previous.model !== model) {
         viewer.playerObject.skin.modelType = model
       }
