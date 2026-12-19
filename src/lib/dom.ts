@@ -6,15 +6,17 @@ export function rasterToCanvas(
   image: RasterImage,
   canvas = document.createElement('canvas'),
 ): HTMLCanvasElement {
-  canvas.width = image.width
-  canvas.height = image.height
+  if (canvas.width !== image.width) canvas.width = image.width
+  if (canvas.height !== image.height) canvas.height = image.height
   const context = canvas.getContext('2d')
   if (!context) throw new Error('当前浏览器无法创建 2D 画布。')
-  context.putImageData(
-    new ImageData(new Uint8ClampedArray(image.data), image.width, image.height),
-    0,
-    0,
-  )
+  const { data } = image
+  // ImageData 可以直接读取普通缓冲区的视图，但不接受共享缓冲区。
+  const pixels =
+    data.buffer instanceof ArrayBuffer
+      ? new Uint8ClampedArray(data.buffer, data.byteOffset, data.byteLength)
+      : new Uint8ClampedArray(data)
+  context.putImageData(new ImageData(pixels, image.width, image.height), 0, 0)
   return canvas
 }
 

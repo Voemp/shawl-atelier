@@ -16,82 +16,96 @@ export interface Composition {
   readonly stats: ComposeStats
 }
 
+// 只做整像素复制和比较，不依赖字节序。未对齐的子视图需要先复制到对齐的缓冲区。
+function pixelWords(data: Uint8ClampedArray): Uint32Array {
+  if (data.byteOffset % 4 !== 0) return new Uint32Array(data.slice().buffer)
+  return new Uint32Array(data.buffer, data.byteOffset, data.length / 4)
+}
+
+function nearestColumns(sourceWidth: number, width: number): Uint32Array {
+  const columns = new Uint32Array(width)
+  for (let x = 0; x < width; x++) columns[x] = Math.floor((x * sourceWidth) / width)
+  return columns
+}
+
 export function scaleNearest(image: RasterImage, width: number, height: number): RasterImage {
   if (image.width === width && image.height === height) return image
 
-  const data = new Uint8ClampedArray(width * height * 4)
-  for (let y = 0; y < height; y += 1) {
-    const sourceY = Math.min(image.height - 1, Math.floor((y * image.height) / height))
-    for (let x = 0; x < width; x += 1) {
-      const sourceX = Math.min(image.width - 1, Math.floor((x * image.width) / width))
-      const sourceOffset = (sourceY * image.width + sourceX) * 4
-      const targetOffset = (y * width + x) * 4
-      data[targetOffset] = image.data[sourceOffset]
-      data[targetOffset + 1] = image.data[sourceOffset + 1]
-      data[targetOffset + 2] = image.data[sourceOffset + 2]
-      data[targetOffset + 3] = image.data[sourceOffset + 3]
+  const source = pixelWords(image.data)
+  const target = new Uint32Array(width * height)
+  const columns = nearestColumns(image.width, width)
+  let previousRow = -1
+  for (let y = 0; y < height; y++) {
+    const row = Math.floor((y * image.height) / height) * image.width
+    const start = y * width
+    if (row === previousRow) {
+      target.copyWithin(start, start - width, start)
+    } else {
+      for (let x = 0; x < width; x++) target[start + x] = source[row + columns[x]]
+      previousRow = row
     }
   }
-  return { width, height, data }
+  return { width, height, data: new Uint8ClampedArray(target.buffer) }
+}
+
+export function buildDiffPreview(skin: RasterImage, result: RasterImage): RasterImage {
+  const data = new Uint8ClampedArray(result.data)
+  const original = pixelWords(skin.data)
+  const preview = pixelWords(data)
+  for (let i = 0; i < preview.length; i++) {
+    if (original[i] === preview[i]) {
+      const alpha = i * 4 + 3
+      data[alpha] = Math.round(data[alpha] * 0.16)
+    }
+  }
+  return { width: result.width, height: result.height, data }
 }
 
 export function composeShawl(skin: RasterImage, cape: RasterImage): Composition {
   const { width, height } = skin
-  const layer = scaleNearest(cape, width, height)
-  const output = new Uint8ClampedArray(skin.data.length)
+  const output = new Uint8ClampedArray(skin.data)
+  const target = pixelWords(output)
+  const source = pixelWords(cape.data)
+  const columns = nearestColumns(cape.width, width)
+  // 整数倍放大时，透明源像素对应的整段皮肤都能跳过。非整数倍的段长不固定。
+  const transparentStep = width % cape.width === 0 ? width / cape.width : 1
 
-  let appliedPixels = 0
   let opaquePixels = 0
   let translucentPixels = 0
   let changedPixels = 0
 
-  for (let offset = 0; offset < skin.data.length; offset += 4) {
-    const sr = skin.data[offset]
-    const sg = skin.data[offset + 1]
-    const sb = skin.data[offset + 2]
-    const sa = skin.data[offset + 3]
-
-    const cr = layer.data[offset]
-    const cg = layer.data[offset + 1]
-    const cb = layer.data[offset + 2]
-    const ca = layer.data[offset + 3]
-
-    let or = sr
-    let og = sg
-    let ob = sb
-    let oa = sa
-
-    if (ca !== 0) {
-      appliedPixels += 1
-      if (ca === 255) {
-        opaquePixels += 1
-      } else {
-        translucentPixels += 1
+  for (let y = 0; y < height; y++) {
+    const row = Math.floor((y * cape.height) / height) * cape.width
+    for (let x = 0; x < width;) {
+      const index = row + columns[x]
+      const from = index * 4
+      const ca = cape.data[from + 3]
+      if (ca === 0) {
+        x += transparentStep
+        continue
       }
 
+      const pixel = y * width + x
+      const offset = pixel * 4
+      const original = target[pixel]
+      const sa = output[offset + 3]
+      if (ca === 255) opaquePixels++
+      else translucentPixels++
       if (sa === 0 || ca === 255) {
-        or = cr
-        og = cg
-        ob = cb
-        oa = ca
+        target[pixel] = source[index]
       } else {
         const capeWeight = ca / 255
         const skinWeight = (sa / 255) * (1 - capeWeight)
         const outAlpha = capeWeight + skinWeight
-        or = Math.round((cr * capeWeight + sr * skinWeight) / outAlpha)
-        og = Math.round((cg * capeWeight + sg * skinWeight) / outAlpha)
-        ob = Math.round((cb * capeWeight + sb * skinWeight) / outAlpha)
-        oa = Math.round(outAlpha * 255)
+        for (let c = 0; c < 3; c++) {
+          output[offset + c] = Math.round(
+            (cape.data[from + c] * capeWeight + output[offset + c] * skinWeight) / outAlpha,
+          )
+        }
+        output[offset + 3] = Math.round(outAlpha * 255)
       }
-    }
-
-    output[offset] = or
-    output[offset + 1] = og
-    output[offset + 2] = ob
-    output[offset + 3] = oa
-
-    if (or !== sr || og !== sg || ob !== sb || oa !== sa) {
-      changedPixels += 1
+      if (target[pixel] !== original) changedPixels++
+      x++
     }
   }
 
@@ -102,7 +116,7 @@ export function composeShawl(skin: RasterImage, cape: RasterImage): Composition 
       width,
       height,
       totalPixels,
-      appliedPixels,
+      appliedPixels: opaquePixels + translucentPixels,
       opaquePixels,
       translucentPixels,
       changedPixels,

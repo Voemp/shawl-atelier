@@ -1,4 +1,29 @@
+import { buildDiffPreview, scaleNearest } from '../core/compose'
 import { readPixel, type RasterImage } from '../core/raster'
+
+export interface InspectorSources {
+  readonly skin: RasterImage
+  readonly cape: RasterImage
+  readonly result: RasterImage
+}
+
+export type InspectLayer = keyof InspectorSources | 'diff'
+
+export function inspectorImage(layer: InspectLayer, sources: InspectorSources): RasterImage {
+  switch (layer) {
+    case 'skin':
+    case 'result':
+      return sources[layer]
+    case 'cape':
+      return scaleNearest(sources.cape, sources.skin.width, sources.skin.height)
+    case 'diff':
+      return buildDiffPreview(sources.skin, sources.result)
+    default: {
+      const exhaustive: never = layer
+      return exhaustive
+    }
+  }
+}
 
 export interface PixelPoint {
   readonly x: number

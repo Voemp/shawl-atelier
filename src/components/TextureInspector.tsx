@@ -1,11 +1,18 @@
 import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from '@ui-sdk/solid/tabs'
 import { For, Show, createEffect, createMemo, createSignal } from 'solid-js'
 
-import { scaleNearest, type Composition } from '../core/compose'
-import { toHexColor, type RasterImage } from '../core/raster'
-import { clampPixel, inspectPixel, type PixelPoint } from '../lib/inspector'
+import type { Composition } from '../core/compose'
 
-type InspectLayer = 'result' | 'skin' | 'cape' | 'diff'
+import { toHexColor, type RasterImage } from '../core/raster'
+import { rasterToCanvas } from '../lib/dom'
+import {
+  clampPixel,
+  inspectorImage,
+  inspectPixel,
+  type InspectLayer,
+  type InspectorSources,
+  type PixelPoint,
+} from '../lib/inspector'
 
 interface LayerMeta {
   readonly id: InspectLayer
@@ -26,73 +33,46 @@ interface Cursor extends PixelPoint {
   readonly mode: 'hover' | 'touch' | 'keyboard'
 }
 
-function buildDiffPreview(skin: RasterImage, result: RasterImage): RasterImage {
-  const data = new Uint8ClampedArray(skin.data.length)
-  for (let offset = 0; offset < skin.data.length; offset += 4) {
-    const changed =
-      skin.data[offset] !== result.data[offset] ||
-      skin.data[offset + 1] !== result.data[offset + 1] ||
-      skin.data[offset + 2] !== result.data[offset + 2] ||
-      skin.data[offset + 3] !== result.data[offset + 3]
-
-    if (changed) {
-      data[offset] = result.data[offset]
-      data[offset + 1] = result.data[offset + 1]
-      data[offset + 2] = result.data[offset + 2]
-      data[offset + 3] = result.data[offset + 3]
-    } else {
-      data[offset] = skin.data[offset]
-      data[offset + 1] = skin.data[offset + 1]
-      data[offset + 2] = skin.data[offset + 2]
-      data[offset + 3] = Math.round(skin.data[offset + 3] * 0.16)
-    }
-  }
-  return { width: skin.width, height: skin.height, data }
-}
-
-interface InspectorPanelViewProps {
-  layer: LayerMeta
-  image: RasterImage
-  skin: RasterImage
-  result: RasterImage
+interface InspectorPanelViewProps extends InspectorSources {
+  readonly layer: LayerMeta
 }
 
 function InspectorPanelView(props: InspectorPanelViewProps) {
   let canvasEl: HTMLCanvasElement | undefined
-  const [cursor, setCursor] = createSignal<Cursor | null>(null)
+  const image = createMemo(() => inspectorImage(props.layer.id, props))
+  const result = createMemo(() => props.result)
+  const [cursor, setCursor] = createSignal<Cursor | null>(() => {
+    // 任一素材更换都会生成新的成品，即使新旧尺寸相同也要清除探针。
+    result()
+    return null
+  })
 
   const probe = createMemo(() => {
     const point = cursor()
     if (!point) return null
     return props.layer.id === 'diff'
-      ? inspectPixel(props.result, point, props.skin)
-      : inspectPixel(props.image, point)
+      ? inspectPixel(result(), point, props.skin)
+      : inspectPixel(image(), point)
   })
 
-  createEffect(
-    () => props.image,
-    (image) => {
-      if (!canvasEl) return
-      canvasEl.width = image.width
-      canvasEl.height = image.height
-      canvasEl
-        .getContext('2d')
-        ?.putImageData(
-          new ImageData(new Uint8ClampedArray(image.data), image.width, image.height),
-          0,
-          0,
-        )
-    },
-  )
+  createEffect(image, (current) => {
+    if (!canvasEl) return
+    try {
+      rasterToCanvas(current, canvasEl)
+      canvasEl.hidden = false
+    } catch {
+      canvasEl.hidden = true
+    }
+  })
 
   const pointAt = (event: PointerEvent) => {
     const rect = canvasEl?.getBoundingClientRect()
     if (!rect?.width || !rect.height) return
-    const image = props.image
+    const current = image()
     const point = clampPixel(
-      image,
-      ((event.clientX - rect.left) / rect.width) * image.width,
-      ((event.clientY - rect.top) / rect.height) * image.height,
+      current,
+      ((event.clientX - rect.left) / rect.width) * current.width,
+      ((event.clientY - rect.top) / rect.height) * current.height,
     )
     setCursor({ ...point, mode: event.pointerType === 'touch' ? 'touch' : 'hover' })
   }
@@ -108,7 +88,7 @@ function InspectorPanelView(props: InspectorPanelViewProps) {
     if (!dx && !dy) return
     event.preventDefault()
     const { x, y } = probe() ?? { x: 0, y: 0 }
-    setCursor({ ...clampPixel(props.image, x + dx, y + dy), mode: 'keyboard' })
+    setCursor({ ...clampPixel(image(), x + dx, y + dy), mode: 'keyboard' })
   }
 
   return (
@@ -126,7 +106,7 @@ function InspectorPanelView(props: InspectorPanelViewProps) {
       </p>
 
       <div
-        class="checker relative mx-auto w-full border border-ink/10 shadow-pixel [--checker-size:16px] select-none short-desktop:max-w-[var(--preview-width,clamp(164px,calc(100vh-544px),264px))]"
+        class="peer checker relative mx-auto w-full border border-ink/10 shadow-pixel [--checker-size:16px] select-none has-[canvas[hidden]]:hidden short-desktop:max-w-[var(--preview-width,clamp(164px,calc(100vh-544px),264px))]"
         onPointerLeave={(event) => {
           if (event.pointerType !== 'touch' && cursor()?.mode === 'hover') setCursor(null)
         }}
@@ -160,7 +140,7 @@ function InspectorPanelView(props: InspectorPanelViewProps) {
           {(point) => (
             <span
               class="pointer-events-none absolute shadow-[0_0_0_3px_var(--color-ink)] outline outline-offset-1 outline-white"
-              style={`left:${(point().x / props.image.width) * 100}%;top:${(point().y / props.image.height) * 100}%;width:${100 / props.image.width}%;height:${100 / props.image.height}%`}
+              style={`left:${(point().x / image().width) * 100}%;top:${(point().y / image().height) * 100}%;width:${100 / image().width}%;height:${100 / image().height}%`}
               aria-hidden="true"
             />
           )}
@@ -168,7 +148,13 @@ function InspectorPanelView(props: InspectorPanelViewProps) {
       </div>
 
       <output
-        class="flex min-h-9 flex-wrap items-center justify-between gap-x-1.5 gap-y-1 rounded-[9px] border border-ink/5 bg-[#f4eee8] px-2 py-1.5 font-mono text-xs text-ink-soft"
+        class="hidden rounded-[9px] bg-[#f4eee8] px-2 py-1.5 text-center text-xs leading-6 text-ink-soft peer-has-[canvas[hidden]]:block"
+        aria-label="贴图检视提示"
+      >
+        暂时无法显示贴图，仍可下载皮肤 PNG。
+      </output>
+      <output
+        class="flex min-h-9 flex-wrap items-center justify-between gap-x-1.5 gap-y-1 rounded-[9px] border border-ink/5 bg-[#f4eee8] px-2 py-1.5 font-mono text-xs text-ink-soft peer-has-[canvas[hidden]]:hidden"
         aria-label="像素探针"
         aria-live={cursor()?.mode === 'hover' ? 'off' : 'polite'}
         aria-atomic="true"
@@ -210,20 +196,13 @@ function InspectorPanelView(props: InspectorPanelViewProps) {
 }
 
 interface TextureInspectorProps {
-  skin: RasterImage
-  cape: RasterImage
-  composition: Composition
-  expanded: boolean
+  readonly skin: RasterImage
+  readonly cape: RasterImage
+  readonly composition: Composition
+  readonly expanded: boolean
 }
 
 export function TextureInspector(props: TextureInspectorProps) {
-  const layers = createMemo<Record<InspectLayer, RasterImage>>(() => ({
-    result: props.composition.image,
-    skin: props.skin,
-    cape: scaleNearest(props.cape, props.skin.width, props.skin.height),
-    diff: buildDiffPreview(props.skin, props.composition.image),
-  }))
-
   return (
     <aside
       class={[
@@ -265,16 +244,16 @@ export function TextureInspector(props: TextureInspectorProps) {
         <For each={INSPECT_LAYERS}>
           {(layer) => (
             <TabsPanel value={layer.id}>
-              <Show when={layers()} keyed>
-                {(images) => (
+              {(state) => (
+                <Show when={state.selected}>
                   <InspectorPanelView
                     layer={layer}
-                    image={images[layer.id]}
-                    skin={images.skin}
-                    result={images.result}
+                    skin={props.skin}
+                    cape={props.cape}
+                    result={props.composition.image}
                   />
-                )}
-              </Show>
+                </Show>
+              )}
             </TabsPanel>
           )}
         </For>
