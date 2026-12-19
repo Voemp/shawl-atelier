@@ -8,6 +8,7 @@ import { composeShawl } from '../src/core/compose'
 import { validateAsset } from '../src/core/contracts'
 import { normalizeOutputStem, suggestOutputStem } from '../src/core/filename'
 import { parseAssetBytes } from '../src/lib/assets'
+import { clampPixel, inspectPixel } from '../src/lib/inspector'
 import { decodePngRaster, encodePngRaster } from '../src/lib/png'
 
 function fixture(relativePath: string): Uint8Array {
@@ -155,6 +156,47 @@ describe('composeShawl', () => {
       200, 100, 50, 255,
     ])
     expect(Array.from(result.image.data.subarray(4 * 4, 4 * 4 + 4))).toEqual([11, 11, 11, 255])
+  })
+})
+
+describe('texture inspector', () => {
+  it('rejects a stale HD selection when the example skin replaces it', () => {
+    const hd = blank(1024, 1024)
+    const example = blank(64, 64)
+    const point = { x: 1013, y: 1013 }
+
+    expect(inspectPixel(hd, point)?.pixel).toEqual([0, 0, 0, 0])
+    expect(inspectPixel(example, point)).toBeNull()
+    expect(inspectPixel(example, { x: 0, y: 0 }, hd)).toBeNull()
+  })
+
+  it('keeps pointer and keyboard positions inside each axis without reading the next row', () => {
+    const image = blank(64, 64)
+
+    expect(clampPixel(image, -1, 64)).toEqual({ x: 0, y: 63 })
+    expect(clampPixel(image, 64, -1)).toEqual({ x: 63, y: 0 })
+    expect(clampPixel(image, 12.9, 23.5)).toEqual({ x: 12, y: 23 })
+    expect(inspectPixel(image, { x: 64, y: 0 })).toBeNull()
+    expect(inspectPixel(image, { x: 1.5, y: 0 })).toBeNull()
+  })
+
+  it('shows the actual result colour and detects changes to alpha alone', () => {
+    const skin = imageOf(2, 1, [
+      [10, 20, 30, 255],
+      [40, 50, 60, 120],
+    ])
+    const result = imageOf(2, 1, [
+      [10, 20, 30, 255],
+      [40, 50, 60, 200],
+    ])
+
+    expect(inspectPixel(result, { x: 0, y: 0 }, skin)?.changed).toBe(false)
+    expect(inspectPixel(result, { x: 1, y: 0 }, skin)).toEqual({
+      x: 1,
+      y: 0,
+      pixel: [40, 50, 60, 200],
+      changed: true,
+    })
   })
 })
 

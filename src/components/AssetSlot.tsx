@@ -1,5 +1,5 @@
 import { Button } from '@ui-sdk/solid/button'
-import { Show } from 'solid-js'
+import { Show, createMemo } from 'solid-js'
 
 import type { AssetKind } from '../core/contracts'
 import type { SlotState } from '../model/workspace'
@@ -10,7 +10,6 @@ import { IconAlert, IconUpload } from './icons'
 interface AssetSlotProps {
   kind: AssetKind
   title: string
-  hint: string
   slot: SlotState
   onPickFile: (file: File) => void
 }
@@ -21,15 +20,20 @@ export function AssetSlot(props: AssetSlotProps) {
 
   const badge = () => {
     const asset = props.slot.asset
-    return asset ? `${asset.image.width} × ${asset.image.height}` : props.hint
+    return asset ? `${asset.image.width} × ${asset.image.height}` : 'PNG'
   }
+
+  const name = createMemo(() => {
+    const label =
+      props.slot.asset?.label ?? (props.slot.pending ? '正在载入…' : `选择${props.title}`)
+    const chars = Array.from(label)
+    return { start: chars.slice(0, -6).join(''), end: chars.slice(-6).join('') }
+  })
 
   const subtitle = () => {
     const asset = props.slot.asset
     if (!asset) return '点击或拖入 PNG'
-    return asset.builtinId
-      ? asset.fileName
-      : `本地文件 · ${asset.image.width} × ${asset.image.height}`
+    return asset.builtinId ? asset.fileName : '本地 PNG 文件'
   }
 
   return (
@@ -38,14 +42,14 @@ export function AssetSlot(props: AssetSlotProps) {
       aria-labelledby={`${props.kind}-title`}
       data-name={`asset-${props.kind}`}
     >
-      <div class="mb-2 flex items-center justify-between gap-3">
+      <div class="mb-2 flex items-center justify-between gap-3 max-[720px]:mb-1 short-desktop:mb-1.5">
         <h2
           class="m-0 text-[12.5px] font-bold tracking-[0.06em] text-ink-soft"
           id={`${props.kind}-title`}
         >
           {props.title}
         </h2>
-        <span class="font-mono text-[10.5px] tracking-[0.02em] whitespace-nowrap text-muted">
+        <span class="font-mono text-xs tracking-[0.02em] whitespace-nowrap text-muted">
           {badge()}
         </span>
       </div>
@@ -67,11 +71,13 @@ export function AssetSlot(props: AssetSlotProps) {
       >
         <Button
           type="button"
-          class="group flex w-full items-center gap-[11px] rounded-[inherit] bg-transparent px-2.5 py-2.5 text-left text-inherit focus-visible:outline-offset-[-3px]"
+          class="group flex w-full items-center gap-[11px] rounded-[inherit] bg-transparent p-2.5 text-left text-inherit focus-visible:outline-offset-[-3px] max-[720px]:gap-2 max-[720px]:p-2 short-desktop:py-2"
           aria-label={`${props.slot.asset ? '更换' : '选择'}${props.title} PNG`}
+          aria-describedby={`${props.kind}-name${props.slot.error ? ` ${props.kind}-error` : ''}`}
+          title={props.slot.asset?.fileName}
           onClick={() => inputEl?.click()}
         >
-          <span class="checker relative grid size-12 flex-shrink-0 place-items-center overflow-hidden rounded-[9px] border border-ink/10">
+          <span class="checker relative grid size-12 flex-shrink-0 place-items-center overflow-hidden rounded-[9px] border border-ink/10 max-[720px]:size-10">
             <Show
               when={props.slot.asset}
               fallback={
@@ -100,21 +106,19 @@ export function AssetSlot(props: AssetSlotProps) {
           <span class="flex min-w-0 flex-1 flex-col gap-[3px]">
             <span
               data-name="asset-name"
-              class="truncate text-[13.5px] leading-[1.35] font-semibold text-ink"
+              id={`${props.kind}-name`}
+              class="flex min-w-0 text-[13.5px] leading-[1.35] font-semibold whitespace-nowrap text-ink"
             >
-              {props.slot.asset
-                ? props.slot.asset.label
-                : props.slot.pending
-                  ? '正在载入示例…'
-                  : `选择${props.title}`}
+              <span class="truncate">{name().start}</span>
+              <span class="shrink-0">{name().end}</span>
             </span>
-            <span class="truncate font-mono text-[11px] tracking-[-0.01em] text-muted">
+            <span class="truncate font-mono text-xs tracking-[-0.01em] text-muted">
               {subtitle()}
             </span>
           </span>
 
           <span
-            class="inline-flex h-7 flex-shrink-0 items-center gap-1 rounded-full bg-[#f4ede6] px-2.5 text-[11px] font-semibold text-ink-soft transition-colors duration-200 group-hover:bg-ink group-hover:text-card max-[380px]:px-2"
+            class="inline-flex h-7 flex-shrink-0 items-center gap-1 rounded-full bg-[#f4ede6] px-2.5 text-xs font-semibold text-ink-soft transition-colors duration-200 group-hover:bg-ink group-hover:text-card max-[380px]:px-2"
             aria-hidden="true"
           >
             <IconUpload class="size-[13px]" />
@@ -150,11 +154,17 @@ export function AssetSlot(props: AssetSlotProps) {
         {(error) => (
           <p
             data-name="slot-error"
-            class="mx-0.5 mt-2 mb-0 flex items-start gap-[7px] text-[11.5px] leading-[1.55] text-[#a43a50]"
+            id={`${props.kind}-error`}
+            class="mx-0.5 mt-2 mb-0 flex items-start gap-[7px] text-xs leading-[1.55] text-[#a43a50]"
             role="alert"
           >
             <IconAlert class="mt-px size-[15px] flex-shrink-0" />
-            <span>{error().message}</span>
+            <span>
+              <Show when={props.slot.asset}>
+                <strong class="block font-semibold">更换未生效，已保留上一张{props.title}。</strong>
+              </Show>
+              {error().message}
+            </span>
           </p>
         )}
       </Show>

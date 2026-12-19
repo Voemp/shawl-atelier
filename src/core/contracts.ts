@@ -37,7 +37,7 @@ export function validateAsset(kind: AssetKind, image: RasterImage): AssetIssue |
   if (width === height * 2) {
     return {
       code: 'legacy-cape',
-      message: `这看起来是 ${width}×${height} 的原版披肩材质。请改用 64×64 的透明底披肩图层，像素位置与皮肤一一对应。`,
+      message: `${width}×${height} 是原版披肩材质的比例。请换用与皮肤对齐的正方形透明底 PNG，边长为 64 的倍数，最大 1024 像素。`,
     }
   }
 

@@ -47,7 +47,7 @@ export async function fetchAsset(kind: AssetKind, url: string): Promise<AssetPar
   } catch {
     return {
       ok: false,
-      error: { code: 'fetch-failed', message: '示例文件载入失败，请刷新页面重试。' },
+      error: { code: 'fetch-failed', message: '示例文件载入失败，请重试或上传自己的 PNG。' },
     }
   }
 }

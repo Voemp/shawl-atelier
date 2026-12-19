@@ -1,6 +1,18 @@
 @import '@ui-sdk/core/layer.css';
 @import 'tailwindcss';
 
+@custom-variant stacked {
+  @media (width < 1024px), (width < 1260px) and (orientation: portrait) {
+    @slot;
+  }
+}
+
+@custom-variant short-desktop {
+  @media (width >= 1024px) and (height < 860px) {
+    @slot;
+  }
+}
+
 @theme {
   --color-paper: #f4eee7;
   --color-paper-deep: #ebe2d9;
@@ -40,12 +52,12 @@
   --shadow-button-hover:
     0 18px 28px -16px rgba(36, 27, 34, 0.7), 0 1px 0 rgba(255, 255, 255, 0.14) inset;
 
-  --animate-card-in: card-in 0.58s cubic-bezier(0.2, 0.75, 0.25, 1) both;
+  --animate-card-in: card-in 180ms ease-out both;
 
   @keyframes card-in {
     from {
       opacity: 0;
-      transform: translateY(10px);
+      transform: translateY(4px);
     }
     to {
       opacity: 1;
@@ -103,12 +115,10 @@
 
 @layer base {
   html {
-    min-width: 320px;
     background-color: var(--color-paper);
   }
 
   body {
-    min-width: 320px;
     min-height: 100vh;
     margin: 0;
     color: var(--color-ink);
@@ -134,7 +144,7 @@
   }
 
   button:focus-visible {
-    outline: 2px solid var(--color-sakura-600);
+    outline: 2px solid var(--color-sakura-700);
     outline-offset: 2px;
   }
 
@@ -149,6 +159,7 @@
     *::after {
       scroll-behavior: auto !important;
       animation-duration: 0.01ms !important;
+      animation-delay: 0s !important;
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
     }

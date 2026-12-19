@@ -2,7 +2,8 @@ import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from '@ui-sdk/solid
 import { For, Show, createEffect, createMemo, createSignal } from 'solid-js'
 
 import { scaleNearest, type Composition } from '../core/compose'
-import { readPixel, toHexColor, type RasterImage } from '../core/raster'
+import { toHexColor, type RasterImage } from '../core/raster'
+import { clampPixel, inspectPixel, type PixelPoint } from '../lib/inspector'
 
 type InspectLayer = 'result' | 'skin' | 'cape' | 'diff'
 
@@ -15,11 +16,15 @@ interface LayerMeta {
 const INSPECT_LAYERS: readonly LayerMeta[] = [
   { id: 'result', label: '成品', caption: '逐像素叠加后的完整皮肤。' },
   { id: 'skin', label: '原皮肤', caption: '未加披肩时的皮肤底图。' },
-  { id: 'cape', label: '披肩', caption: '透明底图层，只有带颜色的像素会叠加。' },
-  { id: 'diff', label: '改动', caption: '高亮实际变化的像素，其余区域淡化。' },
+  { id: 'cape', label: '披肩', caption: '按皮肤尺寸对齐的披肩图层。' },
+  { id: 'diff', label: '改动', caption: '高亮改动，色值取自成品。' },
 ]
 
-const CANVAS_SIZE = 512
+const PROBE_HINT = '指向或点按取色 · 方向键移动 · Esc 清除'
+
+interface Cursor extends PixelPoint {
+  readonly mode: 'hover' | 'touch' | 'keyboard'
+}
 
 function buildDiffPreview(skin: RasterImage, result: RasterImage): RasterImage {
   const data = new Uint8ClampedArray(skin.data.length)
@@ -45,16 +50,6 @@ function buildDiffPreview(skin: RasterImage, result: RasterImage): RasterImage {
   return { width: skin.width, height: skin.height, data }
 }
 
-function pixelChanged(skin: RasterImage, result: RasterImage, x: number, y: number): boolean {
-  const offset = (y * skin.width + x) * 4
-  return (
-    skin.data[offset] !== result.data[offset] ||
-    skin.data[offset + 1] !== result.data[offset + 1] ||
-    skin.data[offset + 2] !== result.data[offset + 2] ||
-    skin.data[offset + 3] !== result.data[offset + 3]
-  )
-}
-
 interface InspectorPanelViewProps {
   layer: LayerMeta
   image: RasterImage
@@ -64,94 +59,107 @@ interface InspectorPanelViewProps {
 
 function InspectorPanelView(props: InspectorPanelViewProps) {
   let canvasEl: HTMLCanvasElement | undefined
-  const [hover, setHover] = createSignal<{ x: number; y: number } | null>(null)
+  const [cursor, setCursor] = createSignal<Cursor | null>(null)
 
   const probe = createMemo(() => {
-    const point = hover()
+    const point = cursor()
     if (!point) return null
-    const source = props.layer.id === 'diff' ? props.result : props.image
-    const pixel = readPixel(source, point.x, point.y)
-    const changed =
-      props.layer.id === 'diff' ? pixelChanged(props.skin, props.result, point.x, point.y) : false
-    return { x: point.x, y: point.y, pixel, changed }
+    return props.layer.id === 'diff'
+      ? inspectPixel(props.result, point, props.skin)
+      : inspectPixel(props.image, point)
   })
 
   createEffect(
     () => props.image,
     (image) => {
       if (!canvasEl) return
-      const context = canvasEl.getContext('2d')
-      if (!context) return
-
-      const buffer = document.createElement('canvas')
-      buffer.width = image.width
-      buffer.height = image.height
-      const bufferContext = buffer.getContext('2d')
-      if (!bufferContext) return
-      bufferContext.putImageData(
-        new ImageData(new Uint8ClampedArray(image.data), image.width, image.height),
-        0,
-        0,
-      )
-
-      context.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE)
-      context.imageSmoothingEnabled = false
-      context.drawImage(buffer, 0, 0, CANVAS_SIZE, CANVAS_SIZE)
+      canvasEl.width = image.width
+      canvasEl.height = image.height
+      canvasEl
+        .getContext('2d')
+        ?.putImageData(
+          new ImageData(new Uint8ClampedArray(image.data), image.width, image.height),
+          0,
+          0,
+        )
     },
   )
 
-  const locatePixel = (clientX: number, clientY: number, canvas: HTMLCanvasElement) => {
-    const rect = canvas.getBoundingClientRect()
-    if (rect.width === 0 || rect.height === 0) return null
-    const relativeX = Math.min(0.999999, Math.max(0, (clientX - rect.left) / rect.width))
-    const relativeY = Math.min(0.999999, Math.max(0, (clientY - rect.top) / rect.height))
-    return {
-      x: Math.min(props.image.width - 1, Math.floor(relativeX * props.image.width)),
-      y: Math.min(props.image.height - 1, Math.floor(relativeY * props.image.height)),
+  const pointAt = (event: PointerEvent) => {
+    const rect = canvasEl?.getBoundingClientRect()
+    if (!rect?.width || !rect.height) return
+    const image = props.image
+    const point = clampPixel(
+      image,
+      ((event.clientX - rect.left) / rect.width) * image.width,
+      ((event.clientY - rect.top) / rect.height) * image.height,
+    )
+    setCursor({ ...point, mode: event.pointerType === 'touch' ? 'touch' : 'hover' })
+  }
+
+  const handleKey = (event: KeyboardEvent) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return
+    if (event.key === 'Escape') {
+      setCursor(null)
+      return
     }
+    const dx = Number(event.key === 'ArrowRight') - Number(event.key === 'ArrowLeft')
+    const dy = Number(event.key === 'ArrowDown') - Number(event.key === 'ArrowUp')
+    if (!dx && !dy) return
+    event.preventDefault()
+    const { x, y } = probe() ?? { x: 0, y: 0 }
+    setCursor({ ...clampPixel(props.image, x + dx, y + dy), mode: 'keyboard' })
   }
 
   return (
-    <div class="flex flex-col gap-[9px]">
+    <div class="flex flex-col gap-[9px] short-desktop:gap-1.5">
       <p
         data-name="inspector-caption"
-        class="m-0 flex min-h-[19px] flex-wrap items-center gap-1.5 text-[11.5px] leading-[1.55] text-muted"
+        class="m-0 flex min-h-5 items-center justify-between gap-1.5 text-xs leading-5 text-muted"
       >
         {props.layer.caption}
         <Show when={probe()?.changed}>
-          <span class="inline-flex h-[18px] items-center rounded-full bg-sakura-100 px-1.5 text-[10px] font-bold tracking-[0.02em] text-sakura-700">
+          <span class="shrink-0 rounded-full bg-sakura-100 px-1.5 text-xs font-semibold leading-5 text-sakura-700">
             已改动
           </span>
         </Show>
       </p>
 
       <div
-        class="checker relative overflow-hidden rounded-[14px] border border-ink/10 shadow-pixel [--checker-size:16px] select-none"
-        onPointerLeave={() => setHover(null)}
+        class="checker relative mx-auto w-full border border-ink/10 shadow-pixel [--checker-size:16px] select-none short-desktop:max-w-[var(--preview-width,clamp(208px,calc(100vh-488px),264px))]"
+        onPointerLeave={(event) => {
+          if (event.pointerType !== 'touch' && cursor()?.mode === 'hover') setCursor(null)
+        }}
       >
         <canvas
           ref={(el) => {
             canvasEl = el
           }}
-          class="block aspect-square w-full cursor-crosshair touch-manipulation [image-rendering:pixelated]"
-          width={CANVAS_SIZE}
-          height={CANVAS_SIZE}
-          aria-label={`${props.layer.label}图层预览，指向画布可查看像素颜色`}
+          class="block aspect-square w-full cursor-crosshair touch-manipulation [image-rendering:pixelated] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sakura-700"
+          tabindex={0}
+          aria-label={`${props.layer.label}图层预览，${PROBE_HINT}`}
+          aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Escape"
+          onKeyDown={handleKey}
+          onFocus={(event) => {
+            if (!cursor() && event.currentTarget.matches(':focus-visible')) {
+              setCursor({ x: 0, y: 0, mode: 'keyboard' })
+            }
+          }}
+          onBlur={() => {
+            if (cursor()?.mode === 'keyboard') setCursor(null)
+          }}
           onPointerMove={(event) => {
-            if (event.pointerType === 'touch') return
-            setHover(locatePixel(event.clientX, event.clientY, event.currentTarget))
+            if (event.pointerType !== 'touch') pointAt(event)
           }}
-          onPointerDown={(event) => {
-            setHover(locatePixel(event.clientX, event.clientY, event.currentTarget))
-          }}
+          onPointerDown={pointAt}
         >
           {props.layer.label}图层预览
         </canvas>
 
-        <Show when={hover()}>
+        <Show when={probe()}>
           {(point) => (
             <span
-              class="pointer-events-none absolute box-border border-[1.5px] border-white/95 bg-white/15 outline-[1.5px] outline-ink/80 [outline-offset:-2px]"
+              class="pointer-events-none absolute shadow-[0_0_0_3px_var(--color-ink)] outline outline-offset-1 outline-white"
               style={`left:${(point().x / props.image.width) * 100}%;top:${(point().y / props.image.height) * 100}%;width:${100 / props.image.width}%;height:${100 / props.image.height}%`}
               aria-hidden="true"
             />
@@ -159,43 +167,44 @@ function InspectorPanelView(props: InspectorPanelViewProps) {
         </Show>
       </div>
 
-      <div
-        class="flex h-[30px] items-center gap-2.5 overflow-hidden rounded-[9px] border border-ink/5 bg-[#f4eee8] px-2.5 font-mono text-[10.5px] whitespace-nowrap text-ink-soft"
+      <output
+        class="flex min-h-9 flex-wrap items-center justify-between gap-x-1.5 gap-y-1 rounded-[9px] border border-ink/5 bg-[#f4eee8] px-2 py-1.5 font-mono text-xs text-ink-soft"
         aria-label="像素探针"
+        aria-live={cursor()?.mode === 'hover' ? 'off' : 'polite'}
+        aria-atomic="true"
       >
         <Show
           when={probe()}
-          fallback={
-            <span class="w-full text-center font-sans text-[11px] tracking-[0.01em] text-muted">
-              指向贴图，查看像素坐标与颜色
-            </span>
-          }
+          fallback={<span class="w-full text-center font-sans text-muted">{PROBE_HINT}</span>}
         >
           {(current) => (
             <>
-              <span class="flex-shrink-0 text-muted">
-                x {current().x} · y {current().y}
+              <span class="flex gap-2 whitespace-nowrap">
+                <span>x {current().x}</span>
+                <span>y {current().y}</span>
               </span>
-              <span class="flex min-w-0 flex-1 items-center gap-1.5">
+              <span class="flex items-center gap-1">
                 <span class="checker block size-[15px] flex-shrink-0 overflow-hidden rounded-[4px] border border-ink/10 [--checker-size:6px]">
                   <Show when={current().pixel[3] > 0}>
                     <span
                       class="block size-full"
-                      style={`background:${toHexColor(current().pixel)};opacity:${Math.max(0.18, current().pixel[3] / 255)}`}
+                      style={`background:${toHexColor(current().pixel)};opacity:${current().pixel[3] / 255}`}
                     />
                   </Show>
                 </span>
                 <span class="font-semibold tracking-[0.01em] text-ink">
-                  {current().pixel[3] === 0 ? '透明' : toHexColor(current().pixel)}
+                  {toHexColor(current().pixel)}
                 </span>
               </span>
-              <span class="flex-shrink-0 text-muted">
-                A {Math.round((current().pixel[3] / 255) * 100)}%
+              <span class="whitespace-nowrap" title="不透明度">
+                {current().pixel[3] === 0
+                  ? '透明'
+                  : `A ${Math.round((current().pixel[3] / 255) * 1000) / 10}%`}
               </span>
             </>
           )}
         </Show>
-      </div>
+      </output>
     </div>
   )
 }
@@ -204,6 +213,7 @@ interface TextureInspectorProps {
   skin: RasterImage
   cape: RasterImage
   composition: Composition
+  expanded: boolean
 }
 
 export function TextureInspector(props: TextureInspectorProps) {
@@ -216,21 +226,24 @@ export function TextureInspector(props: TextureInspectorProps) {
 
   return (
     <aside
-      class="flex flex-col gap-[9px] bg-card px-5 pt-[18px] pb-2.5 max-[1260px]:px-[18px] max-[1260px]:pb-2.5 max-[840px]:px-5 max-[840px]:pt-[18px] max-[840px]:pb-2.5 max-[720px]:px-4 max-[720px]:pt-[15px] max-[720px]:pb-2.5"
+      class={[
+        'mx-auto flex w-full min-w-0 flex-col gap-[9px] bg-card px-5 pt-[18px] pb-2.5 max-[1260px]:px-[18px] max-[840px]:border-t max-[840px]:border-line max-[840px]:p-4 short-desktop:gap-1.5 short-desktop:pt-3 short-desktop:pb-2',
+        props.expanded && 'max-w-[clamp(320px,calc(100vh-248px),554px)] [--preview-width:100%]',
+      ]}
       aria-labelledby="inspector-title"
     >
-      <div class="flex items-baseline justify-between gap-2.5">
+      <div class="flex items-baseline justify-between gap-2.5 max-[840px]:mx-auto max-[840px]:w-full max-[840px]:max-w-[380px]">
         <h2 id="inspector-title" class="m-0 text-sm font-bold text-ink">
           贴图检视
         </h2>
-        <span class="font-mono text-[10.5px] text-muted">
+        <span class="font-mono text-xs text-muted">
           {props.skin.width} × {props.skin.height}
         </span>
       </div>
 
       <Tabs
         defaultValue="result"
-        class="flex flex-col gap-[9px] max-[840px]:mx-auto max-[840px]:w-full max-[840px]:max-w-[380px]"
+        class="flex flex-col gap-[9px] max-[840px]:mx-auto max-[840px]:w-full max-[840px]:max-w-[380px] short-desktop:gap-1.5"
       >
         <TabsList
           aria-label="选择要检视的图层"
@@ -240,7 +253,7 @@ export function TextureInspector(props: TextureInspectorProps) {
             {(layer) => (
               <TabsTab
                 value={layer.id}
-                class="relative z-10 h-[29px] rounded-lg px-1 text-xs font-semibold whitespace-nowrap text-muted transition-colors duration-200 hover:text-ink data-[selected]:text-ink"
+                class="relative z-10 h-[29px] rounded-lg px-1 text-xs font-semibold whitespace-nowrap text-muted transition-colors duration-200 hover:text-ink data-[selected]:text-ink max-[840px]:h-10"
               >
                 {layer.label}
               </TabsTab>
@@ -252,12 +265,16 @@ export function TextureInspector(props: TextureInspectorProps) {
         <For each={INSPECT_LAYERS}>
           {(layer) => (
             <TabsPanel value={layer.id}>
-              <InspectorPanelView
-                layer={layer}
-                image={layers()[layer.id]}
-                skin={props.skin}
-                result={props.composition.image}
-              />
+              <Show when={layers()} keyed>
+                {(images) => (
+                  <InspectorPanelView
+                    layer={layer}
+                    image={images[layer.id]}
+                    skin={images.skin}
+                    result={images.result}
+                  />
+                )}
+              </Show>
             </TabsPanel>
           )}
         </For>
