@@ -20,5 +20,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["*.config.ts", "scripts/**/*.ts", "tests/**/*.ts"]
+  "include": ["*.config.ts", "api/**/*.ts", "scripts/**/*.ts", "tests/**/*.ts"]
 }
