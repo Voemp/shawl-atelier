@@ -28,7 +28,7 @@ PNG 的读取、合成、3D 试穿和导出都在浏览器内完成。皮肤和�
 
 ## 开始使用
 
-推荐使用 Node.js 24 和 pnpm 12.30.1。
+推荐使用 Node.js 26.15.1 LTS 和 pnpm 12.30.1。
 
 ```powershell
 pnpm install
