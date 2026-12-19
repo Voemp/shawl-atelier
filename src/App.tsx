@@ -177,7 +177,8 @@ export default function App() {
     }
   }
 
-  const galleryInStage = createMemo(() => phone() && Boolean(stageData()))
+  // 始终订阅试穿台的就绪状态，跨过移动端断点后再重试也能在换位前记住焦点。
+  const galleryInStage = createMemo(() => Boolean(stageData()) && phone())
   // 首次载入失败后，重试期间也保留图库，直到它能移入试穿台。
   const galleryVisible = createMemo<boolean>(
     (shown) => shown || !phone() || Boolean(stageData() || failedAsset()),
