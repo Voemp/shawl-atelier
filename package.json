@@ -2,7 +2,7 @@
   "name": "shawl-atelier",
   "version": "2.0.0",
   "private": true,
-  "description": "给 Minecraft 皮肤逐像素叠加披肩图层，并导出 64×64 皮肤 PNG。",
+  "description": "为 Minecraft 粗壮与纤细模型试穿披肩，逐像素合成并按原尺寸导出皮肤 PNG。",
   "homepage": "https://github.com/Voemp/shawl-atelier#readme",
   "bugs": {
     "url": "https://github.com/Voemp/shawl-atelier/issues"
