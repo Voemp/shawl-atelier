@@ -1,4 +1,4 @@
-import { Show, createMemo, createSignal, onSettled } from 'solid-js'
+import { Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js'
 
 import type { AssetKind, PlayerModel } from './core/contracts'
 import type { AssetSource } from './model/workspace'
@@ -14,6 +14,7 @@ import { StagePanel } from './components/StagePanel'
 import { composeShawl } from './core/compose'
 import { normalizeOutputStem, suggestOutputStem } from './core/filename'
 import { CAPE_GROUPS, BUILTIN_SKIN, DEFAULT_SHAWL } from './core/presets'
+import { captureGalleryFocus } from './hooks/galleryFocus'
 import { downloadBlob, rasterToPngBlob } from './lib/dom'
 import { createDownloadFeedback, type DownloadFeedback } from './model/download'
 import { createWorkspace, selectModel } from './model/workspace'
@@ -176,8 +177,23 @@ export default function App() {
     }
   }
 
-  const Gallery = () => (
-    <CapeGallery slot={capeSlot()} onSelect={(preset) => load({ kind: 'builtin', preset })} />
+  const galleryInStage = createMemo(() => phone() && Boolean(stageData()))
+  // 首次载入失败后，重试期间也保留图库，直到它能移入试穿台。
+  const galleryVisible = createMemo<boolean>(
+    (shown) => shown || !phone() || Boolean(stageData() || failedAsset()),
+  )
+  const gallery = createMemo(() =>
+    galleryVisible() ? (
+      <CapeGallery slot={capeSlot()} onSelect={(preset) => load({ kind: 'builtin', preset })} />
+    ) : null,
+  )
+
+  createEffect(
+    () => {
+      galleryInStage()
+      return captureGalleryFocus()
+    },
+    (restore) => restore?.(),
   )
 
   return (
@@ -225,9 +241,7 @@ export default function App() {
             </div>
           </div>
 
-          <Show when={!phone() || (!stageData() && failedAsset())}>
-            <Gallery />
-          </Show>
+          {galleryInStage() ? null : gallery()}
         </section>
 
         <Show when={stageData()} fallback={<StagePlaceholder hasError={Boolean(failedAsset())} />}>
@@ -240,7 +254,7 @@ export default function App() {
               group={group()}
               showCape={showCape()}
               onCapeChange={setShowCape}
-              mobileGallery={phone() ? <Gallery /> : null}
+              mobileGallery={galleryInStage() ? gallery() : null}
               previewVersion={previewVersion()}
               onVersionChange={changeVersion}
               pending={pendingAny()}
