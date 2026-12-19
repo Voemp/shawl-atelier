@@ -206,6 +206,9 @@ importers:
       '@ui-sdk/solid':
         specifier: ^0.1.0-beta.26
         version: 0.1.0-beta.26(@solidjs/web@2.0.5(solid-js@2.0.5))(@ui-sdk/core@0.1.0-beta.26)(solid-js@2.0.5)
+      '@vercel/analytics':
+        specifier: ^2.0.1
+        version: 2.0.1
       fast-png:
         specifier: ^8.0.0
         version: 8.0.0
@@ -897,6 +900,35 @@ packages:
       '@solidjs/web': ^2.0.0
       '@ui-sdk/core': ^0.1.0-beta.26
       solid-js: ^2.0.0
+
+  '@vercel/analytics@2.0.1':
+    resolution: {integrity: sha512-MTQG6V9qQrt1tsDeF+2Uoo5aPjqbVPys1xvnIftXSJYG2SrwXRHnqEvVoYID7BTruDz4lCd2Z7rM1BdkUehk2g==}
+    peerDependencies:
+      '@remix-run/react': ^2
+      '@sveltejs/kit': ^1 || ^2
+      next: '>= 13'
+      nuxt: '>= 3'
+      react: ^18 || ^19 || ^19.0.0-rc
+      svelte: '>= 4'
+      vue: ^3
+      vue-router: ^4
+    peerDependenciesMeta:
+      '@remix-run/react':
+        optional: true
+      '@sveltejs/kit':
+        optional: true
+      next:
+        optional: true
+      nuxt:
+        optional: true
+      react:
+        optional: true
+      svelte:
+        optional: true
+      vue:
+        optional: true
+      vue-router:
+        optional: true
 
   '@vitest/mocker@5.1.2':
     resolution: {integrity: sha512-UGc97wUIy0Ji2+9GxzHEJiOhiwkaukgE7VYcUNnjpX3sWnwQ8XogmNXX4WyOukxYgKb8Nh2XFa7KId0ZjpmVhQ==}
@@ -1738,6 +1770,8 @@ snapshots:
       '@solidjs/web': 2.0.5(solid-js@2.0.5)
       '@ui-sdk/core': 0.1.0-beta.26
       solid-js: 2.0.5
+
+  '@vercel/analytics@2.0.1': {}
 
   '@vitest/mocker@5.1.2(vite@8.4.4(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))':
     dependencies:
