@@ -8,6 +8,7 @@ import type { CapeId } from '../core/official-capes'
 import type { RasterImage } from '../core/raster'
 
 import { IconRotateCcw } from './icons'
+import { cameraOrbit } from './stage-camera'
 import { loadStageCape, type CapeStatus } from './stage-cape'
 import { stageSkinCanvas } from './stage-skin'
 import { observeStage } from './stage-viewport'
@@ -47,28 +48,6 @@ interface DressingStageProps extends StageAppearance {
   subject: string
   pending: boolean
   onUnavailable: () => void
-}
-
-function cameraOrbit(activeViewer: SkinViewer) {
-  const target = activeViewer.controls.target
-  const camera = activeViewer.camera
-  const offsetX = camera.position.x - target.x
-  const offsetY = camera.position.y - target.y
-  const offsetZ = camera.position.z - target.z
-  const radius = Math.hypot(offsetX, offsetZ) || camera.position.distanceTo(target)
-  const startAngle = Math.atan2(offsetX, offsetZ)
-
-  const placeCamera = (angle: number, scale = 1) => {
-    camera.position.set(
-      target.x + Math.sin(angle) * radius * scale,
-      target.y + offsetY * scale,
-      target.z + Math.cos(angle) * radius * scale,
-    )
-    camera.lookAt(target)
-    activeViewer.controls.update()
-    activeViewer.render()
-  }
-  return { startAngle, placeCamera }
 }
 
 export function DressingStage(props: DressingStageProps) {
@@ -201,24 +180,17 @@ export function DressingStage(props: DressingStageProps) {
     cancelTween()
     setCameraView(view)
 
-    const { startAngle, placeCamera } = cameraOrbit(viewer)
-    const delta = Math.atan2(
-      Math.sin(targetView.angle - startAngle),
-      Math.cos(targetView.angle - startAngle),
-    )
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
-    if (reduceMotion || Math.abs(delta) < 0.001) {
-      placeCamera(targetView.angle)
-      return
-    }
+    const animate = cameraOrbit(viewer).rotateTo({
+      angle: targetView.angle,
+      reduceMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    })
+    if (!animate) return
 
     const startedAt = performance.now()
     const duration = 220
     const step = (now: number) => {
       const progress = Math.min(1, (now - startedAt) / duration)
-      const eased = 1 - Math.pow(1 - progress, 3)
-      placeCamera(startAngle + delta * eased)
+      animate(progress)
       if (progress < 1) {
         tweenId = requestAnimationFrame(step)
       } else {
