@@ -1,0 +1,146 @@
+import { Show } from 'solid-js';
+import { Button } from '@ui-sdk/solid/button';
+import type { AssetKind } from '../core/contracts';
+import { createDropTarget } from '../hooks/createDropTarget';
+import type { SlotState } from '../model/workspace';
+import { IconAlert, IconUpload } from './icons';
+
+interface AssetSlotProps {
+  kind: AssetKind;
+  title: string;
+  hint: string;
+  slot: SlotState;
+  onPickFile: (file: File) => void;
+}
+
+export function AssetSlot(props: AssetSlotProps) {
+  let inputEl: HTMLInputElement | undefined;
+  const drop = createDropTarget((file) => props.onPickFile(file));
+
+  const badge = () => {
+    const asset = props.slot.asset;
+    return asset ? `${asset.image.width} × ${asset.image.height}` : props.hint;
+  };
+
+  const subtitle = () => {
+    const asset = props.slot.asset;
+    if (!asset) return '点击或拖入 PNG';
+    return asset.builtinId ? asset.fileName : `本地文件 · ${asset.image.width} × ${asset.image.height}`;
+  };
+
+  return (
+    <section class="min-w-0" aria-labelledby={`${props.kind}-title`} data-name={`asset-${props.kind}`}>
+      <div class="mb-2 flex items-center justify-between gap-3">
+        <h2 class="m-0 text-[12.5px] font-bold tracking-[0.06em] text-ink-soft" id={`${props.kind}-title`}>
+          {props.title}
+        </h2>
+        <span class="font-mono text-[10.5px] tracking-[0.02em] whitespace-nowrap text-muted">{badge()}</span>
+      </div>
+
+      <div
+        data-name="asset-dropzone"
+        class={[
+          'relative rounded-[14px] border bg-card-bright transition-[border-color,box-shadow,background-color] duration-200',
+          'hover:border-ink/25 hover:shadow-slot-hover',
+          props.slot.error ? 'border-[#be3758]/45 bg-[#fffafb]' : 'border-line',
+          drop.isDragging() ? 'border-sakura-500 bg-sakura-50 shadow-[0_0_0_3px_rgba(228,98,178,0.18)]' : '',
+        ]}
+        onDragEnter={drop.onDragEnter}
+        onDragOver={drop.onDragOver}
+        onDragLeave={drop.onDragLeave}
+        onDrop={drop.onDrop}
+      >
+        <Button
+          type="button"
+          class="group flex w-full items-center gap-[11px] rounded-[inherit] bg-transparent px-2.5 py-2.5 text-left text-inherit focus-visible:outline-offset-[-3px]"
+          aria-label={`${props.slot.asset ? '更换' : '选择'}${props.title} PNG`}
+          onClick={() => inputEl?.click()}
+        >
+          <span class="checker relative grid size-12 flex-shrink-0 place-items-center overflow-hidden rounded-[9px] border border-ink/10">
+            <Show
+              when={props.slot.asset}
+              fallback={
+                <span
+                  class="block size-4 rounded-[4px] border-[1.5px] border-dashed border-ink/25"
+                  aria-hidden="true"
+                />
+              }
+            >
+              {(asset) => (
+                <img
+                  src={asset().previewUrl}
+                  alt=""
+                  draggable={false}
+                  class="block size-full object-contain drop-shadow-[0_2px_2px_rgba(36,27,34,0.12)] [image-rendering:pixelated]"
+                />
+              )}
+            </Show>
+            <Show when={props.slot.pending}>
+              <span class="absolute inset-0 grid place-items-center bg-card/60" aria-hidden="true">
+                <span class="size-[18px] animate-spin rounded-full border-2 border-ink/15 border-t-sakura-600" />
+              </span>
+            </Show>
+          </span>
+
+          <span class="flex min-w-0 flex-1 flex-col gap-[3px]">
+            <span
+              data-name="asset-name"
+              class="truncate text-[13.5px] leading-[1.35] font-semibold text-ink"
+            >
+              {props.slot.asset
+                ? props.slot.asset.label
+                : props.slot.pending
+                  ? '正在载入示例…'
+                  : `选择${props.title}`}
+            </span>
+            <span class="truncate font-mono text-[11px] tracking-[-0.01em] text-muted">{subtitle()}</span>
+          </span>
+
+          <span
+            class="inline-flex h-7 flex-shrink-0 items-center gap-1 rounded-full bg-[#f4ede6] px-2.5 text-[11px] font-semibold text-ink-soft transition-colors duration-200 group-hover:bg-ink group-hover:text-card max-[380px]:px-2"
+            aria-hidden="true"
+          >
+            <IconUpload class="size-[13px]" />
+            {props.slot.asset ? '更换' : '上传'}
+          </span>
+        </Button>
+
+        <Show when={drop.isDragging()}>
+          <span
+            data-name="drop-veil"
+            class="pointer-events-none absolute inset-0 grid place-items-center rounded-[inherit] bg-sakura-50/90 text-xs font-bold tracking-[0.02em] text-sakura-700"
+          >
+            松手即可载入
+          </span>
+        </Show>
+
+        <input
+          ref={(el) => {
+            inputEl = el;
+          }}
+          type="file"
+          accept="image/png,.png"
+          hidden
+          onChange={(event) => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = '';
+            if (file) props.onPickFile(file);
+          }}
+        />
+      </div>
+
+      <Show when={props.slot.error}>
+        {(error) => (
+          <p
+            data-name="slot-error"
+            class="mx-0.5 mt-2 mb-0 flex items-start gap-[7px] text-[11.5px] leading-[1.55] text-[#a43a50]"
+            role="alert"
+          >
+            <IconAlert class="mt-px size-[15px] flex-shrink-0" />
+            <span>{error().message}</span>
+          </p>
+        )}
+      </Show>
+    </section>
+  );
+}

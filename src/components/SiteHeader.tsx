@@ -1,0 +1,45 @@
+import { Button } from '@ui-sdk/solid/button';
+import { BrandMark } from './BrandMark';
+import { IconShieldCheck } from './icons';
+
+interface SiteHeaderProps {
+  canReset: boolean;
+  onReset: () => void;
+}
+
+export function SiteHeader(props: SiteHeaderProps) {
+  return (
+    <header class="flex h-[72px] flex-shrink-0 items-center justify-between gap-4 max-[720px]:h-[62px] max-[720px]:gap-2.5">
+      <div class="flex min-w-0 items-center gap-[11px] max-[720px]:gap-[9px]">
+        <BrandMark />
+        <div class="flex min-w-0 items-baseline gap-2.5">
+          <span class="font-display text-[25px] leading-none tracking-[0.05em] whitespace-nowrap text-ink max-[720px]:text-[21px] max-[380px]:text-[20px]">
+            披肩铺
+          </span>
+          <span class="font-latin text-[15px] italic whitespace-nowrap text-muted max-[720px]:hidden">
+            Shawl Atelier
+          </span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5 max-[720px]:gap-1">
+        <span class="mr-1.5 text-[12.5px] tracking-[0.02em] whitespace-nowrap text-muted max-[1260px]:hidden">
+          Minecraft 皮肤披肩合成
+        </span>
+        <Button
+          type="button"
+          disabled={!props.canReset}
+          title={props.canReset ? '回到示例皮肤与樱花披肩' : '当前已是示例搭配'}
+          onClick={() => props.onReset()}
+          class="h-8 rounded-full bg-transparent px-2.5 text-[12.5px] font-semibold whitespace-nowrap text-ink-soft transition-colors duration-200 hover:bg-ink/5 hover:text-ink disabled:cursor-default disabled:opacity-[0.38] data-[disabled]:cursor-default data-[disabled]:opacity-[0.38] max-[720px]:h-[30px] max-[720px]:px-2 max-[720px]:text-xs"
+        >
+          恢复示例
+        </Button>
+        <span class="inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-card-bright/70 px-3 text-xs font-semibold whitespace-nowrap text-ink-soft shadow-[0_1px_0_rgba(255,255,255,0.72)_inset] max-[720px]:h-[30px] max-[720px]:gap-[5px] max-[720px]:px-[9px] max-[720px]:text-[11px] max-[380px]:px-2">
+          <IconShieldCheck class="size-3.5 text-[#3f7a5c] max-[720px]:size-[13px]" />
+          只在本机处理
+        </span>
+      </div>
+    </header>
+  );
+}

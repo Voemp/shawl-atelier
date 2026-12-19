@@ -1,0 +1,135 @@
+@import "@ui-sdk/core/layer.css";
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #f4eee7;
+  --color-paper-deep: #ebe2d9;
+  --color-card: #fbf8f3;
+  --color-card-bright: #fffdf9;
+  --color-ink: #241b22;
+  --color-ink-soft: #493b44;
+  --color-muted: #6f5e66;
+  --color-line: rgba(36, 27, 34, 0.11);
+  --color-line-strong: rgba(36, 27, 34, 0.2);
+  --color-sakura-50: #fbf1f6;
+  --color-sakura-100: #f6dfec;
+  --color-sakura-200: #efc2dd;
+  --color-sakura-300: #e7a2d6;
+  --color-sakura-400: #e786c2;
+  --color-sakura-500: #e462b2;
+  --color-sakura-600: #c74593;
+  --color-sakura-700: #9e3174;
+
+  --font-sans: "Noto Sans SC Variable", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-display: "ZCOOL XiaoWei", "Noto Serif SC", "Songti SC", "SimSun", serif;
+  --font-mono: "JetBrains Mono Variable", "Cascadia Code", Consolas, monospace;
+  --font-latin: "Fraunces Variable", Georgia, "Times New Roman", serif;
+
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 24px 48px -36px rgba(55, 30, 45, 0.32);
+  --shadow-slot-hover: 0 10px 22px -18px rgba(48, 26, 40, 0.36);
+  --shadow-pixel: inset 0 0 0 1px rgba(255, 255, 255, 0.45), 0 12px 24px -20px rgba(52, 30, 43, 0.4);
+  --shadow-dock: 0 16px 32px -18px rgba(54, 28, 44, 0.5), 0 1px 0 rgba(255, 255, 255, 0.85) inset, 0 0 0 1px rgba(36, 27, 34, 0.05);
+  --shadow-button: 0 14px 26px -16px rgba(36, 27, 34, 0.65), 0 1px 0 rgba(255, 255, 255, 0.14) inset;
+  --shadow-button-hover: 0 18px 28px -16px rgba(36, 27, 34, 0.7), 0 1px 0 rgba(255, 255, 255, 0.14) inset;
+
+  --animate-card-in: card-in 0.58s cubic-bezier(0.2, 0.75, 0.25, 1) both;
+
+  @keyframes card-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+@utility checker {
+  background-color: #f5f0ea;
+  background-image:
+    linear-gradient(45deg, #e7dfd8 25%, transparent 25%),
+    linear-gradient(-45deg, #e7dfd8 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #e7dfd8 75%),
+    linear-gradient(-45deg, transparent 75%, #e7dfd8 75%);
+  background-size: var(--checker-size, 12px) var(--checker-size, 12px);
+  background-position:
+    0 0,
+    0 calc(var(--checker-size, 12px) / 2),
+    calc(var(--checker-size, 12px) / 2) calc(var(--checker-size, 12px) * -0.5),
+    calc(var(--checker-size, 12px) * -0.5) 0;
+}
+
+@utility stage-grid {
+  background-image:
+    linear-gradient(rgba(90, 54, 73, 0.09) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(90, 54, 73, 0.09) 1px, transparent 1px);
+  background-size: 26px 26px;
+  transform: perspective(360px) rotateX(64deg);
+  transform-origin: 50% 100%;
+  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.45) 42%, transparent 92%);
+  mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.45) 42%, transparent 92%);
+}
+
+@utility stage-bloom {
+  background: #fbe7f2;
+  box-shadow:
+    calc(var(--unit) * -1) 0 0 rgba(231, 134, 194, 0.66),
+    var(--unit) 0 0 rgba(231, 134, 194, 0.66),
+    0 calc(var(--unit) * -1) 0 rgba(231, 134, 194, 0.66),
+    0 var(--unit) 0 rgba(231, 134, 194, 0.66),
+    calc(var(--unit) * -2) 0 0 rgba(247, 217, 236, 0.8),
+    calc(var(--unit) * 2) 0 0 rgba(247, 217, 236, 0.8);
+}
+
+@layer base {
+  html {
+    min-width: 320px;
+    background-color: var(--color-paper);
+  }
+
+  body {
+    min-width: 320px;
+    min-height: 100vh;
+    margin: 0;
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    background-color: var(--color-paper);
+    background-image:
+      radial-gradient(920px 520px at 86% -12%, rgba(231, 134, 194, 0.2), transparent 66%),
+      radial-gradient(760px 460px at -8% 18%, rgba(255, 255, 255, 0.8), transparent 62%),
+      radial-gradient(rgba(36, 27, 34, 0.065) 1px, transparent 1.15px);
+    background-size: auto, auto, 22px 22px;
+    background-attachment: fixed;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  button {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button:focus-visible {
+    outline: 2px solid var(--color-sakura-600);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--color-sakura-200);
+    color: var(--color-ink);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      scroll-behavior: auto !important;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

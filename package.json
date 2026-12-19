@@ -1,0 +1,42 @@
+{
+  "name": "shawl-atelier",
+  "private": true,
+  "version": "2.0.0",
+  "description": "给 Minecraft 皮肤逐像素叠加披肩图层，并导出 64×64 皮肤 PNG。",
+  "type": "module",
+  "packageManager": "pnpm@12.30.1",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "build:standalone": "bun run scripts/build-standalone.ts",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "verify": "pnpm test && pnpm build"
+  },
+  "dependencies": {
+    "@fontsource-variable/fraunces": "^5.3.2",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/noto-sans-sc": "^5.3.2",
+    "@fontsource/zcool-xiaowei": "^5.3.1",
+    "@solidjs/web": "^2.0.5",
+    "@ui-sdk/core": "^0.1.0-beta.26",
+    "@ui-sdk/solid": "^0.1.0-beta.26",
+    "fast-png": "^8.0.0",
+    "skinview3d": "^3.4.2",
+    "solid-js": "^2.0.5"
+  },
+  "devDependencies": {
+    "@solidjs/vite-plugin": "^3.0.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "subset-font": "2.10.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~7.1.2",
+    "vite": "^8.4.3",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,35 @@
+# 依赖
+node_modules/
+
+# 构建与打包产物
+dist/
+release/
+.bun-cache/
+*.tsbuildinfo
+
+# 测试与核对产物
+.verify/
+coverage/
+
+# 环境变量与本地配置（保留 .env.example）
+.env
+.env.*
+!.env.example
+*.local
+
+# 日志
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+bun-debug.log*
+
+# 编辑器与操作系统临时文件
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*~
