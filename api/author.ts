@@ -1,11 +1,9 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 
 // Vercel 的 Node 函数按 ESM 加载编译后的 .js 文件。
-import { AUTHOR_UIDS } from '../src/core/authors.js'
+import { isBilibiliAuthor, parseAuthorProfile, type AuthorUid } from '../src/core/authors.js'
 
 const cardEndpoint = 'https://api.bilibili.com/x/web-interface/card'
-const avatarPattern =
-  /^(?:https?:)?\/\/(i[0-2]\.hdslb\.com\/bfs\/face\/(?:[\w-]{1,128}|member\/noface)\.(?:jpe?g|png|webp|gif|avif))$/
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
@@ -32,7 +30,7 @@ async function readCard(response: Response): Promise<unknown> {
   return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)))
 }
 
-async function loadAuthor(uid: string, signal: AbortSignal) {
+async function loadAuthor(uid: AuthorUid, signal: AbortSignal) {
   const response = await fetch(`${cardEndpoint}?mid=${uid}`, {
     headers: { Accept: 'application/json' },
     cache: 'no-store',
@@ -50,18 +48,10 @@ async function loadAuthor(uid: string, signal: AbortSignal) {
     throw new Error('Missing card')
   }
   const { mid, name, face } = result.data.card
-  const avatar = typeof face === 'string' && avatarPattern.exec(face)?.[1]
-  if (
-    (mid !== uid && mid !== Number(uid)) ||
-    typeof name !== 'string' ||
-    !name.trim() ||
-    name.length > 64 ||
-    /\p{Cc}/u.test(name) ||
-    !avatar
-  ) {
-    throw new Error('Invalid card')
-  }
-  return { name: name.trim(), avatar: `https://${avatar}` }
+  if (mid !== uid && mid !== Number(uid)) throw new Error('Unexpected author')
+  const profile = parseAuthorProfile(uid, { name, avatar: face })
+  if (!profile) throw new Error('Invalid card')
+  return profile
 }
 
 export default async function author(req: IncomingMessage, res: ServerResponse) {
@@ -81,8 +71,7 @@ export default async function author(req: IncomingMessage, res: ServerResponse) 
   if (searchParams.size !== 1 || !uid || !/^[1-9]\d{0,19}$/.test(uid)) {
     return send(400, { error: 'invalid_uid' })
   }
-  if (!AUTHOR_UIDS.some((allowed) => allowed === uid))
-    return send(404, { error: 'author_not_found' })
+  if (!isBilibiliAuthor(uid)) return send(404, { error: 'author_not_found' })
 
   const signal = AbortSignal.timeout(5000)
   try {

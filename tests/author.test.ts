@@ -3,14 +3,22 @@ import { createServer } from 'node:http'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 
 import author from '../api/author.ts'
-import { AUTHOR_UIDS, authorCredit } from '../src/core/authors.ts'
+import {
+  AUTHOR_UIDS,
+  authorCredit,
+  parseAuthorProfile,
+  selectAuthorState,
+  type AuthorState,
+} from '../src/core/authors.ts'
 
 // 客户端只访问本机临时端口，服务端的 fetch 始终由测试替代。
 const localFetch = globalThis.fetch
 const upstream = vi.fn<typeof fetch>()
-const [uid] = AUTHOR_UIDS
+const [uid, otherUid] = AUTHOR_UIDS
 const face = 'https://i0.hdslb.com/bfs/face/example.jpg'
 const card = { mid: uid, name: 'Test', face }
+const profile = { name: card.name, avatar: face }
+const success = { kind: 'success', uid, profile } satisfies AuthorState
 let endpoint: string
 
 beforeAll(async () => {
@@ -45,6 +53,35 @@ it.each(AUTHOR_UIDS)('keeps the profile link without presenting %s as a name', (
   const credit = authorCredit(id)
   expect(credit.href).toBe(`https://space.bilibili.com/${id}`)
   expect(credit.name).not.toContain(id)
+})
+
+it('reuses a pending or successful request across styles and retries a failure', () => {
+  const loading = selectAuthorState(uid)
+  expect(loading).toEqual({ kind: 'loading', uid })
+  expect(selectAuthorState(uid, loading)).toBe(loading)
+  expect(selectAuthorState(uid, success)).toBe(success)
+  expect(selectAuthorState(uid, { kind: 'failed', uid })).toEqual(loading)
+})
+
+it('drops old data when switching back before the next author responds', () => {
+  const pending = selectAuthorState(otherUid, success)
+  expect(pending).toEqual({ kind: 'loading', uid: otherUid })
+  expect(selectAuthorState(uid, pending)).toEqual({ kind: 'loading', uid })
+  const external = selectAuthorState(null, success)
+  expect(external).toEqual({ kind: 'external', uid: null })
+  expect(selectAuthorState(uid, external)).toEqual({ kind: 'loading', uid })
+})
+
+it.each([
+  null,
+  '<html>Static hosting</html>',
+  { name: 'Test' },
+  { ...profile, name: ' ' },
+  { ...profile, name: 123 },
+  { ...profile, name: 'x'.repeat(65) },
+  { ...profile, avatar: 'https://i0.hdslb.com.evil.test/bfs/face/avatar.jpg' },
+])('rejects an invalid profile at the browser boundary (%#)', (value) => {
+  expect(parseAuthorProfile(uid, value)).toBeNull()
 })
 
 it.each(AUTHOR_UIDS)(
@@ -83,6 +120,28 @@ it('reads fresh data for each request and upgrades CDN URLs to HTTPS', async () 
     name: 'New',
     avatar: 'https://i2.hdslb.com/bfs/face/new.png',
   })
+})
+
+it.each([
+  uid,
+  `  ${uid}  `,
+  `${uid.slice(0, 3)} ${uid.slice(3)}`,
+  `UID ${uid}`,
+  'uid: 123',
+  'ＵＩＤ　１２３',
+])('rejects UID placeholders at both profile boundaries (%s)', async (name) => {
+  expect(parseAuthorProfile(uid, { ...profile, name })).toBeNull()
+  upstream.mockResolvedValueOnce(Response.json({ code: 0, data: { card: { ...card, name } } }))
+  const response = await request(`uid=${uid}`, 502)
+  expect(await response.json()).toEqual({ error: 'upstream_failed' })
+})
+
+it('preserves numeric nicknames unrelated to the requested UID', async () => {
+  const name = '123456789'
+  expect(parseAuthorProfile(uid, { ...profile, name })).toEqual({ name, avatar: face })
+  upstream.mockResolvedValueOnce(Response.json({ code: 0, data: { card: { ...card, name } } }))
+  const response = await request(`uid=${uid}`, 200)
+  expect(await response.json()).toEqual({ name, avatar: face })
 })
 
 it.each([

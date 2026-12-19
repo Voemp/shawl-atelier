@@ -149,7 +149,9 @@ export function CapeGallery(props: CapeGalleryProps) {
                   </Show>
                 </div>
                 <Show when={props.selected}>
-                  {(selected) => <AuthorCredit author={selected().author} />}
+                  {(selected) => (
+                    <AuthorCredit author={selected().author} styleId={selected().id} />
+                  )}
                 </Show>
               </>
             )}
