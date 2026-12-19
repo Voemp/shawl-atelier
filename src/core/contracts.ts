@@ -5,6 +5,8 @@ export const MAX_TEXTURE_SIZE = 1024
 
 export type AssetKind = 'skin' | 'cape'
 
+export type PlayerModel = 'default' | 'slim'
+
 export type AssetIssueCode = 'skin-dimensions' | 'cape-dimensions' | 'legacy-cape' | 'empty-cape'
 
 export interface AssetIssue {
@@ -37,7 +39,7 @@ export function validateAsset(kind: AssetKind, image: RasterImage): AssetIssue |
   if (width === height * 2) {
     return {
       code: 'legacy-cape',
-      message: `${width}×${height} 是原版披肩材质的比例。请换用与皮肤对齐的正方形透明底 PNG，边长为 64 的倍数，最大 1024 像素。`,
+      message: `${width}×${height} 是披风材质的比例。披肩请用与皮肤对齐的正方形透明底 PNG，边长为 64 的倍数，最大 1024 像素。`,
     }
   }
 
