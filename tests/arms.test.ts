@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
+import type { PlayerModel } from '../src/core/contracts'
+import type { RasterImage } from '../src/core/raster'
+
 import { adaptArms } from '../src/core/arms'
 
 const columns = {
@@ -25,18 +28,43 @@ const columns = {
   },
 }
 
-describe.each(['default', 'slim'] as const)('arm UVs for %s', (model) => {
-  it.each([1, 2])(
+function coordinatePixels(width: number) {
+  const data = new Uint8ClampedArray(width * width * 4)
+  // 每个通道独占 64 个值，低 6 位和高 6 位合起来能区分 1024×1024 上的每个坐标。
+  for (let y = 0; y < width; y++) {
+    for (let x = 0; x < width; x++) {
+      const offset = (y * width + x) * 4
+      data[offset] = x & 63
+      data[offset + 1] = 64 + (y & 63)
+      data[offset + 2] = 128 + (x >> 4)
+      data[offset + 3] = 192 + (y >> 4)
+    }
+  }
+  return data
+}
+
+function expectPixels(image: RasterImage, expected: Uint8ClampedArray) {
+  const { data, width } = image
+  expect(data).toHaveLength(expected.length)
+  // 高清图逐字节扫描，只为首个差异生成断言详情。
+  for (let i = 0; i < data.length; i++) {
+    if (data[i] === expected[i]) continue
+    const pixel = Math.floor(i / 4)
+    const position = `(${pixel % width}, ${Math.floor(pixel / width)}) ${'RGBA'[i % 4]}`
+    expect(data[i], position).toBe(expected[i])
+  }
+}
+
+describe.each(['default', 'slim'] satisfies PlayerModel[])('arm UVs for %s', (model) => {
+  it.each([1, 2, 3, 16])(
     'moves the six faces of each arm without shifting body, head or legs at %ix',
     (unit) => {
       const width = unit * 64
-      const source = Uint8ClampedArray.from(
-        { length: width * width * 4 },
-        (_, i) => (Math.floor(i / 4) % width) + 1,
-      )
+      const source = coordinatePixels(width)
       const image = { width, height: width, data: source.slice() }
       const result = adaptArms(image, model)
-      expect(image.data).toEqual(source)
+      expectPixels(image, source)
+      expect([result.width, result.height]).toEqual([width, width])
       const expected = source.slice()
       for (const [x, y, right] of [
         [40, 16, true],
@@ -47,16 +75,18 @@ describe.each(['default', 'slim'] as const)('arm UVs for %s', (model) => {
         const { top, side } = columns[model][right ? 'right' : 'left']
         for (let row = 0; row < 16 * unit; row++) {
           const cols = row < 4 * unit ? top : side
+          const line = (y * unit + row) * width
           for (const [index, col] of cols.entries()) {
-            const dest = ((y * unit + row) * width + (x + 4 + index) * unit) * 4
+            const dest = (line + (x + 4 + index) * unit) * 4
             if (col < 0) expected.fill(0, dest, dest + unit * 4)
-            else
-              for (let px = 0; px < unit; px++)
-                expected.fill((x + col) * unit + px + 1, dest + px * 4, dest + px * 4 + 4)
+            else {
+              const from = (line + (x + col) * unit) * 4
+              expected.set(source.subarray(from, from + unit * 4), dest)
+            }
           }
         }
       }
-      expect(result.data).toEqual(expected)
+      expectPixels(result, expected)
     },
   )
 })
