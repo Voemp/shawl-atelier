@@ -7,7 +7,7 @@
 ## 功能
 
 - 载入 64×64 的皮肤和披肩图层。皮肤和披肩也可以是 64 的整数倍正方形贴图，最大 1024×1024。
-- 使用内置示例皮肤 `Skin_Squint.png` 和 7 款披肩，也可以上传自己的 PNG。
+- 使用内置示例皮肤 `Skin_Squint.png` 和 7 款披肩，也可以选择本机的 PNG。
 - 在 3D 预览里对比原皮肤和成品，并切换正面、背面和侧面。预览支持静态、行走和挥手三种动作，可以拖动旋转，也可以用滚轮缩放。
 - 在贴图检视里查看成品、原皮肤、披肩和改动四个图层。鼠标指向画布时，可以读取像素坐标、颜色和透明度。
 - 调整输出文件名并下载皮肤 PNG。输出文件名会自动清理非法字符和重复的 `.png` 后缀。
@@ -22,27 +22,45 @@
 
 ## 文件处理
 
-披肩铺是纯前端应用。PNG 的读取、合成和导出都在浏览器内完成，文件只在本机处理。字体随构建产物一起发布，运行时不请求外部网络。
+PNG 的读取、合成、3D 试穿和导出都在浏览器内完成。皮肤和披肩不会上传。字体和内置示例随网站一起发布，无需请求第三方服务。
 
-界面用 Solid、Vercel UI SDK 和 Tailwind CSS 编写，由 Vite 构建。项目用 Bun 安装依赖、运行测试、检查类型、执行 lint 和格式化，并打包单文件程序。
+界面用 Solid、Vercel UI SDK 和 Tailwind CSS 编写，由 Vite 构建。项目用 pnpm 管理依赖，Vitest 运行测试，Oxlint 集成 tsrs 检查代码和类型，Oxfmt 负责格式化。
 
 ## 开始使用
 
-需要 Bun 1.5.0 或更高版本。
+推荐使用 Node.js 24 和 pnpm 12.30.1。
 
 ```powershell
-bun install
-bun dev
+pnpm install
+pnpm dev
 ```
 
-打开终端显示的本地地址，默认是 `http://localhost:5173/`。`bun install` 会通过 `simple-git-hooks` 安装提交检查。
+打开终端显示的本地地址，默认是 `http://localhost:5173/`。安装依赖时会通过 `simple-git-hooks` 安装提交钩子，只检查暂存文件。
 
-按任务选择文档。
+首次构建前可以用 `pnpm test core` 运行核心测试。直接运行 `pnpm test` 还会检查已有的 `dist/`，需要先构建网站。
 
-- [本地开发与提交检查](docs/development.md)：开发服务器、测试、类型检查、lint 和格式化。
-- [打包单文件程序](docs/compile.md)：生成单个可执行文件，并查看运行参数。
-- [参考文档](docs/reference.md)：合成规则、素材校验、目录结构、脚本和工具配置。
+## 静态发布
+
+在项目根目录运行以下命令。
+
+```sh
+pnpm install --frozen-lockfile
+pnpm build
+```
+
+发布 `dist/` 的全部内容。用 `pnpm preview` 在本机预览。需要完整验证时，运行 `pnpm verify`，依次检查代码和格式、构建网站、运行全部测试。
+
+### 部署到 Vercel
+
+个人非商业项目可使用免费的 [Vercel Hobby](https://vercel.com/docs/plans/hobby)。在 Vercel 导入仓库时，保留仓库根目录，选择 Node.js 24，并设置项目环境变量 [`ENABLE_EXPERIMENTAL_COREPACK=1`](https://vercel.com/docs/builds/configure-a-build#corepack)，让构建使用 [package.json](package.json) 指定的 pnpm 版本。
+
+[vercel.json](vercel.json) 已指定构建命令 `pnpm run build` 和发布目录 `dist`。只有 `/assets/` 下带内容哈希的文件使用一年缓存，首页和站点图标沿用平台默认策略。
+
+## 开发文档
+
+- [本地开发与提交检查](docs/development.md) 涵盖开发服务器、字体裁剪和构建验证。
+- [参考文档](docs/reference.md) 说明合成规则、素材校验、目录结构和工具配置。
 
 ## 许可
 
-项目使用 [MIT](LICENSE) 许可证。
+项目代码使用 [MIT](LICENSE) 许可证。构建时会将四组字体各自的许可文件复制到 `dist/licenses/`。

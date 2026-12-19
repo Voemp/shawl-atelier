@@ -15,18 +15,15 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "bun check --no-script && vite build",
-    "compile": "bun run scripts/compile.ts",
+    "build": "vite build",
     "preview": "vite preview",
-    "check": "bun check --no-script",
-    "lint": "bun lint --no-script",
-    "lint:fix": "bun lint --no-script --fix",
-    "fmt": "bun fmt --no-script",
-    "fmt:check": "bun fmt --no-script --check",
-    "test": "bun test",
-    "test:watch": "bun test --watch",
-    "precommit": "bun fmt --no-script --staged && bun lint --no-script --staged --deny-warnings && bun check --no-script && bun run test",
-    "verify": "bun run fmt:check && bun run lint && bun run check && bun run test && bun run build",
+    "check": "pnpm run lint && pnpm run fmt:check",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check",
+    "test": "vitest run",
+    "verify": "pnpm run check && pnpm run build && pnpm run test",
     "prepare": "simple-git-hooks"
   },
   "dependencies": {
@@ -44,18 +41,29 @@
   "devDependencies": {
     "@solidjs/vite-plugin": "^3.0.1",
     "@tailwindcss/vite": "^4.3.5",
-    "@types/bun": "^1.5.0",
     "@types/node": "^26.6.12",
+    "lint-staged": "^17.7.0",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
     "simple-git-hooks": "^2.14.0",
     "subset-font": "2.10.0",
     "tailwindcss": "^4.3.5",
-    "vite": "^8.4.3"
+    "tsrs": "~7.1.0",
+    "vite": "^8.4.3",
+    "vitest": "^5.1.2"
   },
   "simple-git-hooks": {
-    "pre-commit": "bun run precommit"
+    "pre-commit": "pnpm exec lint-staged"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,jsx,mts,cts,mjs,cjs}": [
+      "oxfmt",
+      "oxlint --deny-warnings"
+    ],
+    "*.{json,jsonc,yaml,yml,md,css,html}": "oxfmt"
   },
   "engines": {
-    "bun": ">=1.5.0"
+    "node": "^22.22.1 || ^24.0.0 || >=26.0.0"
   },
-  "packageManager": "bun@1.5.0"
+  "packageManager": "pnpm@12.30.1"
 }

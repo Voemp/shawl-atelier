@@ -1,59 +1,47 @@
 # 本地开发
 
-按以下步骤启动开发服务器、运行检查和构建项目。
+推荐使用 Node.js 24。项目在 [package.json](../package.json) 中指定 pnpm 12.30.1，安装时使用仓库内的 `pnpm-lock.yaml`。
 
-## 准备环境
-
-安装 Bun 1.5.0 或更高版本。项目不依赖 Node.js 或 pnpm。
-
-在项目根目录安装依赖：
-
-```powershell
-bun install
-```
-
-`prepare` 脚本会运行 `simple-git-hooks`，把提交钩子写入 `.git/hooks/pre-commit`。如果钩子丢失，运行 `bun run prepare` 重新安装。
-
-## 启动开发服务器
-
-```powershell
-bun dev
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
 ```
 
 打开终端显示的地址，默认是 `http://localhost:5173/`。Vite 会监听源码变化并刷新页面。
 
-## 运行检查和构建
+## 检查和构建
 
-| 命令                 | 作用                                                            |
-| -------------------- | --------------------------------------------------------------- |
-| `bun run test`       | 用 `bun test` 运行 15 项测试，包括与 3 份示例成品的逐像素比对。 |
-| `bun run test:watch` | 用 `bun test --watch` 监听文件变化并重跑测试。                  |
-| `bun run check`      | 用 `bun check` 检查 `src`、`scripts`、`tests` 和配置文件。      |
-| `bun run lint`       | 用 Bun 内置 lint 工具检查代码，读取 `.oxlintrc.json`。          |
-| `bun run lint:fix`   | 运行 lint 并应用自动修复。                                      |
-| `bun run fmt`        | 用 Bun 内置格式化工具处理代码，读取 `.oxfmtrc.json`。           |
-| `bun run fmt:check`  | 检查格式，不修改文件。                                          |
-| `bun run build`      | 先运行 `bun check`，再由 Vite 生成 `dist/`。                    |
-| `bun run preview`    | 预览 `dist/` 中的构建产物。                                     |
-| `bun run verify`     | 依次运行 `fmt:check`、`lint`、`check`、`test` 和 `build`。      |
+| 命令                     | 作用                                                     |
+| ------------------------ | -------------------------------------------------------- |
+| `pnpm test core`         | 只运行核心测试，包括三份示例成品的逐像素比对，无需构建。 |
+| `pnpm test core --watch` | 监听变化并重跑相关的核心测试。                           |
+| `pnpm test`              | 用 Vitest 运行全部测试，包括对已有 `dist/` 的检查。      |
+| `pnpm lint`              | 用 Oxlint 同时报告 lint 问题和 TypeScript 类型错误。     |
+| `pnpm lint:fix`          | 应用可自动修复的 lint 建议。                             |
+| `pnpm check`             | 依次运行 `pnpm lint` 和 `pnpm fmt:check`。               |
+| `pnpm fmt`               | 用 Oxfmt 格式化代码和文档。                              |
+| `pnpm fmt:check`         | 检查格式，不写入文件。                                   |
+| `pnpm build`             | 用 Vite 裁剪字体并生成静态网站 `dist/`。                 |
+| `pnpm preview`           | 在本机预览 `dist/`。                                     |
+| `pnpm verify`            | 依次执行 `pnpm check`、`pnpm build` 和 `pnpm test`。     |
+
+`pnpm test` 不会自动构建。首次构建前，产物测试会因缺少 `dist/` 而失败。改动字体、资源路径或构建配置后，用 `pnpm verify` 重新构建并核对资源引用、哈希文件名和字体声明。
+
+## 字体与缓存
+
+开发服务器直接加载 Fontsource 样式。生产构建时，[字体插件](../scripts/subset-fonts.ts) 从 `src/` 和 `index.html` 收集字符，为正文和等宽字体额外保留可打印 ASCII。文件名中缺少的字形由系统字体补齐。标题和英文装饰的文案集中在 [src/brand.ts](../src/brand.ts)，修改这些文字时更新该文件。
+
+插件只保留用到的 WOFF2 分片，并把裁剪后的字体交给 Vite 内联或生成带哈希的文件名。[vercel.json](../vercel.json) 为 `/assets/` 下的文件设置了一年缓存。发布时保持 `dist/` 内容不变，避免在 `public/assets/` 放置固定文件名的资源。
 
 ## 提交检查
 
-`.git/hooks/pre-commit` 执行 `bun run precommit`，依次完成以下步骤：
+安装依赖时，项目的 `prepare` 脚本通过 `simple-git-hooks` 安装提交钩子。修改 [package.json](../package.json) 中的钩子命令后，运行 `pnpm run prepare` 更新本地钩子。
 
-1. `bun fmt --staged` 格式化暂存文件，并把修改重新加入暂存区。
-2. `bun lint --staged --deny-warnings` 检查暂存文件。出现 warning 也会让命令失败。
-3. `bun check` 对整个项目做类型检查。
-4. `bun run test` 运行测试。
+提交前，`pnpm exec lint-staged` 只处理匹配规则的暂存文件。
 
-任一步失败都会阻止提交。紧急情况下可以用 `git commit --no-verify` 跳过钩子，也可以设置环境变量 `SKIP_SIMPLE_GIT_HOOKS=1`。
+- JavaScript 和 TypeScript 文件先由 Oxfmt 格式化，再由 Oxlint 检查代码和类型。警告和错误都会阻止提交。
+- JSON、JSONC、YAML、Markdown、CSS 和 HTML 文件只用 Oxfmt 格式化。
 
-## 修改工具配置
+检查通过后，`lint-staged` 会将格式化结果重新暂存。提交钩子不运行测试。需要检查整个项目时运行 `pnpm verify`。
 
-lint 规则在 `.oxlintrc.json` 中配置。启用 `typeAware` 后，Bun 使用 `bun check` 提供的类型信息，`no-floating-promises` 和 `await-thenable` 等规则会生效。配置中的 `overrides` 对 `scripts` 和 `tests` 关闭 `no-console` 与 `no-await-in-loop`。
-
-格式化规则在 `.oxfmtrc.json` 中配置。当前设置使用单引号、不写分号，并按 oxfmt 文档示例的 `groups` 排序 import。
-
-两个配置的 `$schema` 指向 unpkg 上不带版本号的官方 JSON Schema 地址，供编辑器补全和校验。Bun 内置的 lint 和格式化工具直接读取这两个 JSON 文件，项目不安装 `oxlint` 或 `oxfmt` 包。
-
-完整命令和配置项见[参考文档](reference.md)。
+目录结构和工具配置见[参考文档](reference.md)。

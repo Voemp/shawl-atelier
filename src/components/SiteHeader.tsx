@@ -1,5 +1,6 @@
 import { Button } from '@ui-sdk/solid/button'
 
+import { shopName, wordmark } from '../brand'
 import { BrandMark } from './BrandMark'
 import { IconShieldCheck } from './icons'
 
@@ -15,10 +16,10 @@ export function SiteHeader(props: SiteHeaderProps) {
         <BrandMark />
         <div class="flex min-w-0 items-baseline gap-2.5">
           <span class="font-display text-[25px] leading-none tracking-[0.05em] whitespace-nowrap text-ink max-[720px]:text-[21px] max-[380px]:text-[20px]">
-            披肩铺
+            {shopName}
           </span>
           <span class="font-latin text-[15px] italic whitespace-nowrap text-muted max-[720px]:hidden">
-            Shawl Atelier
+            {wordmark}
           </span>
         </div>
       </div>

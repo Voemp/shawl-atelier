@@ -40,6 +40,7 @@
 src/
   App.tsx          工作区状态与流程编排
   main.tsx         应用入口和样式导入
+  brand.ts         页面与字体构建共用的标题和英文装饰文案
   styles.css       Tailwind 入口、主题变量与自定义 utility
   core/            合成、素材校验、文件名、示例清单
   lib/             PNG 编解码、素材解析、下载与画布工具
@@ -47,58 +48,24 @@ src/
   components/      UI 封装、3D 试穿、贴图检视、导出面板和图标
   assets/examples/ 内置示例 PNG
 scripts/
-  compile.ts                        构建前端、优化资源并编译单文件程序
-  optimize-assets.ts                字体子集化和资源裁剪
-  compile-server.ts                 单文件程序的内置静态服务器
-  subset-font.d.ts                  subset-font 类型声明
-  virtual-embedded-assets.d.ts      虚拟资源模块类型声明
+  subset-fonts.ts  Vite 生产构建的字体子集化插件
+  subset-font.d.ts subset-font 类型声明
 tests/
-  core.test.ts                      合成、校验、文件名和 PNG 读写测试
-  fixtures/                         三份参考成品
-docs/                               文档和预览图
-public/                             favicon
+  core.test.ts     合成、校验、文件名和 PNG 读写测试
+  dist.test.ts     构建产物引用、缓存文件名和字体测试
+  fixtures/        三份参考成品
+docs/              文档和预览图
+public/            站点图标
 ```
 
-`dist/`、`release/`、`.bun-cache/` 和 `node_modules/` 是生成目录，不纳入版本库。
-
-## 脚本
-
-| 脚本         | 命令                                                                                                                     | 作用                                         |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
-| `dev`        | `vite`                                                                                                                   | 启动开发服务器                               |
-| `build`      | `bun check --no-script && vite build`                                                                                    | 类型检查并构建前端                           |
-| `compile`    | `bun run scripts/compile.ts`                                                                                             | 编译单文件可执行程序                         |
-| `preview`    | `vite preview`                                                                                                           | 预览构建产物                                 |
-| `check`      | `bun check --no-script`                                                                                                  | 类型检查                                     |
-| `lint`       | `bun lint --no-script`                                                                                                   | 运行 lint                                    |
-| `lint:fix`   | `bun lint --no-script --fix`                                                                                             | 运行 lint 并自动修复                         |
-| `fmt`        | `bun fmt --no-script`                                                                                                    | 格式化代码                                   |
-| `fmt:check`  | `bun fmt --no-script --check`                                                                                            | 检查格式                                     |
-| `test`       | `bun test`                                                                                                               | 运行测试                                     |
-| `test:watch` | `bun test --watch`                                                                                                       | 监听文件变化并重跑测试                       |
-| `precommit`  | `bun fmt --no-script --staged && bun lint --no-script --staged --deny-warnings && bun check --no-script && bun run test` | 提交前检查                                   |
-| `verify`     | `bun run fmt:check && bun run lint && bun run check && bun run test && bun run build`                                    | 依次运行格式检查、lint、类型检查、测试和构建 |
-| `prepare`    | `simple-git-hooks`                                                                                                       | 安装 Git 提交钩子                            |
+`dist/` 是静态发布目录。完整命令见[本地开发](development.md)，托管设置见[静态发布](../README.md#静态发布)。
 
 ## 工具配置
 
-`.oxlintrc.json` 开启 `typeAware`，类型由 `bun check` 提供。规则分类设置为 `correctness: error`、`suspicious: error` 和 `perf: warn`。启用的插件有 `eslint`、`typescript`、`unicorn`、`oxc`、`import`、`jsx-a11y` 和 `promise`。
-
-除分类规则外，配置还启用 `eqeqeq`、`no-var`、`prefer-const`、`import/no-duplicates`、`import/no-mutable-exports`、`import/no-unassigned-import`、`promise/always-return`、`typescript/consistent-type-imports`、`typescript/no-explicit-any`、`typescript/no-floating-promises`、`typescript/no-misused-promises`、`typescript/await-thenable`、`typescript/switch-exhaustiveness-check` 和 `unicorn/prefer-node-protocol`。`no-console` 在 `src` 中允许 `warn` 和 `error`，在 `scripts` 和 `tests` 中关闭。`scripts` 和 `tests` 还关闭 `no-await-in-loop`。
-
-`.oxfmtrc.json` 设置 `semi: false`、`singleQuote: true`，并使用 oxfmt 文档示例中的 `sortImports.groups`。这个分组顺序与 `eslint-plugin-perfectionist/sort-imports` 的默认顺序一致。其它格式选项使用 oxfmt 默认值。
-
-两个配置都通过 `$schema` 指向 unpkg 上的官方 JSON Schema，地址不带版本号：
-
-- `https://unpkg.com/oxlint/configuration_schema.json`
-- `https://unpkg.com/oxfmt/configuration_schema.json`
-
-项目不安装 `oxlint` 和 `oxfmt` 包。Bun 内置的 lint 和格式化工具直接读取这两个 JSON 文件。
-
-`package.json` 中的 `simple-git-hooks.pre-commit` 配置为 `bun run precommit`。`bun install` 运行 `prepare` 脚本后，钩子写入 `.git/hooks/pre-commit`。
-
-`tsconfig.json` 引用两个项目。`tsconfig.app.json` 包含 `src`，启用 `jsx: preserve`、`jsxImportSource: "@solidjs/web"` 和严格模式。`tsconfig.node.json` 包含 `vite.config.ts`、`scripts` 和 `tests`，并使用 `node` 与 `bun` 类型。
+- [oxlint.config.ts](../oxlint.config.ts) 同时开启 `typeAware` 和 `typeCheck`。[Oxlint](https://oxc.rs/docs/guide/usage/linter/type-aware) 自动使用 tsrs 提供的 `tsrs-lint`，一次运行即可检查类型感知规则并报告 TypeScript 错误。被 Oxlint 忽略的文件不参与类型检查。
+- [oxfmt.config.ts](../oxfmt.config.ts) 设置单引号、无分号和导入分组。两份配置均由各自的 `defineConfig` 提供类型提示。
+- [tsconfig.json](../tsconfig.json) 引用两个项目。`tsconfig.app.json` 负责浏览器源码与 Solid JSX，`tsconfig.node.json` 负责工具配置、脚本和测试。
 
 ## 数据与隐私
 
-PNG 解析、合成和导出都通过浏览器 API 和 `fast-png` 在客户端完成。页面不发送上传请求。单文件程序只在本机 `127.0.0.1` 上提供静态文件。
+PNG 解析、合成和导出均在客户端完成。3D 预览直接读取本地合成的贴图。页面只需获取站点静态资源，不上传用户文件。

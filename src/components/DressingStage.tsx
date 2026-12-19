@@ -5,6 +5,7 @@ import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'so
 
 import type { RasterImage } from '../core/raster'
 
+import { watermark } from '../brand'
 import { rasterToCanvas } from '../lib/dom'
 import { IconRotateCcw } from './icons'
 
@@ -220,7 +221,7 @@ export function DressingStage(props: DressingStageProps) {
     >
       <div class="pointer-events-none absolute inset-0 z-0 overflow-hidden" aria-hidden="true">
         <span class="absolute bottom-[78px] left-6 font-latin text-[clamp(64px,7vw,118px)] leading-[0.8] font-[380] italic tracking-[-0.04em] text-[rgba(86,48,69,0.075)] select-none max-[720px]:bottom-[68px] max-[720px]:left-3.5 max-[720px]:text-[64px]">
-          shawl
+          {watermark}
         </span>
         <span class="stage-grid absolute -right-[20%] -bottom-[12%] -left-[20%] h-[46%] opacity-80" />
         <span class="absolute bottom-[8%] left-1/2 h-[54px] w-[clamp(190px,38%,300px)] -translate-x-1/2 bg-[radial-gradient(ellipse_at_center,rgba(58,29,46,0.32)_0%,rgba(58,29,46,0.16)_38%,rgba(58,29,46,0)_72%)] blur-[5px]" />
@@ -294,7 +295,7 @@ export function DressingStage(props: DressingStageProps) {
             value={selectedView()}
             deselectable={false}
             onValueChange={(values) => {
-              const next = values[0]
+              const next = values.at(0)
               if (next) rotateTo(next)
             }}
             class="flex items-center gap-0.5"

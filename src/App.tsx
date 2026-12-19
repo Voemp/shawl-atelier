@@ -10,6 +10,7 @@ import type {
   WorkspaceSlots,
 } from './model/workspace'
 
+import { headline } from './brand'
 import { AssetSlot } from './components/AssetSlot'
 import { CapeGallery } from './components/CapeGallery'
 import { ExportPanel } from './components/ExportPanel'
@@ -294,9 +295,9 @@ export default function App() {
               id="page-title"
               class="m-0 font-display text-[36px] leading-[1.22] font-normal tracking-[0.015em] text-ink max-[720px]:text-[32px]"
             >
-              给皮肤，
+              {headline[0]}
               <br />
-              披上一件披肩。
+              {headline[1]}
             </h1>
             <p class="mt-3 mb-0 max-w-[30em] text-[13px] leading-[1.75] text-muted max-[720px]:mt-2.5 max-[720px]:text-[12.5px]">
               载入 64×64 皮肤和透明底披肩图层，逐像素叠在一起。下载的 PNG 直接就能作为皮肤使用。

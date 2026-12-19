@@ -83,10 +83,9 @@ function fromGrayscaleAlphaPng(decoded: DecodedPng, out: Uint8ClampedArray): voi
 }
 
 function fromTruecolorPng(decoded: DecodedPng, out: Uint8ClampedArray): void {
-  const { width, height, depth, data } = decoded
+  const { width, height, depth, data, transparency } = decoded
   const maxValue = (1 << depth) - 1
-  const trns = decoded.transparency
-  const keyed = trns?.length === 3 ? [trns[0], trns[1], trns[2]] : null
+  const key = transparency?.length === 3 ? transparency : null
 
   for (let index = 0; index < width * height; index += 1) {
     const source = index * 3
@@ -97,7 +96,7 @@ function fromTruecolorPng(decoded: DecodedPng, out: Uint8ClampedArray): void {
     out[target] = Math.round((rawR * 255) / maxValue)
     out[target + 1] = Math.round((rawG * 255) / maxValue)
     out[target + 2] = Math.round((rawB * 255) / maxValue)
-    out[target + 3] = keyed && rawR === keyed[0] && rawG === keyed[1] && rawB === keyed[2] ? 0 : 255
+    out[target + 3] = rawR === key?.[0] && rawG === key[1] && rawB === key[2] ? 0 : 255
   }
 }
 

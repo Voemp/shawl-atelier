@@ -21,10 +21,12 @@
   --color-sakura-700: #9e3174;
 
   --font-sans:
-    "Noto Sans SC Variable", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
-  --font-display: "ZCOOL XiaoWei", "Noto Serif SC", "Songti SC", "SimSun", serif;
-  --font-mono: "JetBrains Mono Variable", "Cascadia Code", Consolas, monospace;
-  --font-latin: "Fraunces Variable", Georgia, "Times New Roman", serif;
+    'Noto Sans SC Variable', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --font-display: 'ZCOOL XiaoWei', 'Noto Serif SC', 'Songti SC', 'SimSun', serif;
+  --font-mono:
+    'JetBrains Mono Variable', 'Cascadia Code', Consolas, ui-monospace, 'PingFang SC',
+    'Microsoft YaHei', system-ui, monospace;
+  --font-latin: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
 
   --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 24px 48px -36px rgba(55, 30, 45, 0.32);
   --shadow-slot-hover: 0 10px 22px -18px rgba(48, 26, 40, 0.36);

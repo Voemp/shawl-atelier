@@ -1,0 +1,14 @@
+allowBuilds:
+  simple-git-hooks: false
+
+minimumReleaseAgeExclude:
+  - '@tsrs/*@7.1.0'
+  - tsrs@7.1.0
+
+permissions:
+  '@solidjs/web':
+    skills: true
+  '@ui-sdk/core':
+    skills: true
+  solid-js:
+    skills: [reactivity-diagnostics, solid-2.0, solid-2.0-cheatsheet]

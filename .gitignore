@@ -1,11 +1,11 @@
-# 依赖
+# 依赖与 pnpm 生成的技能链接
 node_modules/
+/.agents/
 
-# 构建与打包产物
+# 构建产物与缓存
 dist/
-release/
-.bun-cache/
 *.tsbuildinfo
+.vercel/
 
 # 测试与核对产物
 .verify/
@@ -23,7 +23,6 @@ npm-debug.log*
 pnpm-debug.log*
 yarn-debug.log*
 yarn-error.log*
-bun-debug.log*
 
 # 编辑器与操作系统临时文件
 .vscode/
