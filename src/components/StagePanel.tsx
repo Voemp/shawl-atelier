@@ -14,7 +14,6 @@ import { TextureInspector } from './TextureInspector'
 interface StagePanelProps extends StageAppearance {
   skin: Asset
   cape: Asset
-  showCape: boolean
   onCapeChange: (visible: boolean) => void
   composition: Composition
   previewVersion: PreviewVersion
@@ -30,8 +29,8 @@ const segmentClass =
 export function StagePanel(props: StagePanelProps) {
   const viewingSkin = () => props.previewVersion === 'skin'
   const previewImage = () => (viewingSkin() ? props.skin.image : props.composition.image)
-  const resultCape = () => (viewingSkin() ? null : props.capeUrl)
-  const capeDescription = () => `${props.capeName ?? ''}披风仅用于 3D 预览，关闭可查看背面披肩。`
+  const canWearCape = () => !viewingSkin() && Boolean(props.group)
+  const capeDescription = () => `${props.group?.name ?? ''}披风仅用于 3D 预览，关闭可查看背面披肩。`
   const [unavailable, setUnavailable] = createSignal(false)
 
   // 移动端先导出再检视，DOM 顺序也跟随布局，保证 Tab 键顺序一致。
@@ -71,7 +70,7 @@ export function StagePanel(props: StagePanelProps) {
             </span>
           </div>
 
-          <Show when={resultCape()}>
+          <Show when={canWearCape()}>
             <Field
               class="relative inline-flex min-h-10 shrink-0 items-center gap-2 max-[360px]:gap-1.5"
               title={capeDescription()}
@@ -113,9 +112,8 @@ export function StagePanel(props: StagePanelProps) {
           <DressingStage
             image={previewImage()}
             model={props.model}
-            capeUrl={props.showCape ? resultCape() : null}
-            capeName={props.capeName}
-            theme={props.theme}
+            group={props.group}
+            showCape={props.showCape && canWearCape()}
             subject={viewingSkin() ? `${props.skin.label}原皮肤` : '叠加披肩后的成品皮肤'}
             pending={props.pending && !viewingSkin()}
             onUnavailable={() => setUnavailable(true)}

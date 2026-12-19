@@ -106,6 +106,8 @@ function makeGroup(id: CapeId) {
   return { ...cape, id, tileName, styles }
 }
 
+export type CapeGroup = ReturnType<typeof makeGroup>
+
 const defaultGroup = makeGroup('sakura')
 export const DEFAULT_SHAWL = defaultGroup.styles[0]
 export const CAPE_GROUPS = Object.keys(OFFICIAL_CAPES)

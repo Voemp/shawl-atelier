@@ -266,11 +266,9 @@ export default function App() {
               cape={data().cape}
               composition={data().composition}
               model={model()}
-              capeUrl={group()?.texture ?? null}
-              capeName={group()?.name ?? null}
+              group={group()}
               showCape={showCape()}
               onCapeChange={setShowCape}
-              theme={group()?.id ?? 'neutral'}
               mobileGallery={phone() ? <Gallery /> : null}
               previewVersion={previewVersion()}
               onVersionChange={(version) => setPreviewVersion(version)}

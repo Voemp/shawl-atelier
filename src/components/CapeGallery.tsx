@@ -1,13 +1,11 @@
 import { SegmentedControl, SegmentedControlItem } from '@ui-sdk/solid/segmented-control'
 import { For, Show, onSettled } from 'solid-js'
 
-import { CAPE_GROUPS, SHAWLS, type ShawlPreset } from '../core/presets'
+import { CAPE_GROUPS, SHAWLS, type CapeGroup, type ShawlPreset } from '../core/presets'
 import { STAGE_THEMES } from '../core/stage-themes'
 import { AuthorCredit } from './AuthorCredit'
 import { IconCheck } from './icons'
 import { markCapeThumbnailFailed } from './stage-cape'
-
-type CapeGroup = (typeof CAPE_GROUPS)[number]
 
 interface CapeGalleryProps {
   group: CapeGroup | undefined

@@ -4,7 +4,7 @@ import { SkinViewer, WalkingAnimation, WaveAnimation } from 'skinview3d'
 import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js'
 
 import type { PlayerModel } from '../core/contracts'
-import type { CapeId } from '../core/official-capes'
+import type { CapeGroup } from '../core/presets'
 import type { RasterImage } from '../core/raster'
 
 import { IconRotateCcw } from './icons'
@@ -38,9 +38,8 @@ const toggleClass =
 
 export interface StageAppearance {
   model: PlayerModel
-  capeUrl: string | null
-  capeName: string | null
-  theme: CapeId | 'neutral'
+  group: CapeGroup | undefined
+  showCape: boolean
 }
 
 interface DressingStageProps extends StageAppearance {
@@ -58,11 +57,13 @@ export function DressingStage(props: DressingStageProps) {
 
   const [viewerReady, setViewerReady] = createSignal(false)
   const [capeRetry, setCapeRetry] = createSignal(0)
-  const capeUrl = createMemo(() => (viewerReady() ? props.capeUrl : null))
+  const capeUrl = createMemo(() =>
+    viewerReady() && props.showCape ? (props.group?.texture ?? null) : null,
+  )
   const [capeStatus, setCapeStatus] = createSignal<CapeStatus>(() =>
     capeUrl() ? 'loading' : 'hidden',
   )
-  const capeLabel = () => `${props.capeName ?? ''}披风`
+  const capeLabel = () => `${props.group?.name ?? ''}披风`
   const previewPending = () => props.pending || capeStatus() === 'loading'
   const previewLabel = () => {
     const model = props.model === 'slim' ? '纤细' : '粗壮'
@@ -160,7 +161,14 @@ export function DressingStage(props: DressingStageProps) {
     ({ ready, image, model }, previous) => {
       if (!ready || !viewer) return
       if (!previous?.ready || previous.image !== image) {
-        viewer.loadSkin(stageSkinCanvas(image), { model })
+        try {
+          viewer.loadSkin(stageSkinCanvas(image), { model })
+        } catch (error) {
+          console.error('无法绘制皮肤预览', error)
+          queueMicrotask(() => {
+            if (viewer && !viewer.disposed) props.onUnavailable()
+          })
+        }
       } else if (previous.model !== model) {
         viewer.playerObject.skin.modelType = model
       }
@@ -229,7 +237,7 @@ export function DressingStage(props: DressingStageProps) {
   return (
     <div class="relative isolate @container min-w-0 overflow-hidden max-[840px]:h-[480px] max-[720px]:h-[400px] max-[420px]:h-[440px]">
       <div class="pointer-events-none absolute inset-0 z-0" aria-hidden="true">
-        <StageBackdrop theme={props.theme} />
+        <StageBackdrop theme={props.group?.id ?? 'neutral'} />
       </div>
       <div
         ref={(el) => {
