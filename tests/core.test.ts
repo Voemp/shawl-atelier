@@ -282,13 +282,15 @@ describe('output file names', () => {
     ['15周年', '长款', 'Skin_15周年_长款'],
     ['MC Championship', '带王冠', 'Skin_MC Championship_带王冠'],
     ['紫心', '紫心披肩', 'Skin_紫心_紫心披肩'],
+    ['Skin_樱花', 'skin_花瓣款', 'Skin_Skin_樱花_skin_花瓣款'],
     ['自定义', '我的  星空.v2.slim.PNG', 'Skin_自定义_我的  星空.v2.slim'],
     ['自定义', '草图.png.png', 'Skin_自定义_草图.png'],
-    ['自定义', 'Skin_雪披风.png', 'Skin_自定义_雪披风'],
-    ['自定义', 'skin_SKIN_ 雪.png', 'Skin_自定义_雪'],
+    ['自定义', 'Skin_夜樱.png', 'Skin_自定义_Skin_夜樱'],
+    ['自定义', 'Skin_雪披风.png', 'Skin_自定义_Skin_雪披风'],
+    ['自定义', 'skin_SKIN_ 雪.png', 'Skin_自定义_skin_SKIN_ 雪'],
     [' 自/定义 ', '  星\\空:\u0000?.png ', 'Skin_自定义_星空'],
     ['自定义', ' ...?.png', 'Skin_自定义'],
-    ['自定义', 'Skin_.png', 'Skin_自定义'],
+    ['自定义', 'Skin_.png', 'Skin_自定义_Skin_'],
     ['自定义', '', 'Skin_自定义'],
     ['<>|', '花瓣款', 'Skin_花瓣款'],
     ['', '', 'Skin'],
@@ -313,5 +315,24 @@ describe('output file names', () => {
     expect(normalizeOutputStem('', suggested)).toBe('Skin_樱花_花瓣款')
     expect(normalizeOutputStem('<|?*>', suggested)).toBe('Skin_樱花_花瓣款')
     expect(normalizeOutputStem(' ... ', suggested)).toBe('Skin_樱花_花瓣款')
+  })
+
+  it.each([
+    ['备份.png.png', '备份'],
+    ['  草图.png.v2  备份?.PNG .pNg. ', '草图.png.v2 备份'],
+    ['a'.repeat(94) + '.png.png', 'a'.repeat(94)],
+    ['a'.repeat(92) + '.png备份', 'a'.repeat(92)],
+    ['星'.repeat(82) + '.PNG备份', '星'.repeat(82)],
+  ])('手动输入「%s」时，失焦和下载两次清理得到相同的文件名', (raw, expected) => {
+    const suggested = suggestOutputStem('樱花', '花瓣款')
+    const stem = normalizeOutputStem(raw, suggested)
+    expect(stem).toBe(expected)
+    expect(normalizeOutputStem(stem, suggested)).toBe(stem)
+  })
+
+  it('手动名称清空后回退到建议名，保留自定义原名中的 .png', () => {
+    const suggested = suggestOutputStem('自定义', '草图.png.png')
+    expect(normalizeOutputStem('', suggested)).toBe('Skin_自定义_草图.png')
+    expect(normalizeOutputStem('.png.PNG', suggested)).toBe('Skin_自定义_草图.png')
   })
 })

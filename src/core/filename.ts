@@ -2,12 +2,13 @@ export function stripPngExtension(fileName: string): string {
   return fileName.trim().replace(/\.png$/i, '')
 }
 
-function cleanStem(raw: string): string {
+function removeInvalidCharacters(raw: string): string {
   // eslint-disable-next-line no-control-regex -- 文件名需要过滤控制字符
-  const safe = raw.replace(/[<>:"/\\|?*\u0000-\u001f\u007f]/g, '')
-  return stripPngExtension(safe)
-    .trim()
-    .replace(/[.\s]+$/u, '')
+  return raw.replace(/[<>:"/\\|?*\u0000-\u001f\u007f]/g, '')
+}
+
+function cleanSourceStem(raw: string): string {
+  return stripPngExtension(removeInvalidCharacters(raw)).replace(/[.\s]+$/u, '')
 }
 
 function limitStem(stem: string): string {
@@ -23,14 +24,15 @@ function limitStem(stem: string): string {
 
 // 内置款传系列原名和款式名，自定义款传「自定义」和用户上传的文件名。
 export function suggestOutputStem(capeName: string, shawlName: string): string {
-  const names = [capeName, shawlName]
-    .map((name) => cleanStem(name).replace(/^(?:skin_\s*)+/i, ''))
-    .filter(Boolean)
+  const names = [capeName, shawlName].map(cleanSourceStem).filter(Boolean)
   return limitStem(['Skin', ...names].join('_'))
 }
 
 export function normalizeOutputStem(raw: string, fallback: string): string {
   // 建议名已去过一次扩展名，原名中其余的点和空格应保留。
   if (raw === fallback) return fallback
-  return limitStem(cleanStem(raw).replace(/\s+/g, ' ')) || fallback
+  // 先去掉手动输入的扩展名，截断后也可能刚好露出新的 .png。
+  const suffix = /(?:\.png|[.\s])+$/iu
+  const stem = removeInvalidCharacters(raw).trim().replace(/\s+/g, ' ').replace(suffix, '')
+  return limitStem(stem).replace(suffix, '') || fallback
 }
