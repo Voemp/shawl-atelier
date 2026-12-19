@@ -226,7 +226,7 @@ export function TextureInspector(props: TextureInspectorProps) {
       >
         <TabsList
           aria-label="选择要检视的图层"
-          class="relative isolate grid grid-cols-4 gap-[3px] rounded-[11px] border border-ink/5 bg-[#f0e9e2] p-[3px]"
+          class="relative isolate grid grid-cols-[repeat(4,1fr)] gap-[3px] rounded-[11px] border border-ink/5 bg-[#f0e9e2] p-[3px]"
         >
           <For each={INSPECT_LAYERS}>
             {(layer) => (
