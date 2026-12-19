@@ -5,7 +5,7 @@ import type { BuiltinPreset } from '../core/presets'
 import type { RasterImage } from '../core/raster'
 import type { AssetProblem, BuiltinResult } from '../lib/assets'
 
-import { stripPngExtension, suggestOutputStem } from '../core/filename'
+import { normalizeOutputStem, stripPngExtension, suggestOutputStem } from '../core/filename'
 import { OFFICIAL_CAPES } from '../core/official-capes'
 import { BUILTIN_SKIN, DEFAULT_SHAWL } from '../core/presets'
 import { fetchBuiltin, parseAssetFile } from '../lib/assets'
@@ -108,9 +108,18 @@ export function createWorkspace() {
   let stemRevision = 0
   let versionRevision = 0
 
-  function editStem(value: string | null) {
+  function editStem(value: string) {
     stemRevision++
     setStemEdit(value)
+  }
+
+  function normalizeStem(suggested: string): string {
+    const raw = stemEdit()
+    if (raw === null) return suggested
+    const stem = normalizeOutputStem(raw, suggested)
+    // 失焦和下载只整理已有值。只有输入才能覆盖载入中素材的新建议名。
+    setStemEdit(stem === suggested ? null : stem)
+    return stem
   }
 
   function changeVersion(version: PreviewVersion) {
@@ -150,5 +159,5 @@ export function createWorkspace() {
     requests.cape++
   }
 
-  return { slots, previewVersion, stemEdit, editStem, changeVersion, load, dispose }
+  return { slots, previewVersion, stemEdit, editStem, normalizeStem, changeVersion, load, dispose }
 }

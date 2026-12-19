@@ -13,7 +13,6 @@ import { SiteFooter } from './components/SiteFooter'
 import { SiteHeader } from './components/SiteHeader'
 import { StagePanel } from './components/StagePanel'
 import { composeShawl } from './core/compose'
-import { normalizeOutputStem } from './core/filename'
 import { CAPE_GROUPS, BUILTIN_SKIN, DEFAULT_SHAWL } from './core/presets'
 import { captureGalleryFocus } from './hooks/galleryFocus'
 import { downloadBlob, rasterToPngBlob } from './lib/dom'
@@ -151,12 +150,7 @@ export default function App() {
     editStem(value)
   }
 
-  const normalizeStem = () => {
-    const suggested = suggestedStem()
-    const stem = normalizeOutputStem(outputStem(), suggested)
-    if (stemEdit() !== null) editStem(stem === suggested ? null : stem)
-    return stem
-  }
+  const normalizeStem = () => workspace.normalizeStem(suggestedStem())
 
   const downloadSkin = () => {
     const current = stageData()

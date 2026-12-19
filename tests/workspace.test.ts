@@ -160,6 +160,25 @@ describe('workspace requests', () => {
     expect(workspace.previewVersion()).toBe('result')
   })
 
+  it.each([false, true])('载入期间失焦只保留实际输入过的文件名（输入 %s）', async (edited) => {
+    const { workspace, fetchImage, choose, cape } = setup()
+    await choose()
+    const previous = shawlOutputStem(cape().asset)
+    workspace.editStem('上次手动名')
+    flush()
+    const slow = delayedResponse()
+    fetchImage.mockReturnValueOnce(slow.pending)
+    const loading = choose(CAPE_GROUPS[0].styles[0])
+    if (edited) workspace.editStem(' 新/名字.png ')
+    flush()
+    expect(workspace.normalizeStem(previous)).toBe(edited ? '新名字' : '上次手动名')
+    slow.respond()
+    await loading
+    const next = shawlOutputStem(cape().asset)
+    expect(next).not.toBe(previous)
+    expect(workspace.stemEdit() ?? next).toBe(edited ? '新名字' : next)
+  })
+
   it('resets only untouched controls and ignores a late response after disposal', async () => {
     const { workspace, fetchImage, choose, cape } = setup()
     workspace.changeVersion('skin')
