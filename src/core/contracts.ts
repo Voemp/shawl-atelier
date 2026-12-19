@@ -14,7 +14,9 @@ export interface AssetIssue {
   readonly message: string
 }
 
-function isUnitMultipleSquare(image: RasterImage): boolean {
+type TextureSize = Pick<RasterImage, 'width' | 'height'>
+
+function isUnitMultipleSquare(image: TextureSize): boolean {
   return (
     image.width === image.height &&
     image.width >= TEXTURE_UNIT &&
@@ -23,7 +25,7 @@ function isUnitMultipleSquare(image: RasterImage): boolean {
   )
 }
 
-export function validateAsset(kind: AssetKind, image: RasterImage): AssetIssue | null {
+export function validateAssetSize(kind: AssetKind, image: TextureSize): AssetIssue | null {
   const { width, height } = image
 
   if (kind === 'skin') {
@@ -50,7 +52,13 @@ export function validateAsset(kind: AssetKind, image: RasterImage): AssetIssue |
     }
   }
 
-  if (countVisiblePixels(image) === 0) {
+  return null
+}
+
+export function validateAsset(kind: AssetKind, image: RasterImage): AssetIssue | null {
+  const sizeIssue = validateAssetSize(kind, image)
+  if (sizeIssue) return sizeIssue
+  if (kind === 'cape' && countVisiblePixels(image) === 0) {
     return {
       code: 'empty-cape',
       message: '这张披肩图层是全透明的，没有可叠加的像素。请换一张透明底 PNG。',

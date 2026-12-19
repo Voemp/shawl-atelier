@@ -1,8 +1,14 @@
 import type { RasterImage } from '../core/raster'
 
 import { adaptArms } from '../core/arms'
-import { validateAsset, type AssetIssueCode, type AssetKind } from '../core/contracts'
+import {
+  validateAsset,
+  validateAssetSize,
+  type AssetIssueCode,
+  type AssetKind,
+} from '../core/contracts'
 import { decodePngRaster, PngReadError } from './png'
+import { readPngSize } from './png-header'
 
 export type AssetProblemCode = AssetIssueCode | 'invalid-png' | 'read-failed' | 'fetch-failed'
 
@@ -17,6 +23,11 @@ export type AssetParseResult =
 
 export function parseAssetBytes(kind: AssetKind, bytes: Uint8Array): AssetParseResult {
   try {
+    // 在解压前拒绝尺寸超限的图片。高度压缩的纯色 PNG 也可能占用大量像素内存。
+    const size = readPngSize(bytes)
+    if (!size) throw new PngReadError('这不是有效的 PNG 文件，请重新选择。')
+    const sizeIssue = validateAssetSize(kind, size)
+    if (sizeIssue) return { ok: false, error: sizeIssue }
     const image = decodePngRaster(bytes)
     const issue = validateAsset(kind, image)
     if (issue) return { ok: false, error: issue }

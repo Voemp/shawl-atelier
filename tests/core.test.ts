@@ -228,6 +228,25 @@ describe('asset validation', () => {
     expect(validateAsset('cape', visible(1024, 1024))).toBeNull()
   })
 
+  it('rejects an oversized PNG before attempting to decompress its pixels', () => {
+    // 仅保留文件头，若先完整解码，将得到 invalid-png 而非尺寸错误。
+    const bytes = new Uint8Array(40)
+    bytes.set(encodePngRaster(blank(2048, 1)).subarray(0, 33), 7)
+    const header = bytes.subarray(7)
+    const skin = parseAssetBytes('skin', header)
+    if (skin.ok) throw new Error('Expected a size error')
+    expect(skin.error.code).toBe('skin-dimensions')
+    expect(skin.error.message).toContain('2048×1')
+    expect(parseAssetBytes('cape', header)).toMatchObject({
+      ok: false,
+      error: { code: 'cape-dimensions' },
+    })
+    expect(parseAssetBytes('cape', encodePngRaster(blank(64, 32)).subarray(0, 33))).toMatchObject({
+      ok: false,
+      error: { code: 'legacy-cape' },
+    })
+  })
+
   it('turns corrupt or non-PNG bytes into an invalid-png result', () => {
     expect(parseAssetBytes('skin', new Uint8Array([1, 2, 3, 4]))).toMatchObject({
       ok: false,
