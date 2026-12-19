@@ -3,6 +3,15 @@
   "version": "2.0.0",
   "private": true,
   "description": "给 Minecraft 皮肤逐像素叠加披肩图层，并导出 64×64 皮肤 PNG。",
+  "homepage": "https://github.com/Voemp/shawl-atelier#readme",
+  "bugs": {
+    "url": "https://github.com/Voemp/shawl-atelier/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Voemp/shawl-atelier.git"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",
