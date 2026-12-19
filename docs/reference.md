@@ -4,7 +4,7 @@
 
 ## 合成规则
 
-披肩图层与皮肤的像素坐标一一对应。合成逐像素处理：
+披肩图层与皮肤的像素坐标一一对应。合成时逐个处理像素。
 
 | 披肩像素        | 合成结果                |
 | --------------- | ----------------------- |
@@ -18,15 +18,15 @@
 
 皮肤文件必须是正方形，边长是 64 的整数倍，范围从 64 到 1024。
 
-披肩图层也必须满足同样的尺寸要求。宽是高的 2 倍的贴图会被识别为原版披肩材质并拒绝。披肩图层还必须至少包含一个非全透明像素。
+披肩图层也要满足同样的尺寸要求。披肩图层如果宽是高的 2 倍，会被识别为原版披肩材质并拒绝。披肩图层还要包含至少一个非全透明像素。
 
-文件不是 PNG、已损坏或无法读取时，界面会给出中文提示。上传失败时会保留上一个有效文件。
+文件不是 PNG、已经损坏或无法读取时，界面会给出中文提示。上传失败时会保留上一个有效文件。
 
 ## 输出文件名
 
-默认建议名取皮肤文件名和披肩文件名。皮肤文件名以 `Skin_` 或 `Skin-` 开头时，保留这个前缀并接上披肩文件名去掉 `.png` 后的部分。其它情况返回 `${skinStem}_${capeStem}`。
+默认建议名由皮肤文件名和披肩文件名生成。皮肤文件名以 `Skin_` 或 `Skin-` 开头时，保留这个前缀，再接上披肩文件名去掉 `.png` 的部分。其它情况去掉两个文件的 `.png` 后缀，用 `_` 连接。
 
-下载前会清理文件名：去掉结尾的 `.png`，删除匹配 `[<>:"/\\|?*\u0000-\u001f]` 的字符，合并连续空白，去掉结尾的点和空格，最长保留 96 个字符。清理结果为空时回退到默认建议名。
+下载前会清理文件名：去掉结尾的 `.png`，删除匹配 `[<>:"/\\|?*\u0000-\u001f]` 的字符，把连续空白替换成一个空格，去掉末尾的点和空格，最长保留 96 个字符。清理结果为空时回退到默认建议名。
 
 ## 内置素材
 
@@ -88,16 +88,16 @@ public/                             favicon
 
 `.oxfmtrc.json` 设置 `semi: false`、`singleQuote: true`，并使用 oxfmt 文档示例中的 `sortImports.groups`。这个分组顺序与 `eslint-plugin-perfectionist/sort-imports` 的默认顺序一致。其它格式选项使用 oxfmt 默认值。
 
-两个配置都通过 `$schema` 指向 unpkg 上的官方 schema，地址不带版本号：
+两个配置都通过 `$schema` 指向 unpkg 上的官方 JSON Schema，地址不带版本号：
 
 - `https://unpkg.com/oxlint/configuration_schema.json`
 - `https://unpkg.com/oxfmt/configuration_schema.json`
 
-项目不安装 `oxlint` 和 `oxfmt` 包。Bun 内置的 linter 和 formatter 直接读取这两个 JSON 文件。
+项目不安装 `oxlint` 和 `oxfmt` 包。Bun 内置的 lint 和格式化工具直接读取这两个 JSON 文件。
 
 `package.json` 中的 `simple-git-hooks.pre-commit` 配置为 `bun run precommit`。`bun install` 运行 `prepare` 脚本后，钩子写入 `.git/hooks/pre-commit`。
 
-`tsconfig.json` 引用两个项目。`tsconfig.app.json` 处理 `src`，启用 `jsx: preserve`、`jsxImportSource: "@solidjs/web"` 和严格模式。`tsconfig.node.json` 处理 `vite.config.ts`、`scripts` 和 `tests`，并使用 `node` 与 `bun` 类型。
+`tsconfig.json` 引用两个项目。`tsconfig.app.json` 包含 `src`，启用 `jsx: preserve`、`jsxImportSource: "@solidjs/web"` 和严格模式。`tsconfig.node.json` 包含 `vite.config.ts`、`scripts` 和 `tests`，并使用 `node` 与 `bun` 类型。
 
 ## 数据与隐私
 

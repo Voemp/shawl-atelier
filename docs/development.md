@@ -1,6 +1,6 @@
 # 本地开发
 
-本指南说明如何启动开发服务器、运行检查和构建项目。
+按以下步骤启动开发服务器、运行检查和构建项目。
 
 ## 准备环境
 
@@ -29,9 +29,9 @@ bun dev
 | `bun run test`       | 用 `bun test` 运行 15 项测试，包括与 3 份示例成品的逐像素比对。 |
 | `bun run test:watch` | 用 `bun test --watch` 监听文件变化并重跑测试。                  |
 | `bun run check`      | 用 `bun check` 检查 `src`、`scripts`、`tests` 和配置文件。      |
-| `bun run lint`       | 用 Bun 内置 linter 检查代码，读取 `.oxlintrc.json`。            |
-| `bun run lint:fix`   | 运行 lint 并自动修复可以修复的问题。                            |
-| `bun run fmt`        | 用 Bun 内置 formatter 格式化代码，读取 `.oxfmtrc.json`。        |
+| `bun run lint`       | 用 Bun 内置 lint 工具检查代码，读取 `.oxlintrc.json`。          |
+| `bun run lint:fix`   | 运行 lint 并应用自动修复。                                      |
+| `bun run fmt`        | 用 Bun 内置格式化工具处理代码，读取 `.oxfmtrc.json`。           |
 | `bun run fmt:check`  | 检查格式，不修改文件。                                          |
 | `bun run build`      | 先运行 `bun check`，再由 Vite 生成 `dist/`。                    |
 | `bun run preview`    | 预览 `dist/` 中的构建产物。                                     |
@@ -50,10 +50,10 @@ bun dev
 
 ## 修改工具配置
 
-lint 规则在 `.oxlintrc.json` 中配置。启用 `typeAware` 后，Bun 会调用 `bun check` 提供类型信息，`no-floating-promises` 和 `await-thenable` 等规则会生效。`scripts` 和 `tests` 通过 overrides 关闭 `no-console` 与 `no-await-in-loop`。
+lint 规则在 `.oxlintrc.json` 中配置。启用 `typeAware` 后，Bun 使用 `bun check` 提供的类型信息，`no-floating-promises` 和 `await-thenable` 等规则会生效。配置中的 `overrides` 对 `scripts` 和 `tests` 关闭 `no-console` 与 `no-await-in-loop`。
 
 格式化规则在 `.oxfmtrc.json` 中配置。当前设置使用单引号、不写分号，并按 oxfmt 文档示例的 `groups` 排序 import。
 
-两个配置的 `$schema` 指向 unpkg 上不带版本号的官方 schema 地址，供编辑器补全和校验。Bun 内置工具直接读取这两个 JSON 文件，项目不安装 `oxlint` 或 `oxfmt` 包。
+两个配置的 `$schema` 指向 unpkg 上不带版本号的官方 JSON Schema 地址，供编辑器补全和校验。Bun 内置的 lint 和格式化工具直接读取这两个 JSON 文件，项目不安装 `oxlint` 或 `oxfmt` 包。
 
-完整命令和配置项见[参考](reference.md)。
+完整命令和配置项见[参考文档](reference.md)。
