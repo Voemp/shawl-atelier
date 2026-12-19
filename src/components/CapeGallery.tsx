@@ -1,10 +1,11 @@
 import { SegmentedControl, SegmentedControlItem } from '@ui-sdk/solid/segmented-control'
-import { For, Show } from 'solid-js'
+import { For, Show, onSettled } from 'solid-js'
 
 import { CAPE_GROUPS, SHAWLS, type ShawlPreset } from '../core/presets'
 import { STAGE_THEMES } from '../core/stage-themes'
 import { AuthorCredit } from './AuthorCredit'
 import { IconCheck } from './icons'
+import { markCapeThumbnailFailed } from './stage-cape'
 
 type CapeGroup = (typeof CAPE_GROUPS)[number]
 
@@ -17,6 +18,9 @@ interface CapeGalleryProps {
 
 function CapeThumbnail(props: { cape: CapeGroup }) {
   const palette = () => STAGE_THEMES[props.cape.id]
+  let forgetFailure: (() => void) | undefined
+  onSettled(() => () => forgetFailure?.())
+
   return (
     <span
       aria-hidden="true"
@@ -38,7 +42,10 @@ function CapeThumbnail(props: { cape: CapeGroup }) {
         alt=""
         draggable={false}
         onError={(event) => {
-          event.currentTarget.hidden = true
+          const thumbnail = event.currentTarget
+          if (thumbnail.isConnected && thumbnail.src) {
+            forgetFailure = markCapeThumbnailFailed(thumbnail)
+          }
         }}
         src={props.cape.texture}
         class="absolute top-[-6.25%] left-[-10%] h-[200%] w-[640%] max-w-none [image-rendering:pixelated]"
