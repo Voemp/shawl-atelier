@@ -126,7 +126,7 @@ function InspectorPanelView(props: InspectorPanelViewProps) {
       </p>
 
       <div
-        class="checker relative mx-auto w-full border border-ink/10 shadow-pixel [--checker-size:16px] select-none short-desktop:max-w-[var(--preview-width,clamp(204px,calc(100vh-516px),264px))]"
+        class="checker relative mx-auto w-full border border-ink/10 shadow-pixel [--checker-size:16px] select-none short-desktop:max-w-[var(--preview-width,clamp(164px,calc(100vh-544px),264px))]"
         onPointerLeave={(event) => {
           if (event.pointerType !== 'touch' && cursor()?.mode === 'hover') setCursor(null)
         }}

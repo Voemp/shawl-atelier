@@ -52,6 +52,10 @@ export function ExportPanel(props: ExportPanelProps) {
         导出皮肤
       </h2>
 
+      <p class="mx-auto mb-2 max-w-[380px] text-xs leading-[1.6] text-muted">
+        PNG 包含皮肤和披肩。披风仅用于预览。
+      </p>
+
       <Field name="output-stem" class="mx-auto w-full max-w-[380px]">
         <FieldLabel class="sr-only">文件名</FieldLabel>
         <InputGroup class="flex h-10 items-center rounded-[11px] border border-muted/75 bg-card-bright px-3 transition-[border-color,box-shadow] duration-200 focus-within:border-sakura-700 focus-within:shadow-[0_0_0_3px_rgba(228,98,178,0.14)] max-[840px]:h-11">

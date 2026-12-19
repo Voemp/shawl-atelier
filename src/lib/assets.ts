@@ -1,5 +1,6 @@
 import type { RasterImage } from '../core/raster'
 
+import { adaptArms } from '../core/arms'
 import { validateAsset, type AssetIssueCode, type AssetKind } from '../core/contracts'
 import { decodePngRaster, PngReadError } from './png'
 
@@ -38,7 +39,7 @@ export async function parseAssetFile(kind: AssetKind, file: File): Promise<Asset
   }
 }
 
-export async function fetchAsset(kind: AssetKind, url: string): Promise<AssetParseResult> {
+async function fetchAsset(kind: AssetKind, url: string): Promise<AssetParseResult> {
   try {
     const response = await fetch(url)
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
@@ -50,4 +51,20 @@ export async function fetchAsset(kind: AssetKind, url: string): Promise<AssetPar
       error: { code: 'fetch-failed', message: '示例文件载入失败，请重试或上传自己的 PNG。' },
     }
   }
+}
+
+// 两个版本一起生效，切换模型无需重新发请求，下载和试穿始终用同一张图。
+export async function fetchBuiltin(
+  kind: AssetKind,
+  preset: { url: string | null; slimUrl: string | null },
+) {
+  const [wide, slim] = await Promise.all([
+    preset.url ? fetchAsset(kind, preset.url) : null,
+    preset.slimUrl ? fetchAsset(kind, preset.slimUrl) : null,
+  ])
+  if (wide && !wide.ok) return wide
+  if (slim && !slim.ok) return slim
+  if (wide) return { ...wide, slim: slim?.image ?? adaptArms(wide.image, 'slim') }
+  if (slim) return { ...slim, image: adaptArms(slim.image, 'default'), slim: slim.image }
+  throw new Error('内置素材至少需要提供一种模型的贴图')
 }

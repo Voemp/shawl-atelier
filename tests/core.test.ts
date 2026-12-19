@@ -40,7 +40,7 @@ function visible(width: number, height: number): RasterImage {
 describe('composeShawl', () => {
   it('reproduces the supplied Sakura example pixel for pixel', () => {
     const skin = decodePngRaster(fixture('../src/assets/examples/Skin_Squint.png'))
-    const cape = decodePngRaster(fixture('../src/assets/examples/SakuraCape.png'))
+    const cape = decodePngRaster(fixture('../src/assets/shawls/SakuraCape.png'))
     const expected = decodePngRaster(fixture('./fixtures/Skin_SakuraCape.expected.png'))
 
     const result = composeShawl(skin, cape)
@@ -59,11 +59,11 @@ describe('composeShawl', () => {
   })
 
   it.each([
-    ['VanillaCape.png', 'Skin_VanillaCape.expected.png', 353],
-    ['TikTokCape.png', 'Skin_TikTokCape.expected.png', 325],
+    ['../src/assets/shawls/VanillaCape.png', 'Skin_VanillaCape.expected.png', 353],
+    ['./fixtures/TikTokCape.png', 'Skin_TikTokCape.expected.png', 325],
   ])('matches the supplied %s result pixel for pixel', (capeFile, expectedFile, capePixels) => {
     const skin = decodePngRaster(fixture('../src/assets/examples/Skin_Squint.png'))
-    const cape = decodePngRaster(fixture(`../src/assets/examples/${capeFile}`))
+    const cape = decodePngRaster(fixture(capeFile))
     const expected = decodePngRaster(fixture(`./fixtures/${expectedFile}`))
 
     const result = composeShawl(skin, cape)

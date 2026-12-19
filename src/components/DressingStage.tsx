@@ -3,11 +3,15 @@ import { Toggle, ToggleGroup } from '@ui-sdk/solid/toggle'
 import { SkinViewer, WalkingAnimation, WaveAnimation } from 'skinview3d'
 import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js'
 
+import type { PlayerModel } from '../core/contracts'
+import type { CapeId } from '../core/official-capes'
 import type { RasterImage } from '../core/raster'
 
-import { watermark } from '../brand'
 import { rasterToCanvas } from '../lib/dom'
 import { IconRotateCcw } from './icons'
+import { loadStageCape, type CapeStatus } from './stage-cape'
+import { observeStage } from './stage-viewport'
+import { StageBackdrop } from './StageBackdrop'
 
 type Pose = 'stand' | 'walk' | 'wave'
 type CameraView = 'front' | 'back' | 'side'
@@ -29,13 +33,42 @@ const CAMERA_VIEWS: ReadonlyArray<{
 ]
 
 const toggleClass =
-  'h-[30px] rounded-full px-2.5 text-xs font-semibold whitespace-nowrap text-ink-soft transition-[background-color,color,transform] duration-200 hover:bg-ink/5 hover:text-ink active:scale-95 data-[pressed]:bg-ink data-[pressed]:text-[#fffaf5] max-[840px]:h-10 max-[420px]:flex-1'
+  'h-[30px] rounded-full px-2.5 text-xs font-semibold whitespace-nowrap text-ink-soft transition-[background-color,color,transform] duration-200 hover:bg-ink/5 hover:text-ink active:scale-95 data-[pressed]:bg-ink data-[pressed]:text-[#fffaf5] max-[840px]:h-10 @max-[368px]:flex-1'
 
-interface DressingStageProps {
+export interface StageAppearance {
+  model: PlayerModel
+  capeUrl: string | null
+  capeName: string | null
+  theme: CapeId | 'neutral'
+}
+
+interface DressingStageProps extends StageAppearance {
   image: RasterImage
   subject: string
   pending: boolean
   onUnavailable: () => void
+}
+
+function cameraOrbit(activeViewer: SkinViewer) {
+  const target = activeViewer.controls.target
+  const camera = activeViewer.camera
+  const offsetX = camera.position.x - target.x
+  const offsetY = camera.position.y - target.y
+  const offsetZ = camera.position.z - target.z
+  const radius = Math.hypot(offsetX, offsetZ) || camera.position.distanceTo(target)
+  const startAngle = Math.atan2(offsetX, offsetZ)
+
+  const placeCamera = (angle: number, scale = 1) => {
+    camera.position.set(
+      target.x + Math.sin(angle) * radius * scale,
+      target.y + offsetY * scale,
+      target.z + Math.cos(angle) * radius * scale,
+    )
+    camera.lookAt(target)
+    activeViewer.controls.update()
+    activeViewer.render()
+  }
+  return { startAngle, placeCamera }
 }
 
 export function DressingStage(props: DressingStageProps) {
@@ -45,6 +78,18 @@ export function DressingStage(props: DressingStageProps) {
   let tweenId: number | null = null
 
   const [viewerReady, setViewerReady] = createSignal(false)
+  const [capeRetry, setCapeRetry] = createSignal(0)
+  const capeUrl = createMemo(() => (viewerReady() ? props.capeUrl : null))
+  const [capeStatus, setCapeStatus] = createSignal<CapeStatus>(() =>
+    capeUrl() ? 'loading' : 'hidden',
+  )
+  const capeLabel = () => `${props.capeName ?? ''}披风`
+  const previewPending = () => props.pending || capeStatus() === 'loading'
+  const previewLabel = () => {
+    const model = props.model === 'slim' ? '纤细' : '粗壮'
+    const cape = capeStatus() === 'ready' ? `穿戴${capeLabel()}` : '无披风'
+    return `${props.subject}的 3D 试穿预览，${model}手臂，${cape}。左右方向键旋转，上下方向键缩放，Home 键重置视角。`
+  }
   const [pose, setPose] = createSignal<Pose>('stand')
   const [cameraView, setCameraView] = createSignal<CameraView | null>('front')
   const selectedView = createMemo<CameraView[]>(() => {
@@ -69,7 +114,6 @@ export function DressingStage(props: DressingStageProps) {
         canvas,
         width: Math.max(1, Math.round(mount.clientWidth)),
         height: Math.max(1, Math.round(mount.clientHeight)),
-        model: 'auto-detect',
         fov: 48,
         zoom: 0.8,
         pixelRatio: 'match-device',
@@ -87,17 +131,7 @@ export function DressingStage(props: DressingStageProps) {
     setViewerReady(true)
     setCameraView('front')
 
-    const resize = () => {
-      if (activeViewer.disposed) return
-      const rect = mount.getBoundingClientRect()
-      activeViewer.setSize(
-        Math.max(1, Math.round(rect.width)),
-        Math.max(1, Math.round(rect.height)),
-      )
-    }
-    const observer = new ResizeObserver(resize)
-    observer.observe(mount)
-    resize()
+    const stopObserving = observeStage(activeViewer, mount)
 
     const handleUserOrbit = () => {
       cancelTween()
@@ -108,7 +142,7 @@ export function DressingStage(props: DressingStageProps) {
 
     // eslint-disable-next-line typescript/consistent-return -- onSettled 的回调允许返回清理函数
     return () => {
-      observer.disconnect()
+      stopObserving()
       cancelTween()
       canvas.removeEventListener('pointerdown', handleUserOrbit)
       canvas.removeEventListener('wheel', handleUserOrbit)
@@ -138,11 +172,19 @@ export function DressingStage(props: DressingStageProps) {
   )
 
   createEffect(
-    () => ({ ready: viewerReady(), image: props.image }),
-    ({ ready, image }) => {
+    () => ({ url: capeUrl(), retry: capeRetry() }),
+    ({ url }) => (viewer ? loadStageCape(viewer, url, setCapeStatus) : undefined),
+  )
+
+  createEffect(
+    () => ({ ready: viewerReady(), image: props.image, model: props.model }),
+    ({ ready, image, model }, previous) => {
       if (!ready || !viewer) return
-      viewer.loadSkin(rasterToCanvas(image), { model: 'auto-detect' })
-      viewer.render()
+      if (!previous?.ready || previous.image !== image) {
+        viewer.loadSkin(rasterToCanvas(image), { model })
+      } else if (previous.model !== model) {
+        viewer.playerObject.skin.modelType = model
+      }
     },
   )
 
@@ -159,29 +201,12 @@ export function DressingStage(props: DressingStageProps) {
     cancelTween()
     setCameraView(view)
 
-    const activeViewer = viewer
-    const target = activeViewer.controls.target
-    const camera = activeViewer.camera
-    const offsetX = camera.position.x - target.x
-    const offsetZ = camera.position.z - target.z
-    const radius = Math.hypot(offsetX, offsetZ) || camera.position.distanceTo(target)
-    const startAngle = Math.atan2(offsetX, offsetZ)
+    const { startAngle, placeCamera } = cameraOrbit(viewer)
     const delta = Math.atan2(
       Math.sin(targetView.angle - startAngle),
       Math.cos(targetView.angle - startAngle),
     )
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
-    const placeCamera = (angle: number) => {
-      camera.position.set(
-        target.x + Math.sin(angle) * radius,
-        camera.position.y,
-        target.z + Math.cos(angle) * radius,
-      )
-      camera.lookAt(target)
-      activeViewer.controls.update()
-      activeViewer.render()
-    }
 
     if (reduceMotion || Math.abs(delta) < 0.001) {
       placeCamera(targetView.angle)
@@ -212,36 +237,55 @@ export function DressingStage(props: DressingStageProps) {
     setCameraView('front')
   }
 
+  const handleCameraKey = (event: KeyboardEvent) => {
+    if (!viewer || viewer.disposed || event.altKey || event.ctrlKey || event.metaKey) return
+    if (event.key === 'Home') {
+      event.preventDefault()
+      resetCamera()
+      return
+    }
+    const turn = Number(event.key === 'ArrowRight') - Number(event.key === 'ArrowLeft')
+    const zoom = Number(event.key === 'ArrowDown') - Number(event.key === 'ArrowUp')
+    if (!turn && !zoom) return
+    event.preventDefault()
+    cancelTween()
+    setCameraView(null)
+    const { startAngle, placeCamera } = cameraOrbit(viewer)
+    placeCamera(startAngle + (turn * Math.PI) / 12, 1.1 ** zoom)
+  }
+
   return (
-    <div class="relative isolate overflow-hidden bg-[radial-gradient(120%_82%_at_50%_28%,#fdf7f9_0%,#f8e9ee_48%,#efd9df_100%)] max-[840px]:h-[480px] max-[720px]:h-[400px] max-[420px]:h-[440px]">
+    <div class="relative isolate @container min-w-0 overflow-hidden max-[840px]:h-[480px] max-[720px]:h-[400px] max-[420px]:h-[440px]">
+      <div class="pointer-events-none absolute inset-0 z-0" aria-hidden="true">
+        <StageBackdrop theme={props.theme} />
+      </div>
       <div
         ref={(el) => {
           mountEl = el
         }}
-        class="absolute inset-0 max-[840px]:bottom-10 max-[420px]:bottom-20"
+        class="absolute inset-0 my-auto max-h-[145cqw] max-[840px]:bottom-10 @max-[368px]:bottom-20"
       >
-        <div class="pointer-events-none absolute inset-0 z-0 overflow-hidden" aria-hidden="true">
-          <span class="absolute bottom-[78px] left-6 font-latin text-[clamp(64px,7vw,118px)] leading-[0.8] font-[380] italic tracking-[-0.04em] text-[rgba(86,48,69,0.075)] select-none max-[720px]:bottom-[68px] max-[720px]:left-3.5 max-[720px]:text-[64px]">
-            {watermark}
-          </span>
-          <span class="stage-grid absolute -right-[20%] -bottom-[12%] -left-[20%] h-[46%] opacity-80" />
-          <span class="absolute bottom-[8%] left-1/2 h-[54px] w-[clamp(190px,38%,300px)] -translate-x-1/2 bg-[radial-gradient(ellipse_at_center,rgba(58,29,46,0.32)_0%,rgba(58,29,46,0.16)_38%,rgba(58,29,46,0)_72%)] blur-[5px]" />
-          <span class="stage-bloom absolute top-[15%] left-[9%] size-[6px] [--unit:6px]" />
-          <span class="stage-bloom absolute top-[27%] right-[8%] size-[4px] opacity-75 [--unit:4px]" />
-        </div>
+        <span
+          class="pointer-events-none absolute bottom-[12%] left-1/2 h-[clamp(28px,8%,54px)] w-[clamp(144px,42%,300px)] -translate-x-1/2 translate-y-1/2 bg-[radial-gradient(ellipse_at_center,rgba(58,29,46,0.32)_0%,rgba(58,29,46,0.16)_38%,rgba(58,29,46,0)_72%)] blur-[5px]"
+          aria-hidden="true"
+        />
 
         <canvas
           ref={(el) => {
             canvasEl = el
           }}
-          class="absolute inset-0 z-[1] block size-full cursor-grab touch-none outline-none active:cursor-grabbing"
-          aria-label={`${props.subject}的 3D 试穿预览，可拖动旋转与滚轮缩放`}
+          class="absolute inset-0 z-[1] block size-full cursor-grab touch-none focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-sakura-700 active:cursor-grabbing"
+          tabindex={0}
+          aria-label={previewLabel()}
+          aria-busy={previewPending() ? 'true' : 'false'}
+          aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home"
+          onKeyDown={handleCameraKey}
         >
           3D 试穿预览
         </canvas>
       </div>
 
-      <Show when={props.pending}>
+      <Show when={previewPending()}>
         <output
           data-name="stage-pending"
           class="pointer-events-none absolute top-4 left-1/2 z-[3] inline-flex h-[30px] -translate-x-1/2 items-center gap-[7px] rounded-full bg-ink/80 px-3 text-xs font-semibold whitespace-nowrap text-[#fffaf5] backdrop-blur-[6px]"
@@ -250,11 +294,28 @@ export function DressingStage(props: DressingStageProps) {
             class="size-3 animate-spin rounded-full border-[1.6px] border-white/30 border-t-white"
             aria-hidden="true"
           />
-          正在更新预览
+          {props.pending ? '正在更新预览' : '正在加载披风'}
         </output>
       </Show>
 
-      <div class="absolute bottom-5 left-1/2 z-[4] flex w-max max-w-[calc(100%-24px)] -translate-x-1/2 items-center gap-1 rounded-full border border-white/75 bg-card-bright/85 p-[5px] shadow-dock backdrop-blur-[14px] backdrop-saturate-[1.1] max-[1260px]:bottom-4 max-[840px]:bottom-3 max-[840px]:gap-0.5 max-[840px]:p-1 max-[420px]:w-[248px] max-[420px]:flex-col max-[420px]:items-stretch max-[420px]:rounded-[24px]">
+      <Show when={!props.pending && capeStatus() === 'failed'}>
+        <div class="absolute top-3 left-1/2 z-[3] flex -translate-x-1/2 items-center gap-1 rounded-full bg-card-bright pl-3 text-xs whitespace-nowrap text-ink-soft shadow-dock">
+          <output>披风加载失败</output>
+          <Button
+            aria-label={`重试加载${capeLabel()}`}
+            class="min-h-9 rounded-full px-3 font-semibold text-sakura-700 hover:bg-sakura-50 max-[840px]:min-h-10"
+            onClick={() => {
+              canvasEl?.focus({ preventScroll: true })
+              setCapeStatus('loading')
+              setCapeRetry((attempt) => attempt + 1)
+            }}
+          >
+            重试
+          </Button>
+        </div>
+      </Show>
+
+      <div class="absolute bottom-5 left-1/2 z-[4] flex w-max max-w-[calc(100%-24px)] -translate-x-1/2 items-center gap-1 rounded-full border border-white/75 bg-card-bright/85 p-[5px] shadow-dock backdrop-blur-[14px] backdrop-saturate-[1.1] max-[1260px]:bottom-4 max-[840px]:bottom-3 max-[840px]:gap-0.5 max-[840px]:p-1 @max-[368px]:w-[248px] @max-[368px]:flex-col @max-[368px]:items-stretch @max-[368px]:rounded-[24px]">
         <ToggleGroup
           aria-label="动作"
           value={[pose()]}
@@ -272,7 +333,7 @@ export function DressingStage(props: DressingStageProps) {
         </ToggleGroup>
 
         <span
-          class="mx-1 h-[18px] w-px flex-shrink-0 bg-line-strong max-[840px]:mx-0.5 max-[420px]:hidden"
+          class="mx-1 h-[18px] w-px shrink-0 bg-line-strong max-[840px]:mx-0.5 @max-[368px]:hidden"
           aria-hidden="true"
         />
 
@@ -285,7 +346,7 @@ export function DressingStage(props: DressingStageProps) {
               const next = values.at(0)
               if (next) rotateTo(next)
             }}
-            class="flex items-center gap-0.5 max-[420px]:flex-1"
+            class="flex items-center gap-0.5 @max-[368px]:flex-1"
           >
             <For each={CAMERA_VIEWS}>
               {(item) => (

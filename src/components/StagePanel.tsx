@@ -1,30 +1,37 @@
 import type { JSX } from '@solidjs/web'
 
+import { Field, FieldDescription, FieldLabel } from '@ui-sdk/solid/field'
 import { SegmentedControl, SegmentedControlItem } from '@ui-sdk/solid/segmented-control'
+import { Switch, SwitchThumb } from '@ui-sdk/solid/switch'
 import { For, Show, createSignal, onSettled } from 'solid-js'
 
 import type { Composition } from '../core/compose'
 import type { Asset, PreviewVersion } from '../model/workspace'
 
-import { DressingStage } from './DressingStage'
+import { DressingStage, type StageAppearance } from './DressingStage'
 import { TextureInspector } from './TextureInspector'
 
-interface StagePanelProps {
+interface StagePanelProps extends StageAppearance {
   skin: Asset
   cape: Asset
+  showCape: boolean
+  onCapeChange: (visible: boolean) => void
   composition: Composition
   previewVersion: PreviewVersion
   onVersionChange: (version: PreviewVersion) => void
   pending: boolean
+  mobileGallery?: JSX.Element
   children?: JSX.Element
 }
 
 const segmentClass =
-  'h-7 rounded-full px-3.5 text-xs font-semibold whitespace-nowrap text-muted hover:text-ink data-[checked]:bg-ink data-[checked]:text-[#fffaf5] data-[checked]:shadow-[0_4px_10px_-6px_rgba(36,27,34,0.5)] max-[840px]:h-9 max-[720px]:px-3'
+  'h-7 rounded-full px-3.5 text-xs font-semibold whitespace-nowrap text-muted hover:text-ink data-[checked]:bg-ink data-[checked]:text-[#fffaf5] data-[checked]:shadow-[0_4px_10px_-6px_rgba(36,27,34,0.5)] max-[840px]:h-9 max-[720px]:px-3 max-[360px]:px-2'
 
 export function StagePanel(props: StagePanelProps) {
   const viewingSkin = () => props.previewVersion === 'skin'
   const previewImage = () => (viewingSkin() ? props.skin.image : props.composition.image)
+  const resultCape = () => (viewingSkin() ? null : props.capeUrl)
+  const capeDescription = () => `${props.capeName ?? ''}披风仅用于 3D 预览，关闭可查看背面披肩。`
   const [unavailable, setUnavailable] = createSignal(false)
 
   // 移动端先导出再检视，DOM 顺序也跟随布局，保证 Tab 键顺序一致。
@@ -54,8 +61,8 @@ export function StagePanel(props: StagePanelProps) {
           </output>
         }
       >
-        <header class="flex h-[62px] flex-shrink-0 items-center justify-between gap-3.5 border-b border-line bg-card-bright px-[22px] max-[1260px]:px-[18px] max-[720px]:h-14 max-[720px]:px-4 short-desktop:h-[52px]">
-          <div class="flex min-w-0 items-center gap-3">
+        <header class="flex h-[62px] shrink-0 items-center gap-3.5 border-b border-line bg-card-bright px-[22px] max-[1260px]:px-[18px] max-[720px]:h-14 max-[720px]:gap-2.5 max-[720px]:px-4 max-[360px]:gap-2 max-[360px]:px-3 short-desktop:h-[52px]">
+          <div class="mr-auto flex min-w-0 items-center gap-3">
             <h2 class="m-0 text-sm font-bold tracking-[0.02em] whitespace-nowrap text-ink">
               3D 试穿
             </h2>
@@ -63,6 +70,25 @@ export function StagePanel(props: StagePanelProps) {
               拖动旋转 · 滚轮缩放
             </span>
           </div>
+
+          <Show when={resultCape()}>
+            <Field
+              class="relative inline-flex min-h-10 shrink-0 items-center gap-2 max-[360px]:gap-1.5"
+              title={capeDescription()}
+            >
+              <FieldLabel class="cursor-pointer text-xs font-semibold whitespace-nowrap text-ink-soft select-none after:absolute after:inset-0">
+                披风
+              </FieldLabel>
+              <Switch
+                checked={props.showCape}
+                onCheckedChange={(checked) => props.onCapeChange(checked)}
+                class="relative inline-flex h-5 w-9 cursor-pointer items-center rounded-full bg-muted p-0.5 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sakura-700 data-[checked]:bg-sakura-700"
+              >
+                <SwitchThumb class="block size-4 rounded-full bg-card-bright shadow-sm transition-transform duration-150 ease-out data-[checked]:translate-x-4" />
+              </Switch>
+              <FieldDescription class="sr-only">{capeDescription()}</FieldDescription>
+            </Field>
+          </Show>
 
           <SegmentedControl
             aria-label="试穿版本"
@@ -86,11 +112,17 @@ export function StagePanel(props: StagePanelProps) {
         <Show when={!unavailable()}>
           <DressingStage
             image={previewImage()}
+            model={props.model}
+            capeUrl={props.showCape ? resultCape() : null}
+            capeName={props.capeName}
+            theme={props.theme}
             subject={viewingSkin() ? `${props.skin.label}原皮肤` : '叠加披肩后的成品皮肤'}
             pending={props.pending && !viewingSkin()}
             onUnavailable={() => setUnavailable(true)}
           />
         </Show>
+
+        {props.mobileGallery}
 
         <div
           class={

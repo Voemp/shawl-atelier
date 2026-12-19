@@ -1,3 +1,5 @@
+import type { JSX } from '@solidjs/web'
+
 import { Button } from '@ui-sdk/solid/button'
 import { Show, createMemo } from 'solid-js'
 
@@ -11,7 +13,9 @@ interface AssetSlotProps {
   kind: AssetKind
   title: string
   slot: SlotState
+  detail?: string
   onPickFile: (file: File) => void
+  children?: JSX.Element
 }
 
 export function AssetSlot(props: AssetSlotProps) {
@@ -33,7 +37,8 @@ export function AssetSlot(props: AssetSlotProps) {
   const subtitle = () => {
     const asset = props.slot.asset
     if (!asset) return '点击或拖入 PNG'
-    return asset.builtinId ? asset.fileName : '本地 PNG 文件'
+    if (props.kind === 'skin') return `${badge()} · PNG`
+    return props.detail ?? asset.fileName
   }
 
   return (
@@ -49,9 +54,11 @@ export function AssetSlot(props: AssetSlotProps) {
         >
           {props.title}
         </h2>
-        <span class="font-mono text-xs tracking-[0.02em] whitespace-nowrap text-muted">
-          {badge()}
-        </span>
+        {props.children ?? (
+          <span class="font-mono text-xs tracking-[0.02em] whitespace-nowrap text-muted">
+            {badge()}
+          </span>
+        )}
       </div>
 
       <div
@@ -71,8 +78,12 @@ export function AssetSlot(props: AssetSlotProps) {
       >
         <Button
           type="button"
-          class="group flex w-full items-center gap-[11px] rounded-[inherit] bg-transparent p-2.5 text-left text-inherit focus-visible:outline-offset-[-3px] max-[720px]:gap-2 max-[720px]:p-2 short-desktop:py-2"
-          aria-label={`${props.slot.asset ? '更换' : '选择'}${props.title} PNG`}
+          class="group flex w-full items-center gap-[11px] rounded-[inherit] bg-transparent p-2.5 text-left text-inherit focus-visible:outline-offset-[-3px] max-[1120px]:gap-2 max-[1120px]:px-2 max-[720px]:py-2 short-desktop:py-2"
+          aria-label={
+            props.kind === 'cape' && props.slot.asset?.builtinId
+              ? '上传自定义披肩图层 PNG'
+              : `${props.slot.asset ? '更换' : '选择'}${props.title} PNG`
+          }
           aria-describedby={`${props.kind}-name${props.slot.error ? ` ${props.kind}-error` : ''}`}
           title={props.slot.asset?.fileName}
           onClick={() => inputEl?.click()}
@@ -112,7 +123,12 @@ export function AssetSlot(props: AssetSlotProps) {
               <span class="truncate">{name().start}</span>
               <span class="shrink-0">{name().end}</span>
             </span>
-            <span class="truncate font-mono text-xs tracking-[-0.01em] text-muted">
+            <span
+              class={[
+                'truncate text-xs tracking-[-0.01em] text-muted',
+                props.kind === 'skin' && 'font-mono',
+              ]}
+            >
               {subtitle()}
             </span>
           </span>
@@ -122,7 +138,11 @@ export function AssetSlot(props: AssetSlotProps) {
             aria-hidden="true"
           >
             <IconUpload class="size-[13px]" />
-            {props.slot.asset ? '更换' : '上传'}
+            {props.kind === 'cape' && props.slot.asset?.builtinId
+              ? '自定义'
+              : props.slot.asset
+                ? '更换'
+                : '上传'}
           </span>
         </Button>
 
