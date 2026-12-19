@@ -5,7 +5,7 @@ import type { PlayerModel } from '../src/core/contracts'
 import type { RasterImage } from '../src/core/raster'
 
 import { adaptArms } from '../src/core/arms'
-import { readPixel } from '../src/core/raster'
+import { readPixel, toHexColor } from '../src/core/raster'
 import { decodePngRaster } from '../src/lib/png'
 
 const columns = {
@@ -109,7 +109,7 @@ describe('TornPaint 樱花花瓣款的粗壮版', () => {
       [52, 39, 53], // 右臂前、外、后
       [53, 53, 54],
       [56, 54, 57],
-      [60, 53, 61], // 左臂前、外、后
+      [60, 53, 62], // 左臂背面的整朵花跟随深绿叶片，花瓣尖仍盖住一格深绿
     ]) {
       for (const [dx, dy] of [
         [0, -1],
@@ -144,6 +144,40 @@ describe('TornPaint 樱花花瓣款的粗壮版', () => {
         )
       }
     }
+  })
+
+  it('左肩顶两片叶子之间只补粉色布料，背面首行的深绿也保持两格', () => {
+    const row = (x: number, y: number) => [0, 1, 2, 3].map((dx) => readPixel(wide, x + dx, y))
+    const dark = readPixel(original, 36, 48)
+    const light = readPixel(original, 38, 49)
+    const shade = readPixel(original, 38, 48)
+    const cloth = readPixel(original, 38, 50)
+
+    expect(row(36, 48)).toEqual([dark, dark, shade, shade])
+    // 第二行前两格被外层花瓣遮住，露出的两格只在外侧保留叶尖。
+    expect(row(36, 49)).toEqual([readPixel(original, 36, 49), light, cloth, light])
+    expect(row(44, 52)).toEqual([shade, shade, dark, dark])
+    expect(readPixel(wide, 42, 52)).toEqual(light)
+  })
+
+  it.each([
+    [3, original],
+    [4, wide],
+  ] as const)('%i 列左肩顶及相邻各面在花瓣遮挡后露出四格深绿、两格浅绿', (width, image) => {
+    let dark = 0
+    let light = 0
+    const scan = (x: number, y: number, length: number) => {
+      for (let col = x; col < x + length; col++) {
+        // 正视各面采样像素中心，左臂外层的 UV 横坐标比基础层多 16。
+        if (readPixel(image, col + 16, y)[3] !== 0) continue
+        const color = toHexColor(readPixel(image, col, y))
+        if (color === '#788A25') dark++
+        if (color === '#AABD21') light++
+      }
+    }
+    for (let y = 48; y < 52; y++) scan(36, y, width)
+    scan(32, 52, 4 + width + 4 + width)
+    expect({ dark, light }).toEqual({ dark: 4, light: 2 })
   })
 
   it('右臂内侧与背面、左臂正面与外侧的叶尖跨缝仍各占两列', () => {
