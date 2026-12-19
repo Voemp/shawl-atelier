@@ -1,10 +1,10 @@
-import { decode, encode } from 'fast-png'
+import { decode, encode, type BitDepth } from 'fast-png'
 import { readFileSync } from 'node:fs'
 import { crc32, deflateSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 
 import { countVisiblePixels } from '../src/core/raster'
-import { decodePngRaster, LowBitDepthAdam7Error, PngReadError } from '../src/lib/png'
+import { decodePngRaster, PngReadError } from '../src/lib/png'
 
 function chunk(type: string, data: Uint8Array | number[]): Buffer {
   const bytes = Buffer.alloc(data.length + 12)
@@ -19,17 +19,63 @@ function afterHeader(png: Uint8Array, ...chunks: Buffer[]): Buffer {
   return Buffer.concat([png.subarray(0, 33), ...chunks, png.subarray(33)])
 }
 
-function packedAdam7(depth: 1 | 2 | 4, colorType: 0 | 3, size: 2 | 8): Buffer {
-  // 全零像素，逐行写入过滤字节和补齐到字节边界的样本。每个子图各自对齐。
-  const widths = size === 2 ? [1, 1, 2] : [1, 1, 2, 2, 2, 4, 4, 4, 4, 4, 4, 8, 8, 8, 8]
-  const length = widths.reduce((sum, width) => sum + 1 + Math.ceil((width * depth) / 8), 0)
-  return Buffer.concat([
+type Adam7Fixture = {
+  depth: Exclude<BitDepth, 8 | 16>
+  colorType: 0 | 3
+  size?: 2 | 9 | 64
+}
+
+function packedAdam7({ depth, colorType, size = 64 }: Adam7Fixture) {
+  const levels = 1 << depth
+  const rows = Array.from({ length: size }, (_row, y) =>
+    Array.from({ length: size }, (_, x) => ((3 * x + 5 * y) ^ (x >> 3) ^ (y >> 3)) % levels),
+  )
+  // 用 PNG 规范的 8×8 分布表独立生成子图。每行低位补 1，再按字节做 Sub 过滤。
+  const passes = [
+    '16462646',
+    '77777777',
+    '56565656',
+    '77777777',
+    '36463646',
+    '77777777',
+    '56565656',
+    '77777777',
+  ]
+  const scanlines: number[] = []
+  for (const pass of '1234567') {
+    for (const [y, row] of rows.entries()) {
+      const bits = row
+        .filter((_, x) => passes[y % 8][x % 8] === pass)
+        .map((sample) => sample.toString(2).padStart(depth, '0'))
+        .join('')
+      if (!bits) continue
+      scanlines.push(1)
+      let previous = 0
+      for (let i = 0; i < bits.length; i += 8) {
+        const byte = Number.parseInt(bits.slice(i, i + 8).padEnd(8, '1'), 2)
+        scanlines.push((byte - previous) & 255)
+        previous = byte
+      }
+    }
+  }
+
+  const palette = Array.from({ length: levels }, (_, i) => [13 + i, 241 - i, 11 * i])
+  const alpha = [0, 73]
+  const png = Buffer.concat([
     Buffer.from('89504e470d0a1a0a', 'hex'),
     chunk('IHDR', [0, 0, 0, size, 0, 0, 0, size, depth, colorType, 0, 0, 1]),
-    ...(colorType === 3 ? [chunk('PLTE', [10, 20, 30])] : []),
-    chunk('IDAT', deflateSync(Buffer.alloc(length))),
+    ...(colorType === 3
+      ? [chunk('PLTE', palette.flat()), chunk('tRNS', alpha)]
+      : [chunk('tRNS', [0, 1])]),
+    chunk('IDAT', deflateSync(Buffer.from(scanlines))),
     chunk('IEND', []),
   ])
+  const rgba = rows.flat().flatMap((sample) => {
+    if (colorType === 3) return palette[sample].concat(alpha[sample] ?? 255)
+    const gray = (sample * 255) / (levels - 1)
+    return [gray, gray, gray, sample === 1 ? 0 : 255]
+  })
+  return { png, rgba: new Uint8ClampedArray(rgba) }
 }
 
 describe('PNG 像素格式', () => {
@@ -126,27 +172,47 @@ describe('PNG 数据完整性', () => {
 })
 
 describe('Adam7 交错 PNG', () => {
-  const depths: (1 | 2 | 4)[] = [1, 2, 4]
-  const colorTypes: (0 | 3)[] = [0, 3]
-  const sizes: (2 | 8)[] = [2, 8]
+  const depths: Adam7Fixture['depth'][] = [1, 2, 4]
+  const colorTypes: Adam7Fixture['colorType'][] = [0, 3]
+  const sizes = [2, 9, 64] satisfies Adam7Fixture['size'][]
 
-  it.each(depths)('明确区分 %i 位交错索引色和灰度的解码限制', (depth) => {
-    for (const colorType of colorTypes) {
-      for (const size of sizes) {
-        const png = packedAdam7(depth, colorType, size)
-        expect(() => decodePngRaster(png)).toThrow(LowBitDepthAdam7Error)
-        expect(() => decodePngRaster(png)).toThrow(/Adam7.*非交错/)
-      }
+  for (const colorType of colorTypes) {
+    const label = colorType === 3 ? '索引色' : '灰度'
+    for (const size of sizes) {
+      it.each(depths)(`逐像素还原 ${size}×${size} %i 位${label}图的颜色与透明度`, (depth) => {
+        const { png, rgba } = packedAdam7({ depth, colorType, size })
+        expect(decodePngRaster(png)).toEqual({ width: size, height: size, data: rgba })
+      })
     }
+  }
+
+  it('拒绝低位交错图的 CRC 错误和截断', () => {
+    const { png } = packedAdam7({ depth: 4, colorType: 3 })
+    png[png.indexOf('PLTE') + 4] ^= 1
+    expect(() => decodePngRaster(png)).toThrow(PngReadError)
+    const gray = packedAdam7({ depth: 2, colorType: 0 })
+    expect(() => decodePngRaster(gray.png.subarray(0, -1))).toThrow(PngReadError)
   })
 
-  it('不会把低位交错图的 CRC 错误或截断当成解码限制', () => {
-    const png = packedAdam7(4, 3, 8)
-    png[png.indexOf('PLTE') + 4] ^= 1
-    for (const invalid of [png, packedAdam7(2, 0, 8).subarray(0, -1)]) {
-      expect(() => decodePngRaster(invalid)).toThrow(PngReadError)
-      expect(() => decodePngRaster(invalid)).not.toThrow(LowBitDepthAdam7Error)
-    }
+  it('拒绝 CRC 正确但像素索引超出调色板范围的交错图', () => {
+    const { png } = packedAdam7({ depth: 2, colorType: 3, size: 2 })
+    const invalid = Buffer.concat([
+      png.subarray(0, 33),
+      chunk('PLTE', [13, 241, 0, 14, 240, 11]),
+      png.subarray(png.indexOf('tRNS') - 4),
+    ])
+    expect(() => decodePngRaster(invalid)).toThrow(PngReadError)
+  })
+
+  it('拒绝 CRC 正确但最后一行缺少样本的交错图', () => {
+    const { png } = packedAdam7({ depth: 1, colorType: 0, size: 2 })
+    // 2×2 的三个非空子图各需一个过滤字节和一个样本字节。
+    const truncated = Buffer.concat([
+      png.subarray(0, png.indexOf('IDAT') - 4),
+      chunk('IDAT', deflateSync(Buffer.alloc(5))),
+      chunk('IEND', []),
+    ])
+    expect(() => decodePngRaster(truncated)).toThrow(PngReadError)
   })
 
   it('正常解码 8 位交错索引图', () => {

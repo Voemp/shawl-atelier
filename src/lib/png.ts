@@ -9,13 +9,6 @@ export class PngReadError extends Error {
   }
 }
 
-export class LowBitDepthAdam7Error extends PngReadError {
-  constructor(options?: ErrorOptions) {
-    super('暂不支持 1、2 或 4 位的 Adam7 交错 PNG，请另存为非交错 PNG 或 8 位 PNG。', options)
-    this.name = 'LowBitDepthAdam7Error'
-  }
-}
-
 function createOutput(pixelCount: number): Uint8ClampedArray {
   return new Uint8ClampedArray(pixelCount * 4)
 }
@@ -35,13 +28,10 @@ function fromIndexedPng(decoded: DecodedPng, out: Uint8ClampedArray): void {
   }
 }
 
-function unpackGrayBits(
-  packed: ArrayLike<number>,
-  width: number,
-  height: number,
-  depth: number,
-): number[] {
-  const values: number[] = []
+function grayscaleSamples({ data, width, height, depth }: DecodedPng): DecodedPng['data'] {
+  if (depth === 8 || depth === 16) return data
+
+  const values = new Uint8Array(width * height)
   const perByte = 8 / depth
   const mask = (1 << depth) - 1
   const rowBytes = Math.ceil((width * depth) / 8)
@@ -49,18 +39,17 @@ function unpackGrayBits(
   for (let y = 0; y < height; y += 1) {
     const rowStart = y * rowBytes
     for (let x = 0; x < width; x += 1) {
-      const byte = packed[rowStart + Math.floor(x / perByte)]
+      const byte = data[rowStart + Math.floor(x / perByte)]
       const shift = 8 - depth * ((x % perByte) + 1)
-      values.push((byte >> shift) & mask)
+      values[y * width + x] = (byte >> shift) & mask
     }
   }
   return values
 }
 
 function fromGrayscalePng(decoded: DecodedPng, out: Uint8ClampedArray): void {
-  const { width, height, depth, data } = decoded
-  const lowDepth = depth < 8
-  const values = lowDepth ? unpackGrayBits(data, width, height, depth) : data
+  const { width, height, depth } = decoded
+  const values = grayscaleSamples(decoded)
   const maxValue = (1 << depth) - 1
   const transparentGray = decoded.transparency?.[0]
 
@@ -119,13 +108,19 @@ function fromRgbaPng(decoded: DecodedPng, out: Uint8ClampedArray): void {
 }
 
 function toStraightRgba(decoded: DecodedPng, colorType: number): Uint8ClampedArray {
+  // 低位深的灰度和索引色逐行按字节对齐，包括经 Adam7 还原的整图。
+  const { width, height, depth, channels, data } = decoded
+  if (depth < 8 && (channels !== 1 || data.length !== Math.ceil((width * depth) / 8) * height)) {
+    throw new PngReadError('PNG 的低位深像素数据有误。')
+  }
+
   // 索引色的 tRNS 已由 fast-png 合入调色板。灰度和 RGB 的透明色键每通道恰好一个样本。
-  if (decoded.transparency && decoded.transparency.length !== decoded.channels) {
+  if (decoded.transparency && decoded.transparency.length !== channels) {
     throw new PngReadError('PNG 的透明色数据长度有误。')
   }
 
-  const out = createOutput(decoded.width * decoded.height)
-  switch (decoded.channels) {
+  const out = createOutput(width * height)
+  switch (channels) {
     case 1:
       // 只有颜色类型 3 使用索引。RGB 和 RGBA 也可以带建议调色板 PLTE。
       if (colorType === 3) fromIndexedPng(decoded, out)
@@ -151,23 +146,10 @@ export function decodePngRaster(bytes: Uint8Array): RasterImage {
     throw new PngReadError('这不是有效的 PNG 文件，请重新选择。')
   }
 
-  // IHDR 的位深、颜色类型和交错方式没有全部暴露在 DecodedPng 中。
-  const depth = bytes[24]
-  const colorType = bytes[25]
-  const packedAdam7 =
-    bytes[28] === 1 &&
-    (colorType === 0 || colorType === 3) &&
-    (depth === 1 || depth === 2 || depth === 4)
-
   try {
     const decoded = decode(bytes, { checkCrc: true })
-    // fast-png 8 对低位 Adam7 每像素读一个字节。小图可能不报错，仍须核对行长度。
-    if (
-      packedAdam7 &&
-      decoded.data.length !== Math.ceil((decoded.width * depth) / 8) * decoded.height
-    ) {
-      throw new LowBitDepthAdam7Error()
-    }
+    // DecodedPng 没有暴露 IHDR 中的颜色类型。
+    const colorType = bytes[25]
     return {
       width: decoded.width,
       height: decoded.height,
@@ -175,10 +157,6 @@ export function decodePngRaster(bytes: Uint8Array): RasterImage {
     }
   } catch (error) {
     if (error instanceof PngReadError) throw error
-    // 仅在通过各块 CRC 和解压后，低位交错图才可能因扫描线错位触发此错误。
-    if (packedAdam7 && error instanceof Error && error.message.startsWith('Unsupported filter: ')) {
-      throw new LowBitDepthAdam7Error({ cause: error })
-    }
     throw new PngReadError('PNG 文件无法读取，可能已损坏。', { cause: error })
   }
 }

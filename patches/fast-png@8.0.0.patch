@@ -1,0 +1,52 @@
+diff --git a/lib/helpers/decode_interlace_adam7.js b/lib/helpers/decode_interlace_adam7.js
+index 85943940d7e7ad1709799d98aee29242bd2c5193..738b0d35cd6881086e096cf1e239e8f3205335c0 100644
+--- a/lib/helpers/decode_interlace_adam7.js
++++ b/lib/helpers/decode_interlace_adam7.js
+@@ -20,7 +20,11 @@ export function decodeInterlaceAdam7(params) {
+         { x: 0, y: 1, xStep: 1, yStep: 2 }, // Pass 7
+     ];
+     const bytesPerPixel = Math.ceil(depth / 8) * channels;
+-    const resultData = new Uint8Array(height * width * bytesPerPixel);
++    const packed = depth < 8 && channels === 1;
++    const sampleMask = (1 << depth) - 1;
++    const lineBytes = (pixels) => packed ? Math.ceil(pixels * depth / 8) : pixels * bytesPerPixel;
++    const rowBytes = lineBytes(width);
++    const resultData = new Uint8Array(height * rowBytes);
+     let offset = 0;
+     // Process each pass
+     for (let passIndex = 0; passIndex < 7; passIndex++) {
+@@ -30,7 +34,7 @@ export function decodeInterlaceAdam7(params) {
+         const passHeight = Math.ceil((height - pass.y) / pass.yStep);
+         if (passWidth <= 0 || passHeight <= 0)
+             continue;
+-        const passLineBytes = passWidth * bytesPerPixel;
++        const passLineBytes = lineBytes(passWidth);
+         const prevLine = new Uint8Array(passLineBytes);
+         // Process each scanline in this pass
+         for (let y = 0; y < passHeight; y++) {
+@@ -48,6 +52,16 @@ export function decodeInterlaceAdam7(params) {
+                 const outputY = pass.y + y * pass.yStep;
+                 if (outputX >= width || outputY >= height)
+                     continue;
++                if (packed) {
++                    // 每个子图和整图均逐行对齐，高位样本在前。
++                    const srcBit = x * depth;
++                    const dstBit = outputX * depth;
++                    const byte = newLine[Math.floor(srcBit / 8)];
++                    const sample = (byte >> (8 - depth - (srcBit % 8))) & sampleMask;
++                    const index = outputY * rowBytes + Math.floor(dstBit / 8);
++                    resultData[index] |= sample << (8 - depth - (dstBit % 8));
++                    continue;
++                }
+                 for (let i = 0; i < bytesPerPixel; i++) {
+                     resultData[(outputY * width + outputX) * bytesPerPixel + i] =
+                         newLine[x * bytesPerPixel + i];
+@@ -55,6 +69,8 @@ export function decodeInterlaceAdam7(params) {
+             }
+         }
+     }
++    if (packed && offset !== data.length)
++        throw new Error('Invalid packed Adam7 data length');
+     if (depth === 16) {
+         const uint16Data = new Uint16Array(resultData.buffer);
+         if (osIsLittleEndian) {
