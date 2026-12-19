@@ -23,5 +23,3 @@ export function selectModel(slot: WorkspaceSlots[AssetKind], model: PlayerModel)
 }
 
 export type PreviewVersion = 'result' | 'skin'
-
-export type DownloadStatus = 'idle' | 'saved' | 'error'

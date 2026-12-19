@@ -2,7 +2,7 @@ import { Show, createMemo, createSignal, onSettled } from 'solid-js'
 
 import type { AssetKind, PlayerModel } from './core/contracts'
 import type { RasterImage } from './core/raster'
-import type { Asset, DownloadStatus, PreviewVersion, WorkspaceSlots } from './model/workspace'
+import type { Asset, PreviewVersion, WorkspaceSlots } from './model/workspace'
 
 import { headline } from './brand'
 import { AssetSlot } from './components/AssetSlot'
@@ -17,6 +17,7 @@ import { normalizeOutputStem, stripPngExtension, suggestOutputStem } from './cor
 import { CAPE_GROUPS, BUILTIN_SKIN, DEFAULT_SHAWL, SHAWLS, type ShawlPreset } from './core/presets'
 import { fetchBuiltin, parseAssetFile, type AssetParseResult } from './lib/assets'
 import { downloadBlob, rasterToCanvas, rasterToPngBlob } from './lib/dom'
+import { createDownloadFeedback, type DownloadFeedback } from './model/download'
 import { selectModel } from './model/workspace'
 
 function createAsset(
@@ -76,11 +77,10 @@ export default function App() {
   const [showCape, setShowCape] = createSignal(true)
   const [previewVersion, setPreviewVersion] = createSignal<PreviewVersion>('result')
   const [stemEdit, setStemEdit] = createSignal<string | null>(null)
-  const [downloadStatus, setDownloadStatus] = createSignal<DownloadStatus>('idle')
-  const [downloadError, setDownloadError] = createSignal<string | null>(null)
+  const [feedback, setFeedback] = createSignal<DownloadFeedback>({ kind: 'idle' })
+  const download = createDownloadFeedback(setFeedback)
 
   const requestIds = { skin: 0, cape: 0 }
-  let downloadTimer: number | undefined
 
   const skinSlot = createMemo(() => selectModel(slots().skin, model()))
   const capeSlot = createMemo(() => selectModel(slots().cape, model()))
@@ -147,18 +147,7 @@ export default function App() {
     setSlots((previous) => ({ ...previous, [kind]: next(previous[kind]) }))
   }
 
-  const clearDownloadTimer = () => {
-    if (downloadTimer !== undefined) {
-      window.clearTimeout(downloadTimer)
-      downloadTimer = undefined
-    }
-  }
-
-  const resetExportFeedback = () => {
-    clearDownloadTimer()
-    setDownloadStatus('idle')
-    setDownloadError(null)
-  }
+  const resetExportFeedback = () => download.update({ kind: 'idle' })
 
   const beginRequest = (kind: AssetKind): number => {
     resetExportFeedback()
@@ -206,7 +195,7 @@ export default function App() {
       narrow.removeEventListener('change', updateLayout)
       requestIds.skin++
       requestIds.cape++
-      clearDownloadTimer()
+      download.dispose()
     }
   })
 
@@ -246,17 +235,10 @@ export default function App() {
     try {
       const blob = rasterToPngBlob(current.composition.image)
       downloadBlob(blob, `${stem}.png`)
-      setDownloadError(null)
-      setDownloadStatus('saved')
-      clearDownloadTimer()
-      downloadTimer = window.setTimeout(() => {
-        setDownloadStatus('idle')
-        downloadTimer = undefined
-      }, 2400)
+      download.update({ kind: 'saved' })
     } catch (error) {
       console.error('导出皮肤失败', error)
-      setDownloadStatus('error')
-      setDownloadError('导出失败，请再试一次。')
+      download.update({ kind: 'error', message: '导出失败，请再试一次。' })
     }
   }
 
@@ -342,8 +324,7 @@ export default function App() {
                 fallbackStem={suggestedStem() || 'Skin_WithCape'}
                 ready={ready()}
                 pending={pendingAny()}
-                status={downloadStatus()}
-                error={downloadError()}
+                feedback={feedback()}
                 retained={failedAsset()}
                 onChangeStem={changeOutputStem}
                 onBlurStem={normalizeStem}

@@ -4,7 +4,7 @@ import { Input, InputGroup } from '@ui-sdk/solid/input'
 import { Show, createMemo } from 'solid-js'
 
 import type { ComposeStats } from '../core/compose'
-import type { DownloadStatus } from '../model/workspace'
+import type { DownloadFeedback } from '../model/download'
 
 import { IconCheck, IconDownload, IconLockKeyhole } from './icons'
 
@@ -14,8 +14,7 @@ interface ExportPanelProps {
   fallbackStem: string
   ready: boolean
   pending: boolean
-  status: DownloadStatus
-  error: string | null
+  feedback: DownloadFeedback
   retained: string | null
   onChangeStem: (value: string) => void
   onBlurStem: () => void
@@ -32,11 +31,12 @@ function formatCoverage(stats: ComposeStats): string {
 }
 
 export function ExportPanel(props: ExportPanelProps) {
-  const saved = () => props.status === 'saved'
+  const saved = () => props.feedback.kind === 'saved'
+  const errorMessage = () => (props.feedback.kind === 'error' ? props.feedback.message : null)
   const buttonLabel = createMemo(() => {
     if (props.pending) return '正在准备皮肤…'
-    if (props.status === 'saved') return '已开始下载'
-    if (props.status === 'error') return '重新下载 PNG'
+    if (saved()) return '已开始下载'
+    if (errorMessage()) return '重新下载 PNG'
     return '下载皮肤 PNG'
   })
 
@@ -143,7 +143,7 @@ export function ExportPanel(props: ExportPanelProps) {
       </Button>
 
       <Show
-        when={props.error}
+        when={errorMessage()}
         fallback={
           <p class="mt-2 hidden items-center justify-center gap-1.5 text-center text-xs leading-[1.5] text-muted max-[380px]:flex">
             <IconLockKeyhole class="size-[13px]" />
