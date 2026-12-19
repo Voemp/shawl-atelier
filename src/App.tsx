@@ -1,8 +1,7 @@
 import { Show, createMemo, createSignal, onSettled } from 'solid-js'
 
 import type { AssetKind, PlayerModel } from './core/contracts'
-import type { RasterImage } from './core/raster'
-import type { Asset, PreviewVersion, WorkspaceSlots } from './model/workspace'
+import type { AssetSource, PreviewVersion, WorkspaceSlots } from './model/workspace'
 
 import { headline } from './brand'
 import { AssetSlot } from './components/AssetSlot'
@@ -13,27 +12,11 @@ import { SiteFooter } from './components/SiteFooter'
 import { SiteHeader } from './components/SiteHeader'
 import { StagePanel } from './components/StagePanel'
 import { composeShawl } from './core/compose'
-import { normalizeOutputStem, stripPngExtension, suggestOutputStem } from './core/filename'
-import { CAPE_GROUPS, BUILTIN_SKIN, DEFAULT_SHAWL, SHAWLS, type ShawlPreset } from './core/presets'
-import { fetchBuiltin, parseAssetFile, type AssetParseResult } from './lib/assets'
-import { downloadBlob, rasterToCanvas, rasterToPngBlob } from './lib/dom'
+import { normalizeOutputStem, suggestOutputStem } from './core/filename'
+import { CAPE_GROUPS, BUILTIN_SKIN, DEFAULT_SHAWL } from './core/presets'
+import { downloadBlob, rasterToPngBlob } from './lib/dom'
 import { createDownloadFeedback, type DownloadFeedback } from './model/download'
-import { selectModel } from './model/workspace'
-
-function createAsset(
-  image: RasterImage,
-  label: string,
-  fileName: string,
-  builtinId: string | null,
-): Asset {
-  return {
-    label,
-    fileName,
-    image,
-    previewUrl: rasterToCanvas(image).toDataURL('image/png'),
-    builtinId,
-  }
-}
+import { loadAssets, selectModel } from './model/workspace'
 
 const INITIAL_SLOTS: WorkspaceSlots = {
   skin: { asset: null, pending: true, error: null },
@@ -86,14 +69,15 @@ export default function App() {
   const capeSlot = createMemo(() => selectModel(slots().cape, model()))
   const skinAsset = createMemo(() => skinSlot().asset)
   const capeAsset = createMemo(() => capeSlot().asset)
-  const shawl = createMemo(() => SHAWLS.find((preset) => preset.id === capeAsset()?.builtinId))
+  const shawl = createMemo(() => {
+    const preset = capeAsset()?.preset
+    return preset?.kind === 'cape' ? preset : undefined
+  })
   const group = createMemo(() => CAPE_GROUPS.find((cape) => cape.id === shawl()?.capeId))
   const shawlDetail = createMemo(() => {
-    const item = shawl()
-    if (!item) return '自定义 PNG'
-    const slim = model() === 'slim'
-    const original = slim ? item.slimUrl : item.url
-    return `${item.style} · ${slim ? '纤细' : '粗壮'}${original ? '版' : '适配'}`
+    const asset = capeAsset()
+    if (asset?.kind !== 'builtin' || asset.preset.kind !== 'cape') return '自定义 PNG'
+    return `${asset.preset.style} · ${model() === 'slim' ? '纤细' : '粗壮'}${asset.adapted ? '适配' : '版'}`
   })
   const pendingAny = createMemo(() => slots().skin.pending || slots().cape.pending)
 
@@ -126,8 +110,8 @@ export default function App() {
       model() === 'default' &&
       showCape() &&
       previewVersion() === 'result' &&
-      skinAsset()?.builtinId === BUILTIN_SKIN.id &&
-      capeAsset()?.builtinId === DEFAULT_SHAWL.id &&
+      skinAsset()?.preset === BUILTIN_SKIN &&
+      capeAsset()?.preset === DEFAULT_SHAWL &&
       !current.skin.error &&
       !current.cape.error
     )
@@ -149,30 +133,15 @@ export default function App() {
 
   const resetExportFeedback = () => download.update({ kind: 'idle' })
 
-  const beginRequest = (kind: AssetKind): number => {
+  const load = async (source: AssetSource) => {
+    const kind = source.kind === 'builtin' ? source.preset.kind : source.target
     resetExportFeedback()
-    requestIds[kind] += 1
-    const requestId = requestIds[kind]
+    const requestId = ++requestIds[kind]
     updateSlot(kind, (slot) => ({ ...slot, pending: true, error: null }))
-    return requestId
-  }
-
-  const commitResult = (
-    kind: AssetKind,
-    requestId: number,
-    result: AssetParseResult & { slim?: RasterImage },
-    label: string,
-    fileName: string,
-    builtinId: string | null,
-  ) => {
+    const result = await loadAssets(source)
     if (requestIds[kind] !== requestId) return
     if (result.ok) {
-      const wide = createAsset(result.image, label, fileName, builtinId)
-      const slim =
-        result.slim && builtinId
-          ? createAsset(result.slim, label, `${builtinId}.slim.png`, builtinId)
-          : wide
-      updateSlot(kind, () => ({ asset: { default: wide, slim }, pending: false, error: null }))
+      updateSlot(kind, () => ({ asset: result.assets, pending: false, error: null }))
       setPreviewVersion('result')
       setStemEdit(null)
     } else {
@@ -180,17 +149,11 @@ export default function App() {
     }
   }
 
-  const loadBuiltin = async (kind: AssetKind, preset: ShawlPreset | typeof BUILTIN_SKIN) => {
-    const requestId = beginRequest(kind)
-    const result = await fetchBuiltin(kind, preset)
-    commitResult(kind, requestId, result, preset.name, `${preset.id}.png`, preset.id)
-  }
-
   onSettled(() => {
     const updateLayout = () => setPhone(narrow.matches)
     narrow.addEventListener('change', updateLayout)
-    void loadBuiltin('skin', BUILTIN_SKIN)
-    void loadBuiltin('cape', DEFAULT_SHAWL)
+    void load({ kind: 'builtin', preset: BUILTIN_SKIN })
+    void load({ kind: 'builtin', preset: DEFAULT_SHAWL })
     return () => {
       narrow.removeEventListener('change', updateLayout)
       requestIds.skin++
@@ -199,19 +162,14 @@ export default function App() {
     }
   })
 
-  const pickFile = async (kind: AssetKind, file: File) => {
-    const requestId = beginRequest(kind)
-    const result = await parseAssetFile(kind, file)
-    const label = stripPngExtension(file.name) || file.name
-    commitResult(kind, requestId, result, label, file.name, null)
-  }
+  const pickFile = (target: AssetKind, file: File) => load({ kind: 'upload', target, file })
 
   const resetExamples = () => {
     setModel('default')
     setShowCape(true)
     setPreviewVersion('result')
-    void loadBuiltin('skin', BUILTIN_SKIN)
-    void loadBuiltin('cape', DEFAULT_SHAWL)
+    void load({ kind: 'builtin', preset: BUILTIN_SKIN })
+    void load({ kind: 'builtin', preset: DEFAULT_SHAWL })
   }
 
   const changeOutputStem = (value: string) => {
@@ -246,8 +204,8 @@ export default function App() {
     <CapeGallery
       selected={shawl()}
       group={group()}
-      custom={capeAsset()?.builtinId === null}
-      onSelect={(preset) => void loadBuiltin('cape', preset)}
+      custom={capeAsset()?.kind === 'upload'}
+      onSelect={(preset) => void load({ kind: 'builtin', preset })}
     />
   )
 

@@ -6,6 +6,8 @@ import {
   validateAssetSize,
   type AssetIssueCode,
   type AssetKind,
+  type ModelSources,
+  type PlayerModel,
 } from '../core/contracts'
 import { decodePngRaster, PngReadError } from './png'
 import { readPngSize } from './png-header'
@@ -17,9 +19,17 @@ export interface AssetProblem {
   readonly message: string
 }
 
-export type AssetParseResult =
-  | { readonly ok: true; readonly image: RasterImage }
-  | { readonly ok: false; readonly error: AssetProblem }
+type AssetFailure = { readonly ok: false; readonly error: AssetProblem }
+
+export type AssetParseResult = { readonly ok: true; readonly image: RasterImage } | AssetFailure
+
+export type BuiltinResult =
+  | {
+      readonly ok: true
+      readonly images: Readonly<Record<PlayerModel, RasterImage>>
+      readonly adapted: PlayerModel | null
+    }
+  | AssetFailure
 
 export function parseAssetBytes(kind: AssetKind, bytes: Uint8Array): AssetParseResult {
   try {
@@ -64,18 +74,32 @@ async function fetchAsset(kind: AssetKind, url: string): Promise<AssetParseResul
   }
 }
 
-// 两个版本一起生效，切换模型无需重新发请求，下载和试穿始终用同一张图。
-export async function fetchBuiltin(
+function adaptSingle(
   kind: AssetKind,
-  preset: { url: string | null; slimUrl: string | null },
-) {
-  const [wide, slim] = await Promise.all([
-    preset.url ? fetchAsset(kind, preset.url) : null,
-    preset.slimUrl ? fetchAsset(kind, preset.slimUrl) : null,
-  ])
-  if (wide && !wide.ok) return wide
-  if (slim && !slim.ok) return slim
-  if (wide) return { ...wide, slim: slim?.image ?? adaptArms(wide.image, 'slim') }
-  if (slim) return { ...slim, image: adaptArms(slim.image, 'default'), slim: slim.image }
-  throw new Error('内置素材至少需要提供一种模型的贴图')
+  original: AssetParseResult,
+  target: PlayerModel,
+): BuiltinResult {
+  if (!original.ok) return original
+  const adapted = adaptArms(original.image, target)
+  const issue = validateAsset(kind, adapted)
+  if (issue) return { ok: false, error: issue }
+  const images =
+    target === 'slim'
+      ? { default: original.image, slim: adapted }
+      : { default: adapted, slim: original.image }
+  return { ok: true, images, adapted: target }
+}
+
+// 优先使用作者的两张原图。只有一张可用时补齐另一版，并记录实际来源。
+export async function fetchBuiltin(
+  preset: ModelSources & { readonly kind: AssetKind },
+): Promise<BuiltinResult> {
+  const { kind, url, slimUrl } = preset
+  if (url === null) return adaptSingle(kind, await fetchAsset(kind, slimUrl), 'default')
+  if (slimUrl === null) return adaptSingle(kind, await fetchAsset(kind, url), 'slim')
+
+  const [wide, slim] = await Promise.all([fetchAsset(kind, url), fetchAsset(kind, slimUrl)])
+  if (!wide.ok) return adaptSingle(kind, slim, 'default')
+  if (!slim.ok) return adaptSingle(kind, wide, 'slim')
+  return { ok: true, images: { default: wide.image, slim: slim.image }, adapted: null }
 }

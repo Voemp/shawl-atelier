@@ -7,6 +7,11 @@ export type AssetKind = 'skin' | 'cape'
 
 export type PlayerModel = 'default' | 'slim'
 
+// 只有单版原图时可适配另一种模型，不能两张都缺。
+export type ModelSources =
+  | { readonly url: string; readonly slimUrl: string | null }
+  | { readonly url: null; readonly slimUrl: string }
+
 export type AssetIssueCode = 'skin-dimensions' | 'cape-dimensions' | 'legacy-cape' | 'empty-cape'
 
 export interface AssetIssue {

@@ -6,13 +6,13 @@ import { describe, expect, it } from 'vitest'
 
 import { adaptArms } from '../src/core/arms'
 import { authorCredit } from '../src/core/authors'
-import { validateAsset } from '../src/core/contracts'
+import { validateAsset, type ModelSources } from '../src/core/contracts'
 import { OFFICIAL_CAPES } from '../src/core/official-capes'
 import { CAPE_GROUPS, DEFAULT_SHAWL, SHAWLS } from '../src/core/presets'
 import { countVisiblePixels } from '../src/core/raster'
 import { STAGE_THEMES } from '../src/core/stage-themes'
 import { fetchBuiltin } from '../src/lib/assets'
-import { decodePngRaster } from '../src/lib/png'
+import { decodePngRaster, encodePngRaster } from '../src/lib/png'
 
 const folder = join(import.meta.dirname, '../src/assets/shawls')
 
@@ -20,11 +20,15 @@ function read(file: string) {
   return decodePngRaster(readFileSync(join(folder, file)))
 }
 
-function asDataUrl(url: string | null) {
-  if (url === null) return null
+function asDataUrl(url: string) {
   const file = new URL(url, 'http://localhost').pathname.split('/').at(-1)
   if (!file) throw new Error('No file name in ' + url)
   return 'data:image/png;base64,' + readFileSync(join(folder, file)).toString('base64')
+}
+
+function dataSources({ url, slimUrl }: ModelSources): ModelSources {
+  if (url === null) return { url, slimUrl: asDataUrl(slimUrl) }
+  return { url: asDataUrl(url), slimUrl: slimUrl && asDataUrl(slimUrl) }
 }
 
 describe('shawl catalog', () => {
@@ -66,7 +70,7 @@ describe('shawl catalog', () => {
       'TwitchCoat',
       'Creeper15Cape',
       'Creeper15Coat',
-    ])
+    ] as const)
       expect(links.get(id)).toBe('https://space.bilibili.com/170651403')
     for (const id of [
       '15Year',
@@ -84,24 +88,62 @@ describe('shawl catalog', () => {
       'Hero',
       'SnowGolem',
       'SnowGolemScarf',
-    ])
+    ] as const)
       expect(links.get(id)).toBe('https://space.bilibili.com/373100342')
     expect(links.get('SakuraCape')).toBe('https://space.bilibili.com/1752638200')
     expect(links.get('CherryBlossom')).toBe('https://www.planetminecraft.com/member/tornpaint/')
   })
 
   it.each(SHAWLS)('resolves both models for $id and prefers original pixels', async (item) => {
-    const result = await fetchBuiltin('cape', {
-      url: asDataUrl(item.url),
-      slimUrl: asDataUrl(item.slimUrl),
-    })
+    const result = await fetchBuiltin({ kind: 'cape', ...dataSources(item) })
     if (!result.ok) throw new Error(result.error.message)
-    expect(validateAsset('cape', result.image)).toBeNull()
-    expect(validateAsset('cape', result.slim)).toBeNull()
-    if (item.url) expect(result.image.data).toEqual(read(item.id + '.png').data)
-    if (item.slimUrl) expect(result.slim.data).toEqual(read(item.id + '.slim.png').data)
-    if (!item.url) expect(result.image.data).toEqual(adaptArms(result.slim, 'default').data)
-    if (!item.slimUrl) expect(result.slim.data).toEqual(adaptArms(result.image, 'slim').data)
+    const { default: wide, slim } = result.images
+    expect(validateAsset('cape', wide)).toBeNull()
+    expect(validateAsset('cape', slim)).toBeNull()
+    expect(result.adapted).toBe(!item.url ? 'default' : !item.slimUrl ? 'slim' : null)
+    if (item.url) expect(wide.data).toEqual(read(item.id + '.png').data)
+    if (item.slimUrl) expect(slim.data).toEqual(read(item.id + '.slim.png').data)
+    if (!item.url) expect(wide.data).toEqual(adaptArms(slim, 'default').data)
+    if (!item.slimUrl) expect(slim.data).toEqual(adaptArms(wide, 'slim').data)
+  })
+
+  it.each(['default', 'slim'] as const)(
+    'adapts the surviving original if %s is corrupt',
+    async (failed) => {
+      const slim = failed === 'slim'
+      const corrupt = 'data:image/png;base64,AA=='
+      const file = slim ? 'VanillaCape.png' : 'VanillaCape.slim.png'
+      const good = asDataUrl(file)
+      const result = await fetchBuiltin({
+        kind: 'cape',
+        url: slim ? good : corrupt,
+        slimUrl: slim ? corrupt : good,
+      })
+      if (!result.ok) throw new Error(result.error.message)
+      const original = read(file)
+      expect(result.adapted).toBe(failed)
+      expect(result.images[slim ? 'default' : 'slim'].data).toEqual(original.data)
+      expect(result.images[failed].data).toEqual(adaptArms(original, failed).data)
+    },
+  )
+
+  it('returns a recoverable failure if both originals are unreadable', async () => {
+    const url = 'data:image/png;base64,AA=='
+    expect(await fetchBuiltin({ kind: 'cape', url, slimUrl: url })).toMatchObject({
+      ok: false,
+      error: { code: 'invalid-png' },
+    })
+  })
+
+  it('rejects an adaptation whose only visible pixel was on the removed arm edge', async () => {
+    const data = new Uint8ClampedArray(64 * 64 * 4)
+    data[(36 * 64 + 44) * 4 + 3] = 255
+    const png = encodePngRaster({ width: 64, height: 64, data })
+    const url = 'data:image/png;base64,' + Buffer.from(png).toString('base64')
+    expect(await fetchBuiltin({ kind: 'cape', url, slimUrl: null })).toMatchObject({
+      ok: false,
+      error: { code: 'empty-cape' },
+    })
   })
 
   it('keeps both cherry blossom designs pixel-exact through a round trip', () => {

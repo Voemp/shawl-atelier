@@ -1,14 +1,16 @@
 import type { AuthorId } from './authors'
+import type { ModelSources } from './contracts'
 
 import skinSquintUrl from '../assets/examples/Skin_Squint.png?url'
 import { OFFICIAL_CAPES, type CapeId } from './official-capes'
 
 export const BUILTIN_SKIN = {
+  kind: 'skin',
   id: 'Skin_Squint',
   name: '示例皮肤',
   url: skinSquintUrl,
   slimUrl: null,
-}
+} as const
 
 interface Style {
   readonly id: string
@@ -61,46 +63,54 @@ const STYLES = {
     { id: 'SnowGolem', style: '无围巾', author: '373100342' },
     { id: 'SnowGolemScarf', style: '带围巾', author: '373100342' },
   ],
-} satisfies Record<CapeId, [Style, ...Style[]]>
+} as const satisfies Record<CapeId, readonly [Style, ...Style[]]>
 
-const files = import.meta.glob<string>('../assets/shawls/*.png', {
+const files: Partial<Record<string, string>> = import.meta.glob<string>('../assets/shawls/*.png', {
   eager: true,
   query: '?url',
   import: 'default',
 })
 
-export interface ShawlPreset extends Style {
-  readonly capeId: CapeId
-  readonly name: string
-  readonly url: string | null
-  readonly slimUrl: string | null
+type CatalogStyle = (typeof STYLES)[CapeId][number]
+
+export type ShawlPreset = CatalogStyle &
+  ModelSources & {
+    readonly kind: 'cape'
+    readonly capeId: CapeId
+    readonly name: string
+  }
+
+export type BuiltinPreset = ShawlPreset | typeof BUILTIN_SKIN
+
+function sources(id: CatalogStyle['id']): ModelSources {
+  const path = `../assets/shawls/${id}`
+  const url = files[`${path}.png`] ?? null
+  const slimUrl = files[`${path}.slim.png`] ?? null
+  if (url) return { url, slimUrl }
+  if (slimUrl) return { url: null, slimUrl }
+  throw new Error(`缺少披肩素材 ${id}.png 或 ${id}.slim.png`)
 }
 
 function makeGroup(id: CapeId) {
   const cape = OFFICIAL_CAPES[id]
   const tileName = 'tileName' in cape ? cape.tileName : cape.name
-  const styles: ShawlPreset[] = STYLES[id].map((entry) => {
-    const path = `../assets/shawls/${entry.id}`
-    const url = files[`${path}.png`] ?? null
-    const slimUrl = files[`${path}.slim.png`] ?? null
-    if (!url && !slimUrl) throw new Error(`缺少披肩素材 ${entry.id}.png`)
-    return {
-      id: entry.id,
-      style: entry.style,
-      author: entry.author,
-      capeId: id,
-      name: `${tileName}披肩`,
-      url,
-      slimUrl,
-    }
+  const preset = (entry: CatalogStyle): ShawlPreset => ({
+    ...entry,
+    ...sources(entry.id),
+    kind: 'cape',
+    capeId: id,
+    name: `${tileName}披肩`,
   })
+  const [first, ...rest] = STYLES[id]
+  const styles: readonly [ShawlPreset, ...ShawlPreset[]] = [preset(first), ...rest.map(preset)]
   return { ...cape, id, tileName, styles }
 }
 
+const defaultGroup = makeGroup('sakura')
+export const DEFAULT_SHAWL = defaultGroup.styles[0]
 export const CAPE_GROUPS = Object.keys(OFFICIAL_CAPES)
-  .filter((id): id is CapeId => Object.hasOwn(STYLES, id))
-  .map(makeGroup)
+  .filter((id): id is CapeId => Object.hasOwn(OFFICIAL_CAPES, id))
+  .map((id) => (id === defaultGroup.id ? defaultGroup : makeGroup(id)))
   .toSorted((a, b) => a.released.localeCompare(b.released))
 
 export const SHAWLS = CAPE_GROUPS.flatMap((group) => group.styles)
-export const DEFAULT_SHAWL = SHAWLS.find((item) => item.id === 'SakuraCape') ?? SHAWLS[0]

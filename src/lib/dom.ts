@@ -2,8 +2,10 @@ import type { RasterImage } from '../core/raster'
 
 import { encodePngRaster } from './png'
 
-export function rasterToCanvas(image: RasterImage): HTMLCanvasElement {
-  const canvas = document.createElement('canvas')
+export function rasterToCanvas(
+  image: RasterImage,
+  canvas = document.createElement('canvas'),
+): HTMLCanvasElement {
   canvas.width = image.width
   canvas.height = image.height
   const context = canvas.getContext('2d')

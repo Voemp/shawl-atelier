@@ -1,12 +1,14 @@
 import type { JSX } from '@solidjs/web'
 
 import { Button } from '@ui-sdk/solid/button'
-import { Show, createMemo } from 'solid-js'
+import { Show, createEffect, createMemo } from 'solid-js'
 
 import type { AssetKind } from '../core/contracts'
+import type { RasterImage } from '../core/raster'
 import type { SlotState } from '../model/workspace'
 
 import { createDropTarget } from '../hooks/createDropTarget'
+import { rasterToCanvas } from '../lib/dom'
 import { IconAlert, IconUpload } from './icons'
 
 interface AssetSlotProps {
@@ -16,6 +18,32 @@ interface AssetSlotProps {
   detail?: string
   onPickFile: (file: File) => void
   children?: JSX.Element
+}
+
+function AssetThumbnail(props: { image: RasterImage }) {
+  let canvas: HTMLCanvasElement | undefined
+  createEffect(
+    () => props.image,
+    (image) => {
+      if (!canvas) return
+      try {
+        rasterToCanvas(image, canvas)
+        canvas.hidden = false
+      } catch {
+        // 画布资源不足时保留文件信息和棋盘格，合成与下载始终直接使用像素。
+        canvas.hidden = true
+      }
+    },
+  )
+  return (
+    <canvas
+      ref={(element) => {
+        canvas = element
+      }}
+      aria-hidden="true"
+      class="size-full drop-shadow-[0_2px_2px_rgba(36,27,34,0.12)] [image-rendering:pixelated]"
+    />
+  )
 }
 
 export function AssetSlot(props: AssetSlotProps) {
@@ -80,7 +108,7 @@ export function AssetSlot(props: AssetSlotProps) {
           type="button"
           class="group flex w-full items-center gap-[11px] rounded-[inherit] bg-transparent p-2.5 text-left text-inherit focus-visible:outline-offset-[-3px] max-[1120px]:gap-2 max-[1120px]:px-2 max-[720px]:py-2 short-desktop:py-2"
           aria-label={
-            props.kind === 'cape' && props.slot.asset?.builtinId
+            props.kind === 'cape' && props.slot.asset?.kind === 'builtin'
               ? '上传自定义披肩图层 PNG'
               : `${props.slot.asset ? '更换' : '选择'}${props.title} PNG`
           }
@@ -98,14 +126,7 @@ export function AssetSlot(props: AssetSlotProps) {
                 />
               }
             >
-              {(asset) => (
-                <img
-                  src={asset().previewUrl}
-                  alt=""
-                  draggable={false}
-                  class="block size-full object-contain drop-shadow-[0_2px_2px_rgba(36,27,34,0.12)] [image-rendering:pixelated]"
-                />
-              )}
+              {(asset) => <AssetThumbnail image={asset().image} />}
             </Show>
             <Show when={props.slot.pending}>
               <span class="absolute inset-0 grid place-items-center bg-card/60" aria-hidden="true">
@@ -138,7 +159,7 @@ export function AssetSlot(props: AssetSlotProps) {
             aria-hidden="true"
           >
             <IconUpload class="size-[13px]" />
-            {props.kind === 'cape' && props.slot.asset?.builtinId
+            {props.kind === 'cape' && props.slot.asset?.kind === 'builtin'
               ? '自定义'
               : props.slot.asset
                 ? '更换'

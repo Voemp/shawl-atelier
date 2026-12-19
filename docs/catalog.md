@@ -15,7 +15,7 @@
 
 ## 模型适配
 
-[目录](../src/core/presets.ts)收录 49 张原始图层。22 款有作者提供的双版本。樱花系带款和三款迁徙者提供粗壮原图，樱花花瓣款提供纤细原图。缺少的版型由[手臂贴图转换](../src/core/arms.ts)在浏览器里生成，界面会标注“粗壮适配”或“纤细适配”。
+[目录](../src/core/presets.ts)收录 49 张原始图层。22 款有作者提供的双版本。樱花系带款和三款迁徙者提供粗壮原图，樱花花瓣款提供纤细原图。缺少的版型或未能载入的单个版型由[手臂贴图转换](../src/core/arms.ts)在浏览器里生成，界面会标注“粗壮适配”或“纤细适配”。
 
 适配只调整双臂基础层和外层各面的像素位置，保留贴近身体的边缘。两款樱花贴图经过往返转换均可恢复原始像素。[樱花系带款的纤细版 PNG](../tests/fixtures/SakuraCape.slim.png)是从试穿台导出的透明图层，作为回归测试样本保留。署名沿用原作者，纤细版由披肩铺适配。
 
@@ -23,8 +23,8 @@
 
 1. 确认素材的使用范围和作者主页。已有作者直接复用 [`authors.ts`](../src/core/authors.ts) 中的标识。新增 B 站作者只需将其 UID 字符串加入 `AUTHOR_UIDS`，作者资料接口也使用这份名单。其他平台在 `EXTERNAL_AUTHORS` 登记署名、平台和主页。
 2. 把透明 PNG 放进 [`src/assets/shawls/`](../src/assets/shawls/)。粗壮原版命名为 `<id>.png`，纤细原版命名为 `<id>.slim.png`。至少提供一种版型，文件名区分大小写。保留作者原件，自动生成的适配版不放进这个目录。
-3. 在 [`presets.ts`](../src/core/presets.ts) 的 `STYLES` 对应系列中添加一条记录。`id` 是全站唯一的文件名前缀，`style` 是款式名，`author` 指向作者。每组第一款在选中该系列时默认载入，首次打开页面则由 `DEFAULT_SHAWL` 指定。
-4. 在[目录测试](../tests/catalog.test.ts)中核对作者链接，运行 `pnpm verify`。用两种模型查看肩部、手臂背面和贴图改动。
+3. 在 [`presets.ts`](../src/core/presets.ts) 的 `STYLES` 对应系列中添加一条记录。`id` 是全站唯一的文件名前缀，`style` 是款式名，`author` 指向作者。每组第一款在选中该系列时默认载入，首次打开页面使用 `defaultGroup` 指定系列的第一款。
+4. 在[目录测试](../tests/catalog.test.ts)中核对作者链接，更新[系列与款式基准](../tests/catalog-integrity.test.ts)，运行 `pnpm verify`。用两种模型查看肩部、手臂背面和贴图改动。
 
 ## 新增披风系列
 
