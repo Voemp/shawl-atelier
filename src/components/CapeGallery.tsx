@@ -56,10 +56,10 @@ export function CapeGallery(props: CapeGalleryProps) {
   const selectedGroup = createMemo(() => CAPE_GROUPS.find((item) => item.id === selected()?.capeId))
   return (
     <section
-      class="mt-5 flex min-w-0 flex-1 flex-col stacked:mt-0 max-[720px]:p-3.5 short-desktop:mt-2"
+      class="@container mt-5 flex min-w-0 flex-1 flex-col stacked:mt-0 max-[720px]:p-3.5 short-desktop:mt-2"
       aria-labelledby="cape-gallery-title"
     >
-      <div class="mb-2 flex items-center justify-between gap-2 max-[720px]:mb-1.5 short-desktop:mb-1">
+      <div class="mb-2 flex flex-wrap items-center justify-between gap-2 max-[720px]:mb-1.5 short-desktop:mb-1">
         <h2 id="cape-gallery-title" class="text-[13px] font-bold tracking-[0.04em] text-ink-soft">
           按披风选披肩
         </h2>
@@ -75,7 +75,7 @@ export function CapeGallery(props: CapeGalleryProps) {
           const group = CAPE_GROUPS.find((cape) => cape.id === value)
           if (group) props.onSelect(group.styles[0])
         }}
-        class="grid grid-cols-5 gap-x-1 gap-y-1.5 max-[720px]:gap-y-0.5 short-desktop:gap-y-0.5"
+        class="grid grid-cols-5 gap-x-1 gap-y-1.5 @max-[15rem]:grid-cols-4 @max-[12rem]:grid-cols-3 max-[720px]:gap-y-0.5 short-desktop:gap-y-0.5"
       >
         <For each={CAPE_GROUPS}>
           {(cape) => (
@@ -103,6 +103,11 @@ export function CapeGallery(props: CapeGalleryProps) {
 
       <div class="mt-1 pt-4 max-[720px]:mt-0 max-[720px]:pt-2.5 short-desktop:pt-2">
         <div class="flex min-h-[88px] flex-col justify-center gap-2 border-t border-dashed border-line-strong pt-3 max-[720px]:min-h-0 max-[720px]:pt-2 short-desktop:min-h-[78px] short-desktop:gap-1 short-desktop:pt-2">
+          <Show when={props.slot.kind === 'failed'}>
+            <p class="text-xs font-medium text-sakura-700">
+              {props.slot.asset ? '更换失败，已保留原披肩。' : '披肩加载失败，请重新选择。'}
+            </p>
+          </Show>
           <Show
             when={selectedGroup()}
             fallback={
@@ -115,7 +120,7 @@ export function CapeGallery(props: CapeGalleryProps) {
           >
             {(group) => (
               <>
-                <div class="flex min-h-8 items-center justify-between gap-2">
+                <div class="flex min-h-8 flex-wrap items-center justify-between gap-x-2 gap-y-1">
                   <span class="shrink-0 text-xs text-muted">披肩款式</span>
                   <Show
                     when={group().styles.length > 1}
@@ -132,13 +137,13 @@ export function CapeGallery(props: CapeGalleryProps) {
                         const preset = group().styles.find((item) => item.id === value)
                         if (preset) props.onSelect(preset)
                       }}
-                      class="inline-flex min-w-0 rounded-[10px] bg-paper-deep/70 p-[3px]"
+                      class="inline-flex max-w-full flex-wrap rounded-[10px] bg-paper-deep/70 p-[3px]"
                     >
                       <For each={group().styles}>
                         {(style) => (
                           <SegmentedControlItem
                             value={style.id}
-                            class="h-7 rounded-[8px] px-2 text-xs font-semibold whitespace-nowrap text-muted hover:text-ink data-[checked]:bg-ink data-[checked]:text-card-bright max-[1120px]:px-1.5 max-[840px]:h-9"
+                            class="h-7 flex-auto rounded-[8px] px-[8px] text-xs font-semibold whitespace-nowrap text-muted hover:text-ink data-[checked]:bg-ink data-[checked]:text-card-bright max-[1120px]:px-[6px] max-[840px]:h-9"
                           >
                             {style.style}
                           </SegmentedControlItem>

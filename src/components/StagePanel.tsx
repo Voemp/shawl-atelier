@@ -24,7 +24,7 @@ interface StagePanelProps extends StageAppearance {
 }
 
 const segmentClass =
-  'h-7 rounded-full px-3.5 text-xs font-semibold whitespace-nowrap text-muted hover:text-ink data-[checked]:bg-ink data-[checked]:text-[#fffaf5] data-[checked]:shadow-[0_4px_10px_-6px_rgba(36,27,34,0.5)] max-[840px]:h-9 max-[720px]:px-3 max-[360px]:px-2'
+  'h-7 flex-auto rounded-full px-3.5 text-xs font-semibold whitespace-nowrap text-muted hover:text-ink data-[checked]:bg-ink data-[checked]:text-[#fffaf5] data-[checked]:shadow-[0_4px_10px_-6px_rgba(36,27,34,0.5)] max-[840px]:h-9 max-[720px]:px-3 max-[360px]:px-2'
 
 export function StagePanel(props: StagePanelProps) {
   const viewingSkin = () => props.previewVersion === 'skin'
@@ -56,12 +56,12 @@ export function StagePanel(props: StagePanelProps) {
             data-name="stage-fallback"
             class="border-b border-line bg-sakura-50 px-5 py-4 text-[13px] leading-relaxed text-ink-soft"
           >
-            这台设备暂时无法启动 3D 预览。你仍可检视贴图并下载合成的皮肤。
+            这台设备暂时无法启动 3D 预览。你仍可下载合成的皮肤。
           </output>
         }
       >
-        <header class="flex h-[62px] shrink-0 items-center gap-3.5 border-b border-line bg-card-bright px-[22px] max-[1260px]:px-[18px] max-[720px]:h-14 max-[720px]:gap-2.5 max-[720px]:px-4 max-[360px]:gap-2 max-[360px]:px-3 short-desktop:h-[52px]">
-          <div class="mr-auto flex min-w-0 items-center gap-3">
+        <header class="@container flex min-h-[62px] shrink-0 flex-wrap items-center gap-x-3.5 gap-y-1 border-b border-line bg-card-bright px-[22px] py-[5px] max-[1260px]:px-[18px] max-[720px]:min-h-14 max-[720px]:gap-x-2.5 max-[720px]:px-4 max-[360px]:gap-x-2 max-[360px]:px-3 short-desktop:min-h-[52px]">
+          <div class="mr-auto flex min-h-10 items-center gap-3">
             <h2 class="m-0 text-sm font-bold tracking-[0.02em] whitespace-nowrap text-ink">
               3D 试穿
             </h2>
@@ -95,7 +95,7 @@ export function StagePanel(props: StagePanelProps) {
             onValueChange={(value) => {
               if (value) props.onVersionChange(value)
             }}
-            class="inline-flex shrink-0 rounded-full border border-ink/5 bg-[#f0e9e2] p-[3px]"
+            class="inline-flex shrink-0 rounded-full border border-ink/5 bg-[#f0e9e2] p-[3px] @max-[16rem]:w-full"
           >
             <SegmentedControlItem value="skin" class={segmentClass}>
               原皮肤

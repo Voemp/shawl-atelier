@@ -60,7 +60,7 @@ export function AuthorCredit(props: { author: AuthorId; styleId: string }) {
   }
 
   return (
-    <div class="flex min-h-8 min-w-0 items-center justify-between gap-2 text-xs text-muted">
+    <div class="flex min-h-8 min-w-0 items-center justify-between gap-x-2 gap-y-1 text-xs text-muted @max-[16rem]:flex-wrap">
       <span class="inline-flex shrink-0 items-center gap-1">
         披肩作者
         <Show when={state().kind === 'loading'}>
@@ -96,7 +96,7 @@ export function AuthorCredit(props: { author: AuthorId; styleId: string }) {
         target="_blank"
         rel="noopener noreferrer"
         title={`在${credit().platform}查看作者主页`}
-        class="group inline-flex min-h-8 min-w-0 items-center gap-1.5 rounded text-[13px] font-semibold text-ink-soft hover:text-sakura-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sakura-700"
+        class="group ml-auto inline-flex min-h-8 min-w-0 items-center gap-[6px] rounded text-[13px] font-semibold text-ink-soft hover:text-sakura-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sakura-700"
       >
         <Show when={profile()?.avatar} keyed>
           {(avatar) => (
@@ -111,11 +111,16 @@ export function AuthorCredit(props: { author: AuthorId; styleId: string }) {
             />
           )}
         </Show>
-        <span class="truncate underline decoration-current/30 underline-offset-4 group-hover:decoration-current">
+        <span
+          class={[
+            'underline decoration-current/30 underline-offset-4 group-hover:decoration-current',
+            uid() && 'truncate',
+          ]}
+        >
           {profile()?.name ?? credit().name}
         </span>
         <Show when={!uid() || profile()}>
-          <span class="shrink-0 text-xs font-normal text-muted" aria-hidden="true">
+          <span class="text-xs font-normal text-muted" aria-hidden="true">
             {uid() ? 'B 站' : credit().platform}
           </span>
         </Show>
