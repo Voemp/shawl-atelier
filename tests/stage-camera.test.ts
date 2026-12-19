@@ -22,7 +22,6 @@ function setup(offset: CameraPoint) {
   const viewer = {
     camera: { position, lookAt: vi.fn() },
     controls: { target, update: vi.fn() },
-    render: vi.fn(),
   } satisfies StageCameraViewer
   const expectOffset = ({ x, y, z }: CameraPoint) => {
     expect(position.x - target.x).toBeCloseTo(x, 10)
@@ -74,13 +73,12 @@ describe('stage camera presets', () => {
     expectOffset({ x: 0, y: 0, z: -20 })
   })
 
-  it('applies reduced motion immediately and renders once around the original target', () => {
+  it('applies reduced motion immediately with one controls update around the original target', () => {
     const { rotateTo, viewer, expectOffset } = setup({ x: 0, y: 36, z: 15 })
     expect(rotateTo({ angle: Math.PI / 2, reduceMotion: true })).toBeNull()
     expectOffset({ x: 39, y: 0, z: 0 })
     expect(viewer.camera.lookAt).toHaveBeenCalledExactlyOnceWith(target)
     expect(viewer.controls.update).toHaveBeenCalledTimes(1)
-    expect(viewer.render).toHaveBeenCalledTimes(1)
   })
 })
 

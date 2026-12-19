@@ -16,6 +16,7 @@ import { StageBackdrop } from './StageBackdrop'
 
 type Pose = 'stand' | 'walk' | 'wave'
 type CameraView = 'front' | 'back' | 'side'
+type Stage = ReturnType<typeof observeStage> & { readonly viewer: SkinViewer }
 
 const POSES: ReadonlyArray<{ readonly id: Pose; readonly label: string }> = [
   { id: 'stand', label: '静态' },
@@ -52,13 +53,11 @@ interface DressingStageProps extends StageAppearance {
 export function DressingStage(props: DressingStageProps) {
   let mountEl: HTMLDivElement | undefined
   let canvasEl: HTMLCanvasElement | undefined
-  let viewer: SkinViewer | null = null
-  let tweenId: number | null = null
 
-  const [viewerReady, setViewerReady] = createSignal(false)
+  const [stage, setStage] = createSignal<Stage | null>(null)
   const [capeRetry, setCapeRetry] = createSignal(0)
   const capeUrl = createMemo(() =>
-    viewerReady() && props.showCape ? (props.group?.texture ?? null) : null,
+    stage() && props.showCape ? (props.group?.texture ?? null) : null,
   )
   const [capeStatus, setCapeStatus] = createSignal<CapeStatus>(() =>
     capeUrl() ? 'loading' : 'hidden',
@@ -77,17 +76,11 @@ export function DressingStage(props: DressingStageProps) {
     return view ? [view] : []
   })
 
-  const cancelTween = () => {
-    if (tweenId !== null) {
-      cancelAnimationFrame(tweenId)
-      tweenId = null
-    }
-  }
-
   onSettled(() => {
     if (!canvasEl || !mountEl) return
     const canvas = canvasEl
     const mount = mountEl
+    let viewer: SkinViewer
 
     try {
       viewer = new SkinViewer({
@@ -98,6 +91,7 @@ export function DressingStage(props: DressingStageProps) {
         zoom: 0.8,
         pixelRatio: 'match-device',
         enableControls: true,
+        renderPaused: true,
       })
     } catch (error) {
       console.error('无法启动皮肤预览', error)
@@ -105,16 +99,14 @@ export function DressingStage(props: DressingStageProps) {
       return
     }
 
-    const activeViewer = viewer
-    activeViewer.autoRotate = false
-    activeViewer.resetCameraPose()
-    setViewerReady(true)
+    viewer.resetCameraPose()
+    viewer.controls.update()
+    const viewport = observeStage(viewer, mount)
+    setStage({ viewer, ...viewport })
     setCameraView('front')
 
-    const stopObserving = observeStage(activeViewer, mount)
-
     const handleUserOrbit = () => {
-      cancelTween()
+      viewport.setTween(null)
       setCameraView(null)
     }
     canvas.addEventListener('pointerdown', handleUserOrbit)
@@ -122,56 +114,64 @@ export function DressingStage(props: DressingStageProps) {
 
     // eslint-disable-next-line typescript/consistent-return -- onSettled 的回调允许返回清理函数
     return () => {
-      stopObserving()
-      cancelTween()
+      viewport.disconnect()
       canvas.removeEventListener('pointerdown', handleUserOrbit)
       canvas.removeEventListener('wheel', handleUserOrbit)
-      activeViewer.dispose()
-      viewer = null
+      viewer.dispose()
     }
   })
 
   createEffect(
-    () => (viewerReady() ? pose() : null),
-    (currentPose) => {
-      if (!viewer || !currentPose) return
+    () => ({ active: stage(), currentPose: pose() }),
+    ({ active, currentPose }) => {
+      if (!active) return
       if (currentPose === 'stand') {
-        viewer.animation = null
-        return
+        active.viewer.animation = null
+      } else {
+        const animation =
+          currentPose === 'walk' ? new WalkingAnimation() : new WaveAnimation('right')
+        animation.speed = currentPose === 'walk' ? 0.9 : 0.85
+        active.viewer.animation = animation
       }
-      if (currentPose === 'walk') {
-        const animation = new WalkingAnimation()
-        animation.speed = 0.9
-        viewer.animation = animation
-        return
-      }
-      const animation = new WaveAnimation('right')
-      animation.speed = 0.85
-      viewer.animation = animation
+      active.refresh()
     },
   )
 
   createEffect(
-    () => ({ url: capeUrl(), retry: capeRetry() }),
-    ({ url }) => (viewer ? loadStageCape(viewer, url, setCapeStatus) : undefined),
+    () => ({ active: stage(), url: capeUrl(), retry: capeRetry() }),
+    ({ active, url }) => {
+      const cleanup = active
+        ? loadStageCape(active.viewer, url, (status) => {
+            setCapeStatus(status)
+            active.refresh()
+          })
+        : undefined
+      active?.refresh()
+      return cleanup
+    },
   )
 
   createEffect(
-    () => ({ ready: viewerReady(), image: props.image, model: props.model }),
-    ({ ready, image, model }, previous) => {
-      if (!ready || !viewer) return
-      if (!previous?.ready || previous.image !== image) {
+    () => ({ active: stage(), image: props.image, model: props.model }),
+    ({ active, image, model }, previous) => {
+      if (!active) return
+      const { viewer } = active
+      if (previous?.active !== active || previous.image !== image) {
         try {
           viewer.loadSkin(stageSkinCanvas(image), { model })
         } catch (error) {
           console.error('无法绘制皮肤预览', error)
           queueMicrotask(() => {
-            if (viewer && !viewer.disposed) props.onUnavailable()
+            if (!viewer.disposed) props.onUnavailable()
           })
+          return
         }
       } else if (previous.model !== model) {
         viewer.playerObject.skin.modelType = model
+      } else {
+        return
       }
+      active.refresh()
     },
   )
 
@@ -181,44 +181,32 @@ export function DressingStage(props: DressingStageProps) {
   }
 
   const rotateTo = (view: CameraView) => {
-    if (!viewer || viewer.disposed) return
+    const active = stage()
+    if (!active || active.viewer.disposed) return
     const targetView = CAMERA_VIEWS.find((item) => item.id === view)
     if (!targetView) return
 
-    cancelTween()
     setCameraView(view)
 
-    const animate = cameraOrbit(viewer).rotateTo({
+    const animate = cameraOrbit(active.viewer).rotateTo({
       angle: targetView.angle,
       reduceMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     })
-    if (!animate) return
-
-    const startedAt = performance.now()
-    const duration = 220
-    const step = (now: number) => {
-      const progress = Math.min(1, (now - startedAt) / duration)
-      animate(progress)
-      if (progress < 1) {
-        tweenId = requestAnimationFrame(step)
-      } else {
-        tweenId = null
-      }
-    }
-    tweenId = requestAnimationFrame(step)
+    active.setTween(animate)
   }
 
   const resetCamera = () => {
-    if (!viewer || viewer.disposed) return
-    cancelTween()
-    viewer.resetCameraPose()
-    viewer.controls.update()
-    viewer.render()
+    const active = stage()
+    if (!active || active.viewer.disposed) return
+    active.setTween(null)
+    active.viewer.resetCameraPose()
+    active.viewer.controls.update()
     setCameraView('front')
   }
 
   const handleCameraKey = (event: KeyboardEvent) => {
-    if (!viewer || viewer.disposed || event.altKey || event.ctrlKey || event.metaKey) return
+    const active = stage()
+    if (!active || active.viewer.disposed || event.altKey || event.ctrlKey || event.metaKey) return
     if (event.key === 'Home') {
       event.preventDefault()
       resetCamera()
@@ -228,9 +216,9 @@ export function DressingStage(props: DressingStageProps) {
     const zoom = Number(event.key === 'ArrowDown') - Number(event.key === 'ArrowUp')
     if (!turn && !zoom) return
     event.preventDefault()
-    cancelTween()
+    active.setTween(null)
     setCameraView(null)
-    const { startAngle, placeCamera } = cameraOrbit(viewer)
+    const { startAngle, placeCamera } = cameraOrbit(active.viewer)
     placeCamera(startAngle + (turn * Math.PI) / 12, 1.1 ** zoom)
   }
 

@@ -8,7 +8,6 @@ export interface StageCameraViewer {
     lookAt(target: CameraPoint): void
   }
   readonly controls: { readonly target: CameraPoint; update(): void }
-  render(): void
 }
 
 export interface CameraPreset {
@@ -35,7 +34,6 @@ export function cameraOrbit(viewer: StageCameraViewer) {
     )
     camera.lookAt(target)
     controls.update()
-    viewer.render()
   }
 
   const placeCamera = (angle: number, scale = 1) => place(angle, startPitch, distance * scale)
