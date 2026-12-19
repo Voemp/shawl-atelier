@@ -145,6 +145,61 @@ describe('PNG 像素格式', () => {
   })
 })
 
+describe('PNG 解压后的扫描行长度', () => {
+  type WhitePngFixture = {
+    width: number
+    height: number
+    interlace: 0 | 1
+    rows: number[]
+    missing: number
+  } & ({ colorType: 0; depth: BitDepth } | { colorType: 2 | 4 | 6; depth: 8 | 16 })
+
+  const rgbaRows = Array.from({ length: 64 }, () => 64 * 4)
+  // rows 只计每行的像素字节。3×2 的 Adam7 图只有第 1、4、6、7 趟非空，各有 1、1、1、3 个像素。
+  const cases = [
+    { width: 64, height: 64, depth: 8, colorType: 6, interlace: 0, rows: rgbaRows, missing: 128 },
+    { width: 5, height: 2, depth: 2, colorType: 0, interlace: 0, rows: [2, 2], missing: 1 },
+    { width: 3, height: 2, depth: 16, colorType: 4, interlace: 0, rows: [12, 12], missing: 1 },
+    { width: 3, height: 2, depth: 1, colorType: 0, interlace: 1, rows: [1, 1, 1, 1], missing: 1 },
+    { width: 3, height: 2, depth: 8, colorType: 2, interlace: 1, rows: [3, 3, 3, 9], missing: 1 },
+    { width: 3, height: 2, depth: 16, colorType: 6, interlace: 1, rows: [8, 8, 8, 24], missing: 1 },
+  ] satisfies WhitePngFixture[]
+
+  for (const { width, height, depth, colorType, interlace, rows, missing } of cases) {
+    const label = `${width}×${height} ${depth} 位${interlace ? '交错' : '非交错'}白图`
+    const scanlines = Buffer.concat(
+      rows.map((length) => {
+        const row = Buffer.alloc(1 + length, 255)
+        row[0] = 0
+        return row
+      }),
+    )
+    // 重新压缩并计算 CRC，确保损坏样本只有解压后的长度不符。
+    const png = (data: Uint8Array) =>
+      Buffer.concat([
+        Buffer.from('89504e470d0a1a0a', 'hex'),
+        chunk('IHDR', [0, 0, 0, width, 0, 0, 0, height, depth, colorType, 0, 0, interlace]),
+        chunk('IDAT', deflateSync(data)),
+        chunk('IEND', []),
+      ])
+
+    it(`完整还原 ${label}的所有像素`, () => {
+      expect(decodePngRaster(png(scanlines)).data).toEqual(
+        new Uint8ClampedArray(width * height * 4).fill(255),
+      )
+    })
+
+    it(`拒绝末行缺少 ${missing} 字节的 ${label}`, () => {
+      expect(() => decodePngRaster(png(scanlines.subarray(0, -missing)))).toThrow(PngReadError)
+    })
+
+    it(`拒绝多出一个字节的 ${label}`, () => {
+      const extra = Buffer.concat([scanlines, Buffer.alloc(1)])
+      expect(() => decodePngRaster(png(extra))).toThrow(PngReadError)
+    })
+  }
+})
+
 describe('PNG 数据完整性', () => {
   const gray = encode({ width: 2, height: 1, channels: 1, data: Uint8Array.of(0, 1) })
 

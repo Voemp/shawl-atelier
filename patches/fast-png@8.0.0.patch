@@ -1,5 +1,5 @@
 diff --git a/lib/helpers/decode_interlace_adam7.js b/lib/helpers/decode_interlace_adam7.js
-index 85943940d7e7ad1709799d98aee29242bd2c5193..738b0d35cd6881086e096cf1e239e8f3205335c0 100644
+index 85943940d7e7ad1709799d98aee29242bd2c5193..6fe3e154e820f837ae236ad3cebecbd80ca0261e 100644
 --- a/lib/helpers/decode_interlace_adam7.js
 +++ b/lib/helpers/decode_interlace_adam7.js
 @@ -20,7 +20,11 @@ export function decodeInterlaceAdam7(params) {
@@ -45,8 +45,22 @@ index 85943940d7e7ad1709799d98aee29242bd2c5193..738b0d35cd6881086e096cf1e239e8f3
              }
          }
      }
-+    if (packed && offset !== data.length)
-+        throw new Error('Invalid packed Adam7 data length');
++    if (offset !== data.length)
++        throw new Error('Invalid Adam7 data length');
      if (depth === 16) {
          const uint16Data = new Uint16Array(resultData.buffer);
          if (osIsLittleEndian) {
+diff --git a/lib/helpers/decode_interlace_null.js b/lib/helpers/decode_interlace_null.js
+index 881ac40f486315f0acbee5aa6c9c15bb4e5185f1..cdb65de8c91553cee0406c14eaa467b85c02c12b 100644
+--- a/lib/helpers/decode_interlace_null.js
++++ b/lib/helpers/decode_interlace_null.js
+@@ -7,6 +7,9 @@ export function decodeInterlaceNull(params) {
+     const { data, width, height, channels, depth } = params;
+     const bytesPerPixel = Math.ceil(depth / 8) * channels;
+     const bytesPerLine = Math.ceil((depth / 8) * channels * width);
++    // 每行包含一个过滤字节，像素数据按行向上取整到整字节。
++    if (data.length !== height * (bytesPerLine + 1))
++        throw new Error('Invalid PNG data length');
+     const newData = new Uint8Array(height * bytesPerLine);
+     let prevLine = empty;
+     let offset = 0;
