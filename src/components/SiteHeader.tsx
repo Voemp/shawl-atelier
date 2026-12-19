@@ -11,20 +11,20 @@ interface SiteHeaderProps {
 
 export function SiteHeader(props: SiteHeaderProps) {
   return (
-    <header class="flex h-[72px] flex-shrink-0 items-center justify-between gap-4 max-[720px]:h-14 max-[720px]:gap-2.5 short-desktop:h-14">
+    <header class="@container flex min-h-[72px] shrink-0 items-center justify-between gap-4 py-1 max-[720px]:min-h-14 max-[720px]:gap-[6px] short-desktop:min-h-14">
       <div class="flex min-w-0 items-center gap-[11px] max-[720px]:gap-[9px]">
         <BrandMark />
-        <div class="flex min-w-0 items-center gap-3.5 max-[720px]:gap-2.5 max-[480px]:flex-col max-[480px]:items-start max-[480px]:gap-0.5">
+        <div class="flex min-w-0 items-center gap-3.5 max-[720px]:gap-2.5 @max-[28rem]:flex-col @max-[28rem]:items-start @max-[28rem]:gap-0.5">
           <span class="font-display text-[25px] leading-none tracking-[0.05em] whitespace-nowrap text-ink max-[720px]:text-[21px] max-[380px]:text-[20px]">
             {shopName}
           </span>
-          <span class="text-xs leading-4 whitespace-nowrap text-muted min-[480px]:border-l min-[480px]:border-line-strong min-[480px]:pl-2.5 min-[480px]:font-medium min-[480px]:tracking-[0.03em] min-[720px]:pl-3.5 min-[720px]:text-[13px]">
+          <span class="text-xs leading-4 break-keep text-muted @min-[28rem]:border-l @min-[28rem]:border-line-strong @min-[28rem]:pl-3.5 @min-[28rem]:font-medium @min-[28rem]:tracking-[0.03em] @min-[28rem]:max-[720px]:pl-2.5 min-[720px]:text-[13px]">
             Minecraft 皮肤披肩合成
           </span>
         </div>
       </div>
 
-      <div class="flex items-center gap-2.5 max-[720px]:gap-1">
+      <div class="flex shrink-0 items-center gap-2.5 max-[720px]:gap-1 @max-[20rem]:flex-col @max-[20rem]:gap-0">
         <Button
           type="button"
           disabled={!props.canReset}

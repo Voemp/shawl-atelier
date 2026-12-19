@@ -10,7 +10,7 @@ interface ModelPickerProps {
 }
 
 const optionClass =
-  'inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-semibold whitespace-nowrap text-muted hover:text-ink data-[checked]:bg-ink data-[checked]:text-card-bright max-[840px]:h-9'
+  'inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-semibold whitespace-nowrap text-muted hover:text-ink data-[checked]:bg-ink data-[checked]:text-card-bright max-[840px]:h-9 @max-[12rem]:px-1.5'
 
 function Silhouette(props: { slim?: boolean }): JSX.Element {
   return (

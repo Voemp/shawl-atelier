@@ -210,7 +210,8 @@ export default function App() {
               id="page-title"
               class="m-0 font-display text-[27px] leading-[1.3] font-normal text-ink max-[1260px]:text-[25px] max-[1120px]:text-[23px] max-[720px]:text-[clamp(20px,6vw,26px)]"
             >
-              {headline.join('')}
+              {headline[0]}
+              <span class="inline-block">{headline[1]}</span>
             </h1>
             <p class="mt-2 mb-0 text-[13px] leading-[1.65] text-muted max-[720px]:mt-1 max-[720px]:text-xs short-desktop:mt-1">
               可拖入皮肤和透明底披肩。请用正方形 PNG，边长为 64 的倍数，最大 1024 像素。

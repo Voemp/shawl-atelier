@@ -76,13 +76,13 @@ export function AssetSlot(props: AssetSlotProps) {
 
   return (
     <section
-      class="min-w-0"
+      class="@container min-w-0"
       aria-labelledby={`${props.kind}-title`}
       data-name={`asset-${props.kind}`}
     >
-      <div class="mb-2 flex items-center justify-between gap-3 max-[720px]:mb-1 short-desktop:mb-1.5">
+      <div class="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 max-[720px]:mb-1 short-desktop:mb-1.5">
         <h2
-          class="m-0 text-[12.5px] font-bold tracking-[0.06em] text-ink-soft"
+          class="m-0 text-[12.5px] font-bold tracking-[0.06em] whitespace-nowrap text-ink-soft"
           id={`${props.kind}-title`}
         >
           {props.title}
@@ -111,7 +111,7 @@ export function AssetSlot(props: AssetSlotProps) {
       >
         <Button
           type="button"
-          class="group flex w-full items-center gap-[11px] rounded-[inherit] bg-transparent p-2.5 text-left text-inherit focus-visible:outline-offset-[-3px] max-[1120px]:gap-2 max-[1120px]:px-2 max-[720px]:py-2 short-desktop:py-2"
+          class="group grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-[11px] gap-y-1.5 rounded-[inherit] bg-transparent p-2.5 text-left text-inherit focus-visible:outline-offset-[-3px] max-[1120px]:gap-x-2 max-[1120px]:px-2 max-[720px]:py-2 @max-[16rem]:grid-cols-[auto_minmax(0,1fr)] @max-[12rem]:px-1.5 short-desktop:py-2"
           aria-label={
             props.kind === 'cape' && props.slot.asset?.kind === 'builtin'
               ? '上传自定义披肩图层 PNG'
@@ -121,7 +121,7 @@ export function AssetSlot(props: AssetSlotProps) {
           title={props.slot.asset?.fileName}
           onClick={() => inputEl?.click()}
         >
-          <span class="checker relative grid size-12 flex-shrink-0 place-items-center overflow-hidden rounded-[9px] border border-ink/10 max-[720px]:size-10">
+          <span class="checker relative grid size-12 place-items-center overflow-hidden rounded-[9px] border border-ink/10 max-[720px]:size-10 @max-[16rem]:row-span-2">
             <Show
               when={props.slot.asset}
               fallback={
@@ -140,7 +140,7 @@ export function AssetSlot(props: AssetSlotProps) {
             </Show>
           </span>
 
-          <span class="flex min-w-0 flex-1 flex-col gap-[3px]">
+          <span class="flex min-w-0 flex-col gap-[3px]">
             <span
               data-name="asset-name"
               id={`${props.kind}-name`}
@@ -151,7 +151,7 @@ export function AssetSlot(props: AssetSlotProps) {
             </span>
             <span
               class={[
-                'truncate text-xs tracking-[-0.01em] text-muted',
+                'text-xs tracking-[-0.01em] text-balance text-muted',
                 props.kind === 'skin' && 'font-mono',
               ]}
             >
@@ -160,7 +160,7 @@ export function AssetSlot(props: AssetSlotProps) {
           </span>
 
           <span
-            class="inline-flex h-7 flex-shrink-0 items-center gap-1 rounded-full bg-[#f4ede6] px-2.5 text-xs font-semibold text-ink-soft transition-colors duration-200 group-hover:bg-ink group-hover:text-card max-[380px]:px-2"
+            class="inline-flex h-7 items-center justify-self-start gap-1 rounded-full bg-[#f4ede6] px-2.5 text-xs font-semibold whitespace-nowrap text-ink-soft transition-colors duration-200 group-hover:bg-ink group-hover:text-card max-[380px]:px-2"
             aria-hidden="true"
           >
             <IconUpload class="size-[13px]" />
@@ -205,7 +205,7 @@ export function AssetSlot(props: AssetSlotProps) {
             role="alert"
           >
             <IconAlert class="mt-px size-[15px] flex-shrink-0" />
-            <span>
+            <span class="wrap-anywhere">
               <Show when={props.slot.asset}>
                 <strong class="block font-semibold">更换未生效，已保留上一张{props.title}。</strong>
               </Show>
