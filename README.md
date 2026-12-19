@@ -24,7 +24,7 @@
 
 披肩铺是纯前端应用。PNG 的读取、合成和导出都在浏览器内完成，文件只在本机处理。字体随构建产物一起发布，运行时不请求外部网络。
 
-界面用 Solid、Vercel UI SDK 和 Tailwind CSS 编写，由 Vite 构建。项目用 Bun 安装依赖、运行测试、检查类型、执行 lint 和格式化，并打包单文件程序。
+界面用 Solid、Vercel UI SDK 和 Tailwind CSS 编写，由 Vite 构建。项目用 Bun 安装依赖、运行测试、检查类型、执行 lint 和格式化。`bun run compile` 使用开发依赖中的 Zig 将本地 HTTP 服务和前端资源打包为单文件程序。
 
 ## 开始使用
 

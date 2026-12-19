@@ -24,18 +24,19 @@ bun dev
 
 ## 运行检查和构建
 
-| 命令                 | 作用                                                            |
-| -------------------- | --------------------------------------------------------------- |
-| `bun run test`       | 用 `bun test` 运行 15 项测试，包括与 3 份示例成品的逐像素比对。 |
-| `bun run test:watch` | 用 `bun test --watch` 监听文件变化并重跑测试。                  |
-| `bun run check`      | 用 `bun check` 检查 `src`、`scripts`、`tests` 和配置文件。      |
-| `bun run lint`       | 用 Bun 内置 lint 工具检查代码，读取 `.oxlintrc.json`。          |
-| `bun run lint:fix`   | 运行 lint 并应用自动修复。                                      |
-| `bun run fmt`        | 用 Bun 内置格式化工具处理代码，读取 `.oxfmtrc.json`。           |
-| `bun run fmt:check`  | 检查格式，不修改文件。                                          |
-| `bun run build`      | 先运行 `bun check`，再由 Vite 生成 `dist/`。                    |
-| `bun run preview`    | 预览 `dist/` 中的构建产物。                                     |
-| `bun run verify`     | 依次运行 `fmt:check`、`lint`、`check`、`test` 和 `build`。      |
+| 命令                   | 作用                                                            |
+| ---------------------- | --------------------------------------------------------------- |
+| `bun run test`         | 用 `bun test` 运行 15 项测试，包括与 3 份示例成品的逐像素比对。 |
+| `bun run test:compile` | 打包本机单文件程序，检查体积、命令行、端口和全部内嵌资源。      |
+| `bun run test:watch`   | 用 `bun test --watch` 监听文件变化并重跑测试。                  |
+| `bun run check`        | 用 `bun check` 检查 `src`、`scripts`、`tests` 和配置文件。      |
+| `bun run lint`         | 用 Bun 内置 lint 工具检查代码，读取 `.oxlintrc.json`。          |
+| `bun run lint:fix`     | 运行 lint 并应用自动修复。                                      |
+| `bun run fmt`          | 用 Bun 内置格式化工具处理代码，读取 `.oxfmtrc.json`。           |
+| `bun run fmt:check`    | 检查格式，不修改文件。                                          |
+| `bun run build`        | 先运行 `bun check`，再由 Vite 生成 `dist/`。                    |
+| `bun run preview`      | 预览 `dist/` 中的构建产物。                                     |
+| `bun run verify`       | 依次运行 `fmt:check`、`lint`、`check`、`test` 和 `build`。      |
 
 ## 提交检查
 

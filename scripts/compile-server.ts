@@ -8,15 +8,19 @@
  */
 import { embeddedAssets } from 'virtual:embedded-assets'
 
+import {
+  APP_NAME,
+  DEFAULT_PORT,
+  HOSTNAME,
+  PING_PATH,
+  PING_TOKEN,
+  serverHelp,
+} from './server-config'
+
 // eslint-disable-next-line no-underscore-dangle -- 打包时通过 define 注入的版本号常量
 declare const __APP_VERSION__: string
 
-const APP_NAME = '披肩铺'
 const APP_VERSION = __APP_VERSION__
-const HOSTNAME = '127.0.0.1'
-const DEFAULT_PORT = 38173
-const PING_PATH = '/__shawl_atelier__/ping'
-const PING_TOKEN = 'shawl-atelier'
 
 interface StaticAsset {
   readonly embeddedPath: string
@@ -135,18 +139,7 @@ function parseCliOptions(argv: string[]): CliOptions {
 }
 
 function printHelp(): void {
-  console.log(`${APP_NAME} v${APP_VERSION}
-
-用法：
-  shawl-atelier [选项]
-
-选项：
-  -p, --port <端口>   指定本地服务端口（默认 ${DEFAULT_PORT}；被占用时自动改用空闲端口，0 表示随机端口）
-      --no-open       启动后不自动打开浏览器
-  -v, --version       显示版本号
-  -h, --help          显示本帮助
-
-程序自带 Bun 运行时与全部前端资源，不需要安装 Node.js、Bun 或任何 npm 包。`)
+  console.log(serverHelp(APP_VERSION, true))
 }
 
 function isAddressInUse(error: unknown): boolean {

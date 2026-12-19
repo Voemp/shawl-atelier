@@ -7,10 +7,8 @@ import type { BunPlugin } from 'bun'
  * 流程：
  *   1. 运行现有前端构建 `bun run build`（bun check + vite build），得到 dist/
  *   2. 把 dist/ 复制到暂存目录并优化资源：字体按界面用到的字符子集化、去掉旧格式 .woff
- *   3. 生成虚拟模块 virtual:embedded-assets，把每个前端文件以 `with { type: "file" }` 内嵌
- *   4. 用 Bun.build({ compile }) 打包单个可执行文件：
- *      - AOT + trim + functionSource: false：不携带 JIT / 解释器 / CLI / 未用到的 API
- *      - 入口 scripts/compile-server.ts 只依赖 Bun 自带 API，不引入 node:fs / fetch
+ *   3. 默认用 LZMA 压缩资源，编译进只提供本地 HTTP 服务的原生启动器
+ *   4. 指定 --bun 或 --no-trim 时复用原有 Bun.build({ compile }) 流程
  *
  * 用法：
  *   bun run compile                                  # 当前平台
@@ -21,33 +19,28 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import pkg from '../package.json'
+import {
+  type EmbeddedFile,
+  NATIVE_TARGETS,
+  type Target,
+  compileNative,
+  prepareNativeBundle,
+} from './compile-native'
 import { optimizeDistAssets } from './optimize-assets'
 
 const root = path.resolve(import.meta.dir, '..')
 const distDir = path.join(root, 'dist')
-const stagingDir = path.join(root, '.bun-cache', 'compile-dist')
 const serverEntry = path.join(root, 'scripts', 'compile-server.ts')
 const releaseDir = path.join(root, 'release')
 
-const TARGETS = [
-  'bun-windows-x64',
-  'bun-windows-arm64',
-  'bun-linux-x64',
-  'bun-linux-arm64',
-  'bun-linux-x64-musl',
-  'bun-linux-arm64-musl',
-  'bun-darwin-x64',
-  'bun-darwin-arm64',
-] as const
-
-type Target = (typeof TARGETS)[number]
-
+const TARGETS = Object.keys(NATIVE_TARGETS)
 const MIN_BUN_VERSION = '1.5.0'
 const VIRTUAL_ASSETS_ID = 'virtual:embedded-assets'
 
 interface BuildOptions {
   readonly targets: Target[]
   readonly skipWebBuild: boolean
+  readonly useBun: boolean
   readonly trim: boolean
   readonly fontSubset: boolean
 }
@@ -57,7 +50,7 @@ function fail(message: string): never {
   process.exit(1)
 }
 
-function mb(bytes: number): string {
+function mib(bytes: number): string {
   return (bytes / 1024 / 1024).toFixed(2)
 }
 
@@ -120,7 +113,8 @@ function printHelp(): void {
 选项：
   -t, --target <目标>   编译目标，可用逗号分隔多个（默认当前平台）
       --skip-web-build  跳过 bun check + vite build，直接复用现有 dist/
-      --no-trim         关闭 AOT 与运行时裁剪（排错用，产物更大、内存占用更高）
+      --bun             使用原有 Bun 单文件打包方式
+      --no-trim         使用完整 Bun 运行时，关闭 AOT 和裁剪（排错用）
       --no-font-subset  不对字体做子集化（保留全部字体分片和 .woff 回退）
   -h, --help            显示本帮助
 
@@ -128,12 +122,13 @@ function printHelp(): void {
   ${TARGETS.join('\n  ')}
 
 产物输出到 release/ 目录，文件名形如 shawl-atelier-<平台>-<架构>[.exe]。
-当前平台的产物会启用 AOT + trim（最小、启动最快）；交叉编译的产物启用 trim 但不带 AOT（Bun 1.5 的 AOT 只能编译本机平台）。`)
+默认使用原生启动器，资源经无损压缩后内嵌，运行时无需安装依赖。`)
 }
 
 function parseArgs(argv: string[]): BuildOptions {
   const targets: Target[] = []
   let skipWebBuild = false
+  let useBun = false
   let trim = true
   let fontSubset = true
 
@@ -145,7 +140,10 @@ function parseArgs(argv: string[]): BuildOptions {
       process.exit(0)
     } else if (arg === '--skip-web-build') {
       skipWebBuild = true
+    } else if (arg === '--bun') {
+      useBun = true
     } else if (arg === '--no-trim') {
+      useBun = true
       trim = false
     } else if (arg === '--no-font-subset') {
       fontSubset = false
@@ -164,6 +162,7 @@ function parseArgs(argv: string[]): BuildOptions {
   return {
     targets: [...new Set(targets.length > 0 ? targets : [hostTarget()])],
     skipWebBuild,
+    useBun,
     trim,
     fontSubset,
   }
@@ -182,11 +181,6 @@ function runWebBuild(): void {
   }
 }
 
-interface EmbeddedFile {
-  readonly urlPath: string
-  readonly diskPath: string
-}
-
 // 用 Bun.Glob 遍历暂存目录，按 URL 路径排序后映射为内嵌文件清单。
 function listEmbeddedFiles(directory: string): EmbeddedFile[] {
   return [...new Bun.Glob('**/*').scanSync({ cwd: directory, onlyFiles: true })]
@@ -202,7 +196,7 @@ function listEmbeddedFiles(directory: string): EmbeddedFile[] {
  * 由 Bun 打包器嵌入可执行文件，并导出 URL 路径 → 内嵌路径的映射。
  * 运行时因此不再需要 node:fs / node:path 去扫描目录。
  */
-function createEmbeddedAssetsPlugin(assetsRoot: string): BunPlugin {
+function createEmbeddedAssetsPlugin(files: EmbeddedFile[]): BunPlugin {
   return {
     name: 'embedded-assets',
     setup(build) {
@@ -211,7 +205,6 @@ function createEmbeddedAssetsPlugin(assetsRoot: string): BunPlugin {
         namespace: 'embedded-assets',
       }))
       build.onLoad({ filter: /.*/, namespace: 'embedded-assets' }, () => {
-        const files = listEmbeddedFiles(assetsRoot)
         const lines = files.map(
           (file, index) =>
             `import asset${index} from ${JSON.stringify(file.diskPath)} with { type: "file" };`,
@@ -234,68 +227,75 @@ function outputPathFor(target: Target): string {
   return path.join(releaseDir, `${pkg.name}-${suffix}${extension}`)
 }
 
-async function compileTarget(target: Target, options: BuildOptions): Promise<void> {
-  const outfile = outputPathFor(target)
-  fs.mkdirSync(path.dirname(outfile), { recursive: true })
-
+async function compileBun(
+  target: Target,
+  trim: boolean,
+  files: EmbeddedFile[],
+  outfile: string,
+): Promise<void> {
   const canSetWindowsMetadata = process.platform === 'win32' && target.startsWith('bun-windows')
   // Bun 1.5 的 AOT 只能编译当前运行平台；交叉编译目标仍然启用 trim，只是不带 AOT。
-  const canUseAot = options.trim && target === hostPlatformTarget()
+  const canUseAot = trim && target === hostPlatformTarget()
+  const result = await Bun.build({
+    minify: true,
+    sourcemap: 'none',
+    plugins: [createEmbeddedAssetsPlugin(files)],
+    define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+    entrypoints: [serverEntry],
+    compile: {
+      target,
+      outfile,
+      autoloadDotenv: false,
+      autoloadBunfig: false,
+      ...(trim
+        ? {
+            trim: true as const,
+            ...(canUseAot ? { aot: true, functionSource: false } : {}),
+          }
+        : {}),
+      ...(canSetWindowsMetadata
+        ? {
+            windows: {
+              title: '披肩铺',
+              description: pkg.description,
+              version: pkg.version,
+            },
+          }
+        : {}),
+    },
+  })
+  if (!result.success) {
+    for (const log of result.logs) console.error(log)
+    throw new Error(`打包 ${target} 失败。`)
+  }
+}
+
+async function compileTarget(
+  target: Target,
+  options: BuildOptions,
+  directory: string,
+  files: EmbeddedFile[],
+): Promise<void> {
+  const outfile = outputPathFor(target)
   console.log(`→ 打包 ${target} → ${path.relative(root, outfile)}`)
   const startedAt = performance.now()
-
-  const executableSize = {
-    minify: true as const,
-    sourcemap: 'none' as const,
-    plugins: [createEmbeddedAssetsPlugin(stagingDir)],
-    define: { __APP_VERSION__: JSON.stringify(pkg.version) },
-  }
-
-  let result: Awaited<ReturnType<typeof Bun.build>>
   try {
-    result = await Bun.build({
-      ...executableSize,
-      entrypoints: [serverEntry],
-      compile: {
-        target,
-        outfile,
-        autoloadDotenv: false,
-        autoloadBunfig: false,
-        ...(options.trim
-          ? {
-              trim: true as const,
-              ...(canUseAot ? { aot: true, functionSource: false } : {}),
-            }
-          : {}),
-        ...(canSetWindowsMetadata
-          ? {
-              windows: {
-                title: '披肩铺',
-                description: pkg.description,
-                version: pkg.version,
-              },
-            }
-          : {}),
-      },
-    })
+    if (options.useBun) await compileBun(target, options.trim, files, outfile)
+    else compileNative(target, directory, outfile)
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     if (/EPERM|EBUSY|EACCES/i.test(message)) {
-      fail(
+      throw new Error(
         `无法写入 ${path.relative(root, outfile)}：文件可能正在运行。\n请先关闭正在运行的披肩铺窗口，再重新运行打包命令。`,
+        { cause: error },
       )
     }
     throw error
   }
 
-  if (!result.success) {
-    for (const log of result.logs) console.error(log)
-    fail(`打包 ${target} 失败。`)
-  }
-
   const size = fs.statSync(outfile).size
   const seconds = ((performance.now() - startedAt) / 1000).toFixed(1)
-  console.log(`  ✓ ${outfile}（${(size / 1024 / 1024).toFixed(1)} MB，用时 ${seconds} s）`)
+  console.log(`  ✓ ${outfile}（${size} 字节，${mib(size)} MiB，用时 ${seconds} s）`)
 }
 
 async function main(): Promise<void> {
@@ -307,36 +307,43 @@ async function main(): Promise<void> {
     fail('dist/index.html 不存在，请先运行 bun run build 或去掉 --skip-web-build。')
   }
 
-  if (options.fontSubset) {
-    console.log('→ 优化前端资源（字体子集化）…')
-    const summary = await optimizeDistAssets({
-      projectRoot: root,
-      sourceDist: distDir,
-      outputDist: stagingDir,
-    })
-    console.log(
-      `  资源：${summary.originalFiles} 个文件 / ${mb(summary.originalBytes)} MB → ${summary.files} 个文件 / ${mb(summary.bytes)} MB`,
-    )
-    console.log(
-      `  字体：保留 ${summary.fontBlocksKept} 个分片、移除 ${summary.fontBlocksDropped} 个未用分片；子集后 ${mb(summary.fontBytesAfter)} MB（原 ${mb(summary.fontBytesBefore)} MB）`,
-    )
-    console.log(
-      `  CSS：${(summary.cssBytesBefore / 1024).toFixed(1)} KB → ${(summary.cssBytesAfter / 1024).toFixed(1)} KB`,
-    )
-  } else {
-    fs.rmSync(stagingDir, { recursive: true, force: true })
-    fs.cpSync(distDir, stagingDir, { recursive: true })
+  const cacheDir = path.join(root, '.bun-cache')
+  fs.mkdirSync(cacheDir, { recursive: true })
+  fs.mkdirSync(releaseDir, { recursive: true })
+  const directory = fs.mkdtempSync(path.join(cacheDir, 'compile-'))
+  const stagingDir = path.join(directory, 'dist')
+  try {
+    if (options.fontSubset) {
+      console.log('→ 优化前端资源（字体子集化）…')
+      const summary = await optimizeDistAssets({
+        projectRoot: root,
+        sourceDist: distDir,
+        outputDist: stagingDir,
+      })
+      console.log(
+        `  资源：${summary.originalFiles} 个文件 / ${mib(summary.originalBytes)} MiB → ${summary.files} 个文件 / ${mib(summary.bytes)} MiB`,
+      )
+      console.log(
+        `  字体：保留 ${summary.fontBlocksKept} 个分片、移除 ${summary.fontBlocksDropped} 个未用分片；子集后 ${mib(summary.fontBytesAfter)} MiB（原 ${mib(summary.fontBytesBefore)} MiB）`,
+      )
+      console.log(
+        `  CSS：${(summary.cssBytesBefore / 1024).toFixed(1)} KB → ${(summary.cssBytesAfter / 1024).toFixed(1)} KB`,
+      )
+    } else {
+      fs.cpSync(distDir, stagingDir, { recursive: true })
+    }
+
+    const staged = listEmbeddedFiles(stagingDir)
+    const stagedBytes = staged.reduce((total, file) => total + fs.statSync(file.diskPath).size, 0)
+    console.log(`→ 内嵌前端资源：${staged.length} 个文件，共 ${mib(stagedBytes)} MiB`)
+    if (!options.useBun) await prepareNativeBundle(directory, staged)
+
+    for (const target of options.targets) {
+      await compileTarget(target, options, directory, staged)
+    }
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true })
   }
-
-  const staged = listEmbeddedFiles(stagingDir)
-  const stagedBytes = staged.reduce((total, file) => total + fs.statSync(file.diskPath).size, 0)
-  console.log(`→ 内嵌前端资源：${staged.length} 个文件，共 ${mb(stagedBytes)} MB`)
-
-  for (const target of options.targets) {
-    await compileTarget(target, options)
-  }
-
-  fs.rmSync(stagingDir, { recursive: true, force: true })
   console.log('全部完成。把 release/ 里的可执行文件单独发给用户即可运行。')
 }
 

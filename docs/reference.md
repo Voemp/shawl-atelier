@@ -48,12 +48,17 @@ src/
   assets/examples/ 内置示例 PNG
 scripts/
   compile.ts                        构建前端、优化资源并编译单文件程序
+  compile-native.ts                 压缩资源、生成索引和版本信息，调用 Zig
+  build.zig                         原生启动器的编译配置
+  launcher.zig                      单文件程序的本机静态服务和启动参数
   optimize-assets.ts                字体子集化和资源裁剪
-  compile-server.ts                 单文件程序的内置静态服务器
+  server-config.ts                  两种启动器共用的端口、探测路径和帮助文案
+  compile-server.ts                 Bun 打包方式的内置静态服务器
   subset-font.d.ts                  subset-font 类型声明
   virtual-embedded-assets.d.ts      虚拟资源模块类型声明
 tests/
   core.test.ts                      合成、校验、文件名和 PNG 读写测试
+  compile.ts                        本机单文件程序的体积和运行检查
   fixtures/                         三份参考成品
 docs/                               文档和预览图
 public/                             favicon
@@ -63,22 +68,23 @@ public/                             favicon
 
 ## 脚本
 
-| 脚本         | 命令                                                                                                                     | 作用                                         |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
-| `dev`        | `vite`                                                                                                                   | 启动开发服务器                               |
-| `build`      | `bun check --no-script && vite build`                                                                                    | 类型检查并构建前端                           |
-| `compile`    | `bun run scripts/compile.ts`                                                                                             | 编译单文件可执行程序                         |
-| `preview`    | `vite preview`                                                                                                           | 预览构建产物                                 |
-| `check`      | `bun check --no-script`                                                                                                  | 类型检查                                     |
-| `lint`       | `bun lint --no-script`                                                                                                   | 运行 lint                                    |
-| `lint:fix`   | `bun lint --no-script --fix`                                                                                             | 运行 lint 并自动修复                         |
-| `fmt`        | `bun fmt --no-script`                                                                                                    | 格式化代码                                   |
-| `fmt:check`  | `bun fmt --no-script --check`                                                                                            | 检查格式                                     |
-| `test`       | `bun test`                                                                                                               | 运行测试                                     |
-| `test:watch` | `bun test --watch`                                                                                                       | 监听文件变化并重跑测试                       |
-| `precommit`  | `bun fmt --no-script --staged && bun lint --no-script --staged --deny-warnings && bun check --no-script && bun run test` | 提交前检查                                   |
-| `verify`     | `bun run fmt:check && bun run lint && bun run check && bun run test && bun run build`                                    | 依次运行格式检查、lint、类型检查、测试和构建 |
-| `prepare`    | `simple-git-hooks`                                                                                                       | 安装 Git 提交钩子                            |
+| 脚本           | 命令                                                                                                                     | 作用                                         |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
+| `dev`          | `vite`                                                                                                                   | 启动开发服务器                               |
+| `build`        | `bun check --no-script && vite build`                                                                                    | 类型检查并构建前端                           |
+| `compile`      | `bun run scripts/compile.ts`                                                                                             | 编译单文件可执行程序                         |
+| `preview`      | `vite preview`                                                                                                           | 预览构建产物                                 |
+| `check`        | `bun check --no-script`                                                                                                  | 类型检查                                     |
+| `lint`         | `bun lint --no-script`                                                                                                   | 运行 lint                                    |
+| `lint:fix`     | `bun lint --no-script --fix`                                                                                             | 运行 lint 并自动修复                         |
+| `fmt`          | `bun fmt --no-script`                                                                                                    | 格式化代码                                   |
+| `fmt:check`    | `bun fmt --no-script --check`                                                                                            | 检查格式                                     |
+| `test`         | `bun test`                                                                                                               | 运行测试                                     |
+| `test:compile` | `bun run compile && bun run tests/compile.ts`                                                                            | 构建并验证本机单文件程序                     |
+| `test:watch`   | `bun test --watch`                                                                                                       | 监听文件变化并重跑测试                       |
+| `precommit`    | `bun fmt --no-script --staged && bun lint --no-script --staged --deny-warnings && bun check --no-script && bun run test` | 提交前检查                                   |
+| `verify`       | `bun run fmt:check && bun run lint && bun run check && bun run test && bun run build`                                    | 依次运行格式检查、lint、类型检查、测试和构建 |
+| `prepare`      | `simple-git-hooks`                                                                                                       | 安装 Git 提交钩子                            |
 
 ## 工具配置
 

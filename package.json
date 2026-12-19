@@ -24,6 +24,7 @@
     "fmt": "bun fmt --no-script",
     "fmt:check": "bun fmt --no-script --check",
     "test": "bun test",
+    "test:compile": "bun run compile && bun run tests/compile.ts",
     "test:watch": "bun test --watch",
     "precommit": "bun fmt --no-script --staged && bun lint --no-script --staged --deny-warnings && bun check --no-script && bun run test",
     "verify": "bun run fmt:check && bun run lint && bun run check && bun run test && bun run build",
@@ -42,10 +43,12 @@
     "solid-js": "^2.0.5"
   },
   "devDependencies": {
+    "@napi-rs/lzma": "1.5.3",
     "@solidjs/vite-plugin": "^3.0.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/bun": "^1.5.0",
     "@types/node": "^26.6.12",
+    "@zigc/cli": "0.15.1",
     "simple-git-hooks": "^2.14.0",
     "subset-font": "2.10.0",
     "tailwindcss": "^4.3.5",
