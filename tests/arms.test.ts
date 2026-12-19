@@ -1,9 +1,12 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 import type { PlayerModel } from '../src/core/contracts'
 import type { RasterImage } from '../src/core/raster'
 
 import { adaptArms } from '../src/core/arms'
+import { readPixel } from '../src/core/raster'
+import { decodePngRaster } from '../src/lib/png'
 
 const columns = {
   slim: {
@@ -89,4 +92,87 @@ describe.each(['default', 'slim'] satisfies PlayerModel[])('arm UVs for %s', (mo
       expectPixels(result, expected)
     },
   )
+})
+
+describe('TornPaint 樱花花瓣款的粗壮版', () => {
+  const original = decodePngRaster(
+    readFileSync(new URL('../src/assets/shawls/CherryBlossom.slim.png', import.meta.url)),
+  )
+  const wide = adaptArms(original, 'default', 'petals')
+
+  it('两臂外层的六朵十字花各保留五个原色像素，肩顶跨到内侧的花瓣保持原位', () => {
+    // 按花心定位，独立重建预期外层。整块比较也能捕获花瓣尖旁边多出的像素。
+    const expected = new Uint8ClampedArray(original.data.length)
+    for (const [x, y, destX] of [
+      [45, 37, 46],
+      [42, 39, 42],
+      [52, 39, 53], // 右臂前、外、后
+      [53, 53, 54],
+      [56, 54, 57],
+      [60, 53, 61], // 左臂前、外、后
+    ]) {
+      for (const [dx, dy] of [
+        [0, -1],
+        [-1, 0],
+        [0, 0],
+        [1, 0],
+        [0, 1],
+      ]) {
+        const pixel = readPixel(original, x + dx, y + dy)
+        expect(pixel[3]).toBe(255)
+        expected.set(pixel, ((y + dy) * 64 + destX + dx) * 4)
+      }
+    }
+    for (const [x, y] of [
+      [52, 49],
+      [53, 49],
+      [52, 50],
+      [53, 50],
+      [49, 52],
+      [50, 52],
+    ]) {
+      expected.set(readPixel(original, x, y), (y * 64 + x) * 4)
+    }
+    for (const [x, y] of [
+      [40, 32],
+      [48, 48],
+    ]) {
+      for (let row = y; row < y + 16; row++) {
+        const offset = (row * 64 + x) * 4
+        expect(wide.data.slice(offset, offset + 64), `外层 (${x}, ${row})`).toEqual(
+          expected.slice(offset, offset + 64),
+        )
+      }
+    }
+  })
+
+  it('右臂内侧与背面、左臂正面与外侧的叶尖跨缝仍各占两列', () => {
+    for (const [x, y] of [
+      [50, 23],
+      [38, 55],
+    ]) {
+      for (const row of [y, y + 1]) {
+        for (let col = x - 1; col <= x + 2; col++) {
+          expect(readPixel(wide, col + 1, row)).toEqual(readPixel(original, col, row))
+        }
+      }
+    }
+  })
+
+  it('肩顶与前后面拼缝逐像素对齐，右肩的三个浅粉色高光不拉伸', () => {
+    for (const [x, y] of [
+      [40, 16],
+      [32, 48],
+    ]) {
+      for (let col = 0; col < 4; col++) {
+        expect(readPixel(wide, x + 4 + col, y)).toEqual(readPixel(wide, x + 15 - col, y + 4))
+        expect(readPixel(wide, x + 4 + col, y + 3)).toEqual(readPixel(wide, x + 4 + col, y + 4))
+      }
+    }
+    for (const y of [17, 18]) {
+      for (const x of [44, 45, 46, 47]) {
+        expect(readPixel(wide, x, y)).toEqual(readPixel(original, Math.min(x, 46), y))
+      }
+    }
+  })
 })

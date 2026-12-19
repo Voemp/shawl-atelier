@@ -1,3 +1,4 @@
+import type { ArmLayout } from './arms'
 import type { AuthorId } from './authors'
 import type { ModelSources } from './contracts'
 
@@ -16,6 +17,7 @@ interface Style {
   readonly id: string
   readonly style: string
   readonly author: AuthorId
+  readonly armLayout?: ArmLayout
 }
 
 // id 对应同名 PNG，作者提供的细臂版用 .slim.png。每组第一款为默认款。
@@ -28,7 +30,7 @@ const STYLES = {
   vanilla: [{ id: 'VanillaCape', style: '经典款', author: '170651403' }],
   sakura: [
     { id: 'SakuraCape', style: '系带款', author: '1752638200' },
-    { id: 'CherryBlossom', style: '花瓣款', author: 'tornpaint' },
+    { id: 'CherryBlossom', style: '花瓣款', author: 'tornpaint', armLayout: 'petals' },
   ],
   twitch: [
     { id: 'PurpleHeart', style: '紫心披肩', author: '373100342' },
@@ -71,7 +73,7 @@ const files: Partial<Record<string, string>> = import.meta.glob<string>('../asse
   import: 'default',
 })
 
-type CatalogStyle = (typeof STYLES)[CapeId][number]
+type CatalogStyle = Style & (typeof STYLES)[CapeId][number]
 
 export type ShawlPreset = CatalogStyle &
   ModelSources & {

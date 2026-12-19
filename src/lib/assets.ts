@@ -1,6 +1,6 @@
 import type { RasterImage } from '../core/raster'
 
-import { adaptArms } from '../core/arms'
+import { adaptArms, type ArmLayout } from '../core/arms'
 import {
   validateAsset,
   validateAssetSize,
@@ -74,14 +74,16 @@ async function fetchAsset(kind: AssetKind, url: string): Promise<AssetParseResul
   }
 }
 
+type BuiltinSource = ModelSources & { readonly kind: AssetKind; readonly armLayout?: ArmLayout }
+
 function adaptSingle(
-  kind: AssetKind,
+  preset: BuiltinSource,
   original: AssetParseResult,
   target: PlayerModel,
 ): BuiltinResult {
   if (!original.ok) return original
-  const adapted = adaptArms(original.image, target)
-  const issue = validateAsset(kind, adapted)
+  const adapted = adaptArms(original.image, target, preset.armLayout)
+  const issue = validateAsset(preset.kind, adapted)
   if (issue) return { ok: false, error: issue }
   const images =
     target === 'slim'
@@ -91,15 +93,13 @@ function adaptSingle(
 }
 
 // 优先使用作者的两张原图。只有一张可用时补齐另一版，并记录实际来源。
-export async function fetchBuiltin(
-  preset: ModelSources & { readonly kind: AssetKind },
-): Promise<BuiltinResult> {
+export async function fetchBuiltin(preset: BuiltinSource): Promise<BuiltinResult> {
   const { kind, url, slimUrl } = preset
-  if (url === null) return adaptSingle(kind, await fetchAsset(kind, slimUrl), 'default')
-  if (slimUrl === null) return adaptSingle(kind, await fetchAsset(kind, url), 'slim')
+  if (url === null) return adaptSingle(preset, await fetchAsset(kind, slimUrl), 'default')
+  if (slimUrl === null) return adaptSingle(preset, await fetchAsset(kind, url), 'slim')
 
   const [wide, slim] = await Promise.all([fetchAsset(kind, url), fetchAsset(kind, slimUrl)])
-  if (!wide.ok) return adaptSingle(kind, slim, 'default')
-  if (!slim.ok) return adaptSingle(kind, wide, 'slim')
+  if (!wide.ok) return adaptSingle(preset, slim, 'default')
+  if (!slim.ok) return adaptSingle(preset, wide, 'slim')
   return { ok: true, images: { default: wide.image, slim: slim.image }, adapted: null }
 }
