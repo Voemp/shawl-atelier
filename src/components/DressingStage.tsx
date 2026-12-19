@@ -11,6 +11,7 @@ import { IconRotateCcw } from './icons'
 import { cameraOrbit } from './stage-camera'
 import { loadStageCape, type CapeStatus } from './stage-cape'
 import { stageSkinCanvas } from './stage-skin'
+import { bindStageGestures } from './stage-touch'
 import { observeStage } from './stage-viewport'
 import { StageBackdrop } from './StageBackdrop'
 
@@ -35,7 +36,7 @@ const CAMERA_VIEWS: ReadonlyArray<{
 ]
 
 const toggleClass =
-  'h-[30px] rounded-full px-2.5 text-xs font-semibold whitespace-nowrap text-ink-soft transition-[background-color,color,transform] duration-200 hover:bg-ink/5 hover:text-ink active:scale-95 data-[pressed]:bg-ink data-[pressed]:text-[#fffaf5] max-[840px]:h-10 @max-[368px]:flex-1'
+  'h-[30px] rounded-full px-2.5 text-xs font-semibold whitespace-nowrap text-ink-soft transition-[background-color,color,transform] duration-200 hover:bg-ink/5 hover:text-ink active:scale-95 data-[pressed]:bg-ink data-[pressed]:text-[#fffaf5] max-[840px]:h-10 @max-[23rem]:flex-1 @max-[23rem]:px-0'
 
 export interface StageAppearance {
   model: PlayerModel
@@ -105,18 +106,15 @@ export function DressingStage(props: DressingStageProps) {
     setStage({ viewer, ...viewport })
     setCameraView('front')
 
-    const handleUserOrbit = () => {
+    const unbindGestures = bindStageGestures(canvas, () => {
       viewport.setTween(null)
       setCameraView(null)
-    }
-    canvas.addEventListener('pointerdown', handleUserOrbit)
-    canvas.addEventListener('wheel', handleUserOrbit, { passive: true })
+    })
 
     // eslint-disable-next-line typescript/consistent-return -- onSettled 的回调允许返回清理函数
     return () => {
       viewport.disconnect()
-      canvas.removeEventListener('pointerdown', handleUserOrbit)
-      canvas.removeEventListener('wheel', handleUserOrbit)
+      unbindGestures()
       viewer.dispose()
     }
   })
@@ -231,7 +229,7 @@ export function DressingStage(props: DressingStageProps) {
         ref={(el) => {
           mountEl = el
         }}
-        class="absolute inset-0 my-auto max-h-[145cqw] max-[840px]:bottom-10 @max-[368px]:bottom-20"
+        class="absolute inset-0 my-auto max-h-[145cqw] max-[840px]:bottom-10 @max-[23rem]:bottom-20"
       >
         <span
           class="pointer-events-none absolute bottom-[12%] left-1/2 h-[clamp(28px,8%,54px)] w-[clamp(144px,42%,300px)] -translate-x-1/2 translate-y-1/2 bg-[radial-gradient(ellipse_at_center,rgba(58,29,46,0.32)_0%,rgba(58,29,46,0.16)_38%,rgba(58,29,46,0)_72%)] blur-[5px]"
@@ -242,7 +240,7 @@ export function DressingStage(props: DressingStageProps) {
           ref={(el) => {
             canvasEl = el
           }}
-          class="absolute inset-0 z-[1] block size-full cursor-grab touch-none focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-sakura-700 active:cursor-grabbing"
+          class="absolute inset-0 z-[1] block size-full cursor-grab touch-pan-y! focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-sakura-700 active:cursor-grabbing"
           tabindex={0}
           aria-label={previewLabel()}
           aria-busy={previewPending() ? 'true' : 'false'}
@@ -283,7 +281,7 @@ export function DressingStage(props: DressingStageProps) {
         </div>
       </Show>
 
-      <div class="absolute bottom-5 left-1/2 z-[4] flex w-max max-w-[calc(100%-24px)] -translate-x-1/2 items-center gap-1 rounded-full border border-white/75 bg-card-bright/85 p-[5px] shadow-dock backdrop-blur-[14px] backdrop-saturate-[1.1] max-[1260px]:bottom-4 max-[840px]:bottom-3 max-[840px]:gap-0.5 max-[840px]:p-1 @max-[368px]:w-[248px] @max-[368px]:flex-col @max-[368px]:items-stretch @max-[368px]:rounded-[24px]">
+      <div class="absolute bottom-5 left-1/2 z-[4] flex w-max max-w-[calc(100%-24px)] -translate-x-1/2 items-center gap-1 rounded-full border border-white/75 bg-card-bright/85 p-[5px] shadow-dock backdrop-blur-[14px] backdrop-saturate-[1.1] max-[1260px]:bottom-4 max-[840px]:bottom-3 max-[840px]:gap-0.5 max-[840px]:p-1 @max-[23rem]:w-[15.5rem] @max-[23rem]:flex-col @max-[23rem]:items-stretch @max-[23rem]:rounded-[24px]">
         <ToggleGroup
           aria-label="动作"
           value={[pose()]}
@@ -301,7 +299,7 @@ export function DressingStage(props: DressingStageProps) {
         </ToggleGroup>
 
         <span
-          class="mx-1 h-[18px] w-px shrink-0 bg-line-strong max-[840px]:mx-0.5 @max-[368px]:hidden"
+          class="mx-1 h-[18px] w-px shrink-0 bg-line-strong max-[840px]:mx-0.5 @max-[23rem]:hidden"
           aria-hidden="true"
         />
 
@@ -314,7 +312,7 @@ export function DressingStage(props: DressingStageProps) {
               const next = values.at(0)
               if (next) rotateTo(next)
             }}
-            class="flex items-center gap-0.5 @max-[368px]:flex-1"
+            class="flex items-center gap-0.5 @max-[23rem]:flex-1"
           >
             <For each={CAMERA_VIEWS}>
               {(item) => (
