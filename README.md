@@ -105,25 +105,6 @@ bun run compile --skip-web-build --target=bun-darwin-arm64,bun-darwin-x64
 - 运行参数：`--port <端口>`（`0` 为随机端口）、`--no-open`（不自动打开浏览器）、`--version`、`--help`。
 - 打包机只需要 Bun 1.5.0+ 与已安装的依赖（含 `subset-font`），不再需要 Node.js 或 pnpm；`bun run compile` 会先调用 `bun run build`，生成的单文件程序不依赖这些工具。
 
-### 体积与运行时优化
-
-Windows x64 产物的实测变化（同一台机器）：
-
-| 项目                      | 第一版（仅 trim）     | 当前版本                             |
-| ------------------------- | --------------------- | ------------------------------------ |
-| 可执行文件                | 100.5 MB              | **64.8 MB**（完整运行时为 165.8 MB） |
-| 内嵌前端资源              | 281 个文件 / 10.75 MB | **39 个文件 / 1.06 MB**              |
-| 启动到就绪                | 约 15.5 ms            | **约 12 ms**                         |
-| 空闲内存（工作集 / 私有） | 13.5 MB / 47.8 MB     | **12.3 MB / 42.3 MB**                |
-| 载入全部资源后工作集      | 25.2 MB               | **14.1 MB**                          |
-
-具体做法：
-
-- **AOT + trim**：本机目标启用 Bun 1.5 的 `aot`、`trim` 与 `functionSource: false`，去掉 JIT、解释器、CLI、打包器等用不到的运行时部分。Bun 1.5 的 AOT 只能编译当前平台，交叉编译目标仍启用 trim 但不带 AOT（Linux x64 约 86 MB）。
-- **不依赖 Node 兼容层**：打包脚本用虚拟模块 `virtual:embedded-assets` 把每个前端文件以 `with { type: "file" }` 交给 Bun 内嵌，资源枚举与读取使用 `Bun.Glob` / `Bun.file`，运行时入口只调用 `Bun.serve`、`Bun.file`、`Bun.connect`、`Bun.spawnSync`，MIME 类型由 `Bun.file().type` 推断，不再引入 `node:fs`、`node:path`、`fetch`；检测已运行实例用 `Bun.connect` 发一个最小 HTTP 请求，打开浏览器用 `Bun.spawnSync`。
-- **字体子集化**：`scripts/optimize-assets.ts` 扫描 `src/` 与 `index.html` 里实际出现的字符，用 `subset-font`（HarfBuzz WASM）对 `@font-face` 分片做子集化，只保留用到的 34 个分片并去掉 `.woff` 旧格式回退，字体从约 10 MB 降到 0.22 MB，CSS 从 293.5 KB 降到 88.8 KB。用户输入的文件名里若有子集之外的字符，会按字体栈回退到系统字体显示。
-- 可选打包参数：`--no-trim` 关闭 AOT 与运行时裁剪（排错用，产物更大）、`--no-font-subset` 保留完整字体分片。
-
 ## 目录
 
 ```text
