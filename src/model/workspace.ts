@@ -5,7 +5,8 @@ import type { BuiltinPreset } from '../core/presets'
 import type { RasterImage } from '../core/raster'
 import type { AssetProblem, BuiltinResult } from '../lib/assets'
 
-import { stripPngExtension } from '../core/filename'
+import { stripPngExtension, suggestOutputStem } from '../core/filename'
+import { OFFICIAL_CAPES } from '../core/official-capes'
 import { BUILTIN_SKIN, DEFAULT_SHAWL } from '../core/presets'
 import { fetchBuiltin, parseAssetFile } from '../lib/assets'
 
@@ -83,6 +84,15 @@ export function selectModel(slot: SlotState<ModelAssets>, model: PlayerModel): S
 export function selectedShawl(slot: SlotState) {
   const preset = slot.kind === 'loading' ? slot.requested : slot.asset?.preset
   return preset?.kind === 'cape' ? preset : undefined
+}
+
+// 只根据已载入的披肩命名，原皮肤文件名、手臂版型和预览装备都不参与。
+export function shawlOutputStem(shawl: Asset | null) {
+  if (!shawl) return ''
+  if (shawl.kind === 'upload') return suggestOutputStem('自定义', shawl.fileName)
+  const { preset } = shawl
+  if (preset.kind !== 'cape') return ''
+  return suggestOutputStem(OFFICIAL_CAPES[preset.capeId].name, preset.style)
 }
 
 export type PreviewVersion = 'result' | 'skin'

@@ -13,12 +13,12 @@ import { SiteFooter } from './components/SiteFooter'
 import { SiteHeader } from './components/SiteHeader'
 import { StagePanel } from './components/StagePanel'
 import { composeShawl } from './core/compose'
-import { normalizeOutputStem, suggestOutputStem } from './core/filename'
+import { normalizeOutputStem } from './core/filename'
 import { CAPE_GROUPS, BUILTIN_SKIN, DEFAULT_SHAWL } from './core/presets'
 import { captureGalleryFocus } from './hooks/galleryFocus'
 import { downloadBlob, rasterToPngBlob } from './lib/dom'
 import { createDownloadFeedback, type DownloadFeedback } from './model/download'
-import { createWorkspace, selectModel } from './model/workspace'
+import { createWorkspace, selectModel, shawlOutputStem } from './model/workspace'
 
 function StagePlaceholder(props: { hasError: boolean }) {
   return (
@@ -92,11 +92,7 @@ export default function App() {
     return { skin, cape, composition: composed }
   })
 
-  const suggestedStem = createMemo(() => {
-    const skin = skinAsset()
-    const cape = capeAsset()
-    return skin && cape ? suggestOutputStem(skin.fileName, cape.fileName) : ''
-  })
+  const suggestedStem = createMemo(() => shawlOutputStem(capeAsset()))
 
   const outputStem = createMemo(() => stemEdit() ?? suggestedStem())
 
@@ -156,7 +152,7 @@ export default function App() {
   }
 
   const normalizeStem = () => {
-    const suggested = suggestedStem() || 'Skin_WithCape'
+    const suggested = suggestedStem()
     const stem = normalizeOutputStem(outputStem(), suggested)
     if (stemEdit() !== null) editStem(stem === suggested ? null : stem)
     return stem
@@ -265,7 +261,7 @@ export default function App() {
               <ExportPanel
                 stats={data().composition.stats}
                 outputStem={outputStem()}
-                fallbackStem={suggestedStem() || 'Skin_WithCape'}
+                fallbackStem={suggestedStem()}
                 ready={ready()}
                 pending={pendingAny()}
                 feedback={feedback()}

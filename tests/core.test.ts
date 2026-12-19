@@ -277,13 +277,41 @@ describe('PNG boundary', () => {
 })
 
 describe('output file names', () => {
-  it('follows the supplied Skin_ naming pattern', () => {
-    expect(suggestOutputStem('Skin_Squint.png', 'SakuraCape.png')).toBe('Skin_SakuraCape')
-    expect(suggestOutputStem('steve.png', 'SakuraCape.png')).toBe('steve_SakuraCape')
+  it.each([
+    ['樱花', '花瓣款', 'Skin_樱花_花瓣款'],
+    ['15周年', '长款', 'Skin_15周年_长款'],
+    ['MC Championship', '带王冠', 'Skin_MC Championship_带王冠'],
+    ['紫心', '紫心披肩', 'Skin_紫心_紫心披肩'],
+    ['自定义', '我的  星空.v2.slim.PNG', 'Skin_自定义_我的  星空.v2.slim'],
+    ['自定义', '草图.png.png', 'Skin_自定义_草图.png'],
+    ['自定义', 'Skin_雪披风.png', 'Skin_自定义_雪披风'],
+    ['自定义', 'skin_SKIN_ 雪.png', 'Skin_自定义_雪'],
+    [' 自/定义 ', '  星\\空:\u0000?.png ', 'Skin_自定义_星空'],
+    ['自定义', ' ...?.png', 'Skin_自定义'],
+    ['自定义', 'Skin_.png', 'Skin_自定义'],
+    ['自定义', '', 'Skin_自定义'],
+    ['<>|', '花瓣款', 'Skin_花瓣款'],
+    ['', '', 'Skin'],
+  ])('用披风名「%s」和披肩名「%s」生成下载建议名', (capeName, shawlName, expected) => {
+    const suggested = suggestOutputStem(capeName, shawlName)
+    expect(suggested).toBe(expected)
+    expect(normalizeOutputStem(suggested, suggested)).toBe(expected)
   })
 
-  it('removes path characters and trailing .png while keeping a fallback', () => {
-    expect(normalizeOutputStem('  我的/披肩?.png ', 'fallback')).toBe('我的披肩')
-    expect(normalizeOutputStem(' ... ', 'fallback')).toBe('fallback')
+  it('限制完整建议名的长度，为 .png 预留空间并避免截断字符', () => {
+    const name = 'a'.repeat(86)
+    expect(suggestOutputStem('自定义', name + '🌸.png')).toBe('Skin_自定义_' + name)
+    expect(suggestOutputStem('自定义', name + '.v2.png')).toBe('Skin_自定义_' + name)
+    expect(suggestOutputStem('自定义', '星'.repeat(80))).toBe('Skin_自定义_' + '星'.repeat(78))
+    const longCape = 'x'.repeat(90)
+    expect(suggestOutputStem(longCape, '长款')).toBe('Skin_' + longCape)
+  })
+
+  it('保留手动命名，清空或只剩无效字符时回退到建议名', () => {
+    const suggested = suggestOutputStem('樱花', '花瓣款')
+    expect(normalizeOutputStem('  我的/披肩?.png ', suggested)).toBe('我的披肩')
+    expect(normalizeOutputStem('', suggested)).toBe('Skin_樱花_花瓣款')
+    expect(normalizeOutputStem('<|?*>', suggested)).toBe('Skin_樱花_花瓣款')
+    expect(normalizeOutputStem(' ... ', suggested)).toBe('Skin_樱花_花瓣款')
   })
 })

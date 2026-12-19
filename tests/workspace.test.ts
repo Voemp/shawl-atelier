@@ -5,7 +5,13 @@ import { flush } from 'solid-js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { BUILTIN_SKIN, CAPE_GROUPS, DEFAULT_SHAWL } from '../src/core/presets'
-import { createWorkspace, loadAssets, selectedShawl, selectModel } from '../src/model/workspace'
+import {
+  createWorkspace,
+  loadAssets,
+  selectedShawl,
+  selectModel,
+  shawlOutputStem,
+} from '../src/model/workspace'
 
 const ribbon = readFileSync(new URL('../src/assets/shawls/SakuraCape.png', import.meta.url))
 
@@ -36,6 +42,28 @@ describe('workspace assets', () => {
     expect(slim).toMatchObject({ kind: 'builtin', adapted: true, fileName: 'SakuraCape.slim.png' })
     expect(wide.preset).toBe(preset)
     expect(slim.preset).toBe(preset)
+    expect(shawlOutputStem(wide)).toBe('Skin_樱花_系带款')
+    expect(shawlOutputStem(slim)).toBe(shawlOutputStem(wide))
+  })
+
+  it.each(CAPE_GROUPS.flatMap(({ name, styles }) => styles.map((preset) => ({ name, preset }))))(
+    '$name 的 $preset.style 按披风原名和款式命名，不使用素材 ID、缩写或额外后缀',
+    async ({ name, preset }) => {
+      const { choose, cape } = setup()
+      await choose(preset)
+      expect(shawlOutputStem(cape().asset)).toBe(`Skin_${name}_${preset.style}`)
+    },
+  )
+
+  it('上传的披肩使用自定义标识和原文件名，不沿用上个披风的名称', async () => {
+    const { workspace, choose, cape } = setup()
+    await choose()
+    await workspace.load({
+      kind: 'upload',
+      target: 'cape',
+      file: new File([original], '落樱.png'),
+    })
+    expect(shawlOutputStem(cape().asset)).toBe('Skin_自定义_落樱')
   })
 })
 
