@@ -1,8 +1,10 @@
-import { For, Show, createEffect, createSignal, onSettled } from 'solid-js'
 import { Button } from '@ui-sdk/solid/button'
 import { Toggle, ToggleGroup } from '@ui-sdk/solid/toggle'
 import { SkinViewer, WalkingAnimation, WaveAnimation } from 'skinview3d'
+import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js'
+
 import type { RasterImage } from '../core/raster'
+
 import { rasterToCanvas } from '../lib/dom'
 import { IconRotateCcw } from './icons'
 
@@ -44,6 +46,10 @@ export function DressingStage(props: DressingStageProps) {
   const [webglError, setWebglError] = createSignal(false)
   const [pose, setPose] = createSignal<Pose>('stand')
   const [cameraView, setCameraView] = createSignal<CameraView | null>('front')
+  const selectedView = createMemo<CameraView[]>(() => {
+    const view = cameraView()
+    return view ? [view] : []
+  })
 
   const cancelTween = () => {
     if (tweenId !== null) {
@@ -54,12 +60,14 @@ export function DressingStage(props: DressingStageProps) {
 
   onSettled(() => {
     if (!canvasEl || !mountEl) return
+    const canvas = canvasEl
+    const mount = mountEl
 
     try {
       viewer = new SkinViewer({
-        canvas: canvasEl,
-        width: Math.max(1, Math.round(mountEl.clientWidth)),
-        height: Math.max(1, Math.round(mountEl.clientHeight)),
+        canvas,
+        width: Math.max(1, Math.round(mount.clientWidth)),
+        height: Math.max(1, Math.round(mount.clientHeight)),
         model: 'auto-detect',
         fov: 48,
         zoom: 0.8,
@@ -80,28 +88,29 @@ export function DressingStage(props: DressingStageProps) {
 
     const resize = () => {
       if (activeViewer.disposed) return
-      const rect = mountEl!.getBoundingClientRect()
+      const rect = mount.getBoundingClientRect()
       activeViewer.setSize(
         Math.max(1, Math.round(rect.width)),
         Math.max(1, Math.round(rect.height)),
       )
     }
     const observer = new ResizeObserver(resize)
-    observer.observe(mountEl)
+    observer.observe(mount)
     resize()
 
     const handleUserOrbit = () => {
       cancelTween()
       setCameraView(null)
     }
-    canvasEl.addEventListener('pointerdown', handleUserOrbit)
-    canvasEl.addEventListener('wheel', handleUserOrbit, { passive: true })
+    canvas.addEventListener('pointerdown', handleUserOrbit)
+    canvas.addEventListener('wheel', handleUserOrbit, { passive: true })
 
+    // eslint-disable-next-line typescript/consistent-return -- onSettled 的回调允许返回清理函数
     return () => {
       observer.disconnect()
       cancelTween()
-      canvasEl?.removeEventListener('pointerdown', handleUserOrbit)
-      canvasEl?.removeEventListener('wheel', handleUserOrbit)
+      canvas.removeEventListener('pointerdown', handleUserOrbit)
+      canvas.removeEventListener('wheel', handleUserOrbit)
       activeViewer.dispose()
       viewer = null
     }
@@ -233,30 +242,28 @@ export function DressingStage(props: DressingStageProps) {
       </canvas>
 
       <Show when={webglError()}>
-        <div
+        <output
           data-name="stage-fallback"
           class="absolute inset-0 z-[2] flex flex-col items-center justify-center gap-2 px-8 pt-8 pb-24 text-center text-ink-soft"
-          role="status"
         >
           <strong class="text-[15px]">这台设备暂时无法启动 3D 预览</strong>
           <span class="max-w-[28em] text-[12.5px] leading-[1.7] text-muted">
             合成本身不受影响，仍可在贴图检视中查看像素并下载皮肤。
           </span>
-        </div>
+        </output>
       </Show>
 
       <Show when={props.pending}>
-        <div
+        <output
           data-name="stage-pending"
           class="pointer-events-none absolute top-4 left-1/2 z-[3] inline-flex h-[30px] -translate-x-1/2 items-center gap-[7px] rounded-full bg-ink/80 px-3 text-[11.5px] font-semibold whitespace-nowrap text-[#fffaf5] backdrop-blur-[6px]"
-          role="status"
         >
           <span
             class="size-3 animate-spin rounded-full border-[1.6px] border-white/30 border-t-white"
             aria-hidden="true"
           />
           正在换上新的图层
-        </div>
+        </output>
       </Show>
 
       <div class="absolute bottom-5 left-1/2 z-[4] flex max-w-[calc(100%-24px)] -translate-x-1/2 items-center gap-1 rounded-full border border-white/75 bg-card-bright/85 p-[5px] shadow-dock backdrop-blur-[14px] backdrop-saturate-[1.1] max-[1260px]:bottom-4 max-[720px]:bottom-3 max-[720px]:gap-0.5 max-[720px]:p-1">
@@ -284,11 +291,11 @@ export function DressingStage(props: DressingStageProps) {
         <div class="flex items-center gap-0.5">
           <ToggleGroup
             aria-label="视角"
-            value={cameraView() ? [cameraView()!] : []}
+            value={selectedView()}
             deselectable={false}
             onValueChange={(values) => {
               const next = values[0]
-              if (next) rotateTo(next as CameraView)
+              if (next) rotateTo(next)
             }}
             class="flex items-center gap-0.5"
           >

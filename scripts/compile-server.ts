@@ -2,16 +2,14 @@
 /**
  * 披肩铺单文件程序的内置静态服务器。
  *
- * 打包时 scripts/build-standalone.ts 会把前端资源和版本号直接编译进可执行文件，
+ * 打包时 scripts/compile.ts 会把前端资源和版本号直接编译进可执行文件，
  * 这里只依赖 Bun 自带的 serve / file / connect / spawnSync，不读取磁盘上的 dist/，
  * 也不引入 node:fs、node:path、fetch 等会增大产物的依赖。
  */
-import { embeddedAssets as embeddedAssetsRaw } from 'virtual:embedded-assets'
+import { embeddedAssets } from 'virtual:embedded-assets'
 
 // eslint-disable-next-line no-underscore-dangle -- 打包时通过 define 注入的版本号常量
 declare const __APP_VERSION__: string
-
-const embeddedAssets = embeddedAssetsRaw as Readonly<Record<string, string>>
 
 const APP_NAME = '披肩铺'
 const APP_VERSION = __APP_VERSION__
@@ -19,26 +17,6 @@ const HOSTNAME = '127.0.0.1'
 const DEFAULT_PORT = 38173
 const PING_PATH = '/__shawl_atelier__/ping'
 const PING_TOKEN = 'shawl-atelier'
-
-const MIME_TYPES: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.map': 'application/json; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.webp': 'image/webp',
-  '.ico': 'image/x-icon',
-  '.woff': 'font/woff',
-  '.woff2': 'font/woff2',
-  '.ttf': 'font/ttf',
-  '.wasm': 'application/wasm',
-  '.txt': 'text/plain; charset=utf-8',
-}
 
 interface StaticAsset {
   readonly embeddedPath: string
@@ -56,11 +34,11 @@ interface CliOptions {
 function buildAssetTable(): Map<string, StaticAsset> {
   const assets = new Map<string, StaticAsset>()
   for (const [urlPath, embeddedPath] of Object.entries(embeddedAssets)) {
-    const dot = urlPath.lastIndexOf('.')
-    const extension = dot >= 0 ? urlPath.slice(dot).toLowerCase() : ''
+    const file = Bun.file(embeddedPath)
     assets.set(urlPath, {
       embeddedPath,
-      contentType: MIME_TYPES[extension] ?? 'application/octet-stream',
+      // MIME 类型直接交给 Bun.file() 按扩展名推断，不再手写映射表。
+      contentType: file.type,
       // Vite 输出的 assets/ 文件名带内容哈希，可以长期缓存；其余文件每次校验。
       cacheControl: urlPath.startsWith('/assets/')
         ? 'public, max-age=31536000, immutable'

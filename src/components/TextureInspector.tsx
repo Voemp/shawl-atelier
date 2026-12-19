@@ -1,5 +1,6 @@
-import { For, Show, createEffect, createMemo, createSignal } from 'solid-js'
 import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from '@ui-sdk/solid/tabs'
+import { For, Show, createEffect, createMemo, createSignal } from 'solid-js'
+
 import { scaleNearest, type Composition } from '../core/compose'
 import { readPixel, toHexColor, type RasterImage } from '../core/raster'
 

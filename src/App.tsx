@@ -1,22 +1,7 @@
 import { Show, createMemo, createSignal, onSettled } from 'solid-js'
-import { AssetSlot } from './components/AssetSlot'
-import { CapeGallery } from './components/CapeGallery'
-import { ExportPanel } from './components/ExportPanel'
-import { SiteHeader } from './components/SiteHeader'
-import { StagePanel } from './components/StagePanel'
-import { IconCheck, IconInfo } from './components/icons'
-import { composeShawl } from './core/compose'
+
 import type { AssetKind } from './core/contracts'
-import { normalizeOutputStem, stripPngExtension, suggestOutputStem } from './core/filename'
-import {
-  BUILTIN_CAPES,
-  BUILTIN_SKIN,
-  DEFAULT_CAPE_ID,
-  type BuiltinCapePreset,
-} from './core/presets'
 import type { RasterImage } from './core/raster'
-import { fetchAsset, parseAssetFile, type AssetParseResult } from './lib/assets'
-import { downloadBlob, rasterToCanvas, rasterToPngBlob } from './lib/dom'
 import type {
   Asset,
   DownloadStatus,
@@ -24,6 +9,23 @@ import type {
   SlotState,
   WorkspaceSlots,
 } from './model/workspace'
+
+import { AssetSlot } from './components/AssetSlot'
+import { CapeGallery } from './components/CapeGallery'
+import { ExportPanel } from './components/ExportPanel'
+import { IconCheck, IconInfo } from './components/icons'
+import { SiteHeader } from './components/SiteHeader'
+import { StagePanel } from './components/StagePanel'
+import { composeShawl } from './core/compose'
+import { normalizeOutputStem, stripPngExtension, suggestOutputStem } from './core/filename'
+import {
+  BUILTIN_CAPES,
+  BUILTIN_SKIN,
+  DEFAULT_CAPE_ID,
+  type BuiltinCapePreset,
+} from './core/presets'
+import { fetchAsset, parseAssetFile, type AssetParseResult } from './lib/assets'
+import { downloadBlob, rasterToCanvas, rasterToPngBlob } from './lib/dom'
 
 let uploadSequence = 0
 
@@ -194,14 +196,16 @@ export default function App() {
     const skinRequest = (requestIds.skin += 1)
     const capeRequest = (requestIds.cape += 1)
 
-    void Promise.all([
-      fetchAsset('skin', BUILTIN_SKIN.url),
-      fetchAsset('cape', capePreset.url),
-    ]).then(([skinResult, capeResult]) => {
+    const loadExamples = async () => {
+      const [skinResult, capeResult] = await Promise.all([
+        fetchAsset('skin', BUILTIN_SKIN.url),
+        fetchAsset('cape', capePreset.url),
+      ])
       if (cancelled) return
       commitBuiltin('skin', skinRequest, skinResult, BUILTIN_SKIN)
       commitBuiltin('cape', capeRequest, capeResult, capePreset)
-    })
+    }
+    void loadExamples()
 
     return () => {
       cancelled = true

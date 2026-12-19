@@ -1,8 +1,10 @@
-import { Show } from 'solid-js'
 import { Button } from '@ui-sdk/solid/button'
+import { Show } from 'solid-js'
+
 import type { AssetKind } from '../core/contracts'
-import { createDropTarget } from '../hooks/createDropTarget'
 import type { SlotState } from '../model/workspace'
+
+import { createDropTarget } from '../hooks/createDropTarget'
 import { IconAlert, IconUpload } from './icons'
 
 interface AssetSlotProps {

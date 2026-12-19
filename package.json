@@ -7,15 +7,15 @@
   "scripts": {
     "dev": "vite",
     "build": "bun check --no-script && vite build",
-    "build:standalone": "bun run scripts/build-standalone.ts",
+    "compile": "bun run scripts/compile.ts",
     "preview": "vite preview",
     "check": "bun check --no-script",
     "lint": "bun lint --no-script",
     "lint:fix": "bun lint --no-script --fix",
     "fmt": "bun fmt --no-script",
     "fmt:check": "bun fmt --no-script --check",
-    "test": "vitest run",
-    "test:watch": "vitest",
+    "test": "bun test",
+    "test:watch": "bun test --watch",
     "precommit": "bun fmt --no-script --staged && bun lint --no-script --staged --deny-warnings && bun check --no-script && bun run test",
     "verify": "bun run fmt:check && bun run lint && bun run check && bun run test && bun run build",
     "prepare": "simple-git-hooks"
@@ -40,9 +40,7 @@
     "simple-git-hooks": "^2.14.0",
     "subset-font": "2.10.0",
     "tailwindcss": "^4.3.5",
-    "typescript": "~7.1.2",
-    "vite": "^8.4.3",
-    "vitest": "^5.1.2"
+    "vite": "^8.4.3"
   },
   "simple-git-hooks": {
     "pre-commit": "bun run precommit"

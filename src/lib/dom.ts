@@ -1,4 +1,5 @@
 import type { RasterImage } from '../core/raster'
+
 import { encodePngRaster } from './png'
 
 export function rasterToCanvas(image: RasterImage): HTMLCanvasElement {

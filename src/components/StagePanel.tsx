@@ -1,11 +1,14 @@
 import type { JSX } from '@solidjs/web'
+
 import {
   SegmentedControl,
   SegmentedControlIndicator,
   SegmentedControlItem,
 } from '@ui-sdk/solid/segmented-control'
+
 import type { Composition } from '../core/compose'
 import type { Asset, PreviewVersion } from '../model/workspace'
+
 import { DressingStage } from './DressingStage'
 import { TextureInspector } from './TextureInspector'
 

@@ -1,12 +1,14 @@
+import { describe, expect, it } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it } from 'vitest'
-import { parseAssetBytes } from '../src/lib/assets'
-import { decodePngRaster, encodePngRaster } from '../src/lib/png'
+
+import type { RasterImage } from '../src/core/raster'
+
 import { composeShawl } from '../src/core/compose'
 import { validateAsset } from '../src/core/contracts'
 import { normalizeOutputStem, suggestOutputStem } from '../src/core/filename'
-import type { RasterImage } from '../src/core/raster'
+import { parseAssetBytes } from '../src/lib/assets'
+import { decodePngRaster, encodePngRaster } from '../src/lib/png'
 
 function fixture(relativePath: string): Uint8Array {
   return new Uint8Array(readFileSync(fileURLToPath(new URL(relativePath, import.meta.url))))

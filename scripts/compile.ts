@@ -1,30 +1,32 @@
 #!/usr/bin/env bun
+import type { BunPlugin } from 'bun'
+
 /**
  * 将披肩铺打包为单文件可执行程序（需要 Bun 1.5.0 或更新版本）。
  *
  * 流程：
- *   1. 运行现有前端构建 `bun run build`（tsc + vite build），得到 dist/
+ *   1. 运行现有前端构建 `bun run build`（bun check + vite build），得到 dist/
  *   2. 把 dist/ 复制到暂存目录并优化资源：字体按界面用到的字符子集化、去掉旧格式 .woff
  *   3. 生成虚拟模块 virtual:embedded-assets，把每个前端文件以 `with { type: "file" }` 内嵌
  *   4. 用 Bun.build({ compile }) 打包单个可执行文件：
  *      - AOT + trim + functionSource: false：不携带 JIT / 解释器 / CLI / 未用到的 API
- *      - 入口 scripts/standalone-server.ts 只依赖 Bun 自带 API，不引入 node:fs / fetch
+ *      - 入口 scripts/compile-server.ts 只依赖 Bun 自带 API，不引入 node:fs / fetch
  *
  * 用法：
- *   bun run build:standalone                                  # 当前平台
- *   bun run build:standalone --target=bun-linux-x64           # 交叉编译
- *   bun run build:standalone --skip-web-build                 # 复用已有 dist/
+ *   bun run compile                                  # 当前平台
+ *   bun run compile --target=bun-linux-x64           # 交叉编译
+ *   bun run compile --skip-web-build                 # 复用已有 dist/
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import type { BunPlugin } from 'bun'
+
 import pkg from '../package.json'
 import { optimizeDistAssets } from './optimize-assets'
 
 const root = path.resolve(import.meta.dir, '..')
 const distDir = path.join(root, 'dist')
-const stagingDir = path.join(root, '.bun-cache', 'standalone-dist')
-const serverEntry = path.join(root, 'scripts', 'standalone-server.ts')
+const stagingDir = path.join(root, '.bun-cache', 'compile-dist')
+const serverEntry = path.join(root, 'scripts', 'compile-server.ts')
 const releaseDir = path.join(root, 'release')
 
 const TARGETS = [
@@ -75,18 +77,22 @@ function ensureBunVersion(): void {
   }
 }
 
+function isTarget(value: string): value is Target {
+  return TARGETS.some((target) => target === value)
+}
+
 function hostPlatformTarget(): Target | null {
   const platform =
     process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'darwin' : 'linux'
   const architecture = process.arch === 'arm64' ? 'arm64' : 'x64'
   const candidate = `bun-${platform}-${architecture}`
-  return (TARGETS as readonly string[]).includes(candidate) ? (candidate as Target) : null
+  return isTarget(candidate) ? candidate : null
 }
 
 function hostTarget(): Target {
   const target = hostPlatformTarget()
   if (target) return target
-  fail(`暂不支持当前平台 ${process.platform}-${process.arch}，请用 --target 显式指定目标。`)
+  return fail(`暂不支持当前平台 ${process.platform}-${process.arch}，请用 --target 显式指定目标。`)
 }
 
 function parseTargets(raw: string): Target[] {
@@ -96,10 +102,10 @@ function parseTargets(raw: string): Target[] {
     .map((item) => item.trim())
     .filter(Boolean)) {
     const candidate = piece.startsWith('bun-') ? piece : `bun-${piece}`
-    if (!(TARGETS as readonly string[]).includes(candidate)) {
+    if (!isTarget(candidate)) {
       fail(`未知目标：${piece}\n可用目标：${TARGETS.join('、')}`)
     }
-    targets.push(candidate as Target)
+    targets.push(candidate)
   }
   if (targets.length === 0) fail('--target 不能为空。')
   return targets
@@ -109,11 +115,11 @@ function printHelp(): void {
   console.log(`把披肩铺打包成单个可执行文件（Bun ${MIN_BUN_VERSION}+）。
 
 用法：
-  bun run build:standalone [选项]
+  bun run compile [选项]
 
 选项：
   -t, --target <目标>   编译目标，可用逗号分隔多个（默认当前平台）
-      --skip-web-build  跳过 tsc + vite build，直接复用现有 dist/
+      --skip-web-build  跳过 bun check + vite build，直接复用现有 dist/
       --no-trim         关闭 AOT 与运行时裁剪（排错用，产物更大、内存占用更高）
       --no-font-subset  不对字体做子集化（保留全部字体分片和 .woff 回退）
   -h, --help            显示本帮助
@@ -181,21 +187,14 @@ interface EmbeddedFile {
   readonly diskPath: string
 }
 
-function listEmbeddedFiles(directory: string, urlPrefix = ''): EmbeddedFile[] {
-  const files: EmbeddedFile[] = []
-  const entries = fs
-    .readdirSync(directory, { withFileTypes: true })
-    .toSorted((left, right) => left.name.localeCompare(right.name))
-  for (const entry of entries) {
-    const diskPath = path.join(directory, entry.name)
-    const urlPath = `${urlPrefix}/${entry.name}`
-    if (entry.isDirectory()) {
-      files.push(...listEmbeddedFiles(diskPath, urlPath))
-    } else if (entry.isFile()) {
-      files.push({ urlPath, diskPath })
-    }
-  }
-  return files
+// 用 Bun.Glob 遍历暂存目录，按 URL 路径排序后映射为内嵌文件清单。
+function listEmbeddedFiles(directory: string): EmbeddedFile[] {
+  return [...new Bun.Glob('**/*').scanSync({ cwd: directory, onlyFiles: true })]
+    .toSorted((left, right) => left.localeCompare(right))
+    .map((relativePath) => ({
+      urlPath: `/${relativePath.replaceAll('\\', '/')}`,
+      diskPath: path.join(directory, relativePath),
+    }))
 }
 
 /**

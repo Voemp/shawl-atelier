@@ -1,5 +1,7 @@
 import { For, Show } from 'solid-js'
+
 import type { BuiltinCapePreset } from '../core/presets'
+
 import { IconCheck } from './icons'
 
 interface CapeGalleryProps {

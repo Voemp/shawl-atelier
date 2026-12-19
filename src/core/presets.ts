@@ -1,11 +1,11 @@
-import skinSquintUrl from '../assets/examples/Skin_Squint.png?url'
-import sakuraCapeUrl from '../assets/examples/SakuraCape.png?url'
-import vanillaCapeUrl from '../assets/examples/VanillaCape.png?url'
-import migratorCapeUrl from '../assets/examples/MigratorCape.png?url'
-import mccCapeUrl from '../assets/examples/MCChampionship.png?url'
 import creeperCapeUrl from '../assets/examples/Creeper15Cape.png?url'
+import mccCapeUrl from '../assets/examples/MCChampionship.png?url'
+import migratorCapeUrl from '../assets/examples/MigratorCape.png?url'
+import sakuraCapeUrl from '../assets/examples/SakuraCape.png?url'
+import skinSquintUrl from '../assets/examples/Skin_Squint.png?url'
 import tiktokCapeUrl from '../assets/examples/TikTokCape.png?url'
 import twitchCapeUrl from '../assets/examples/TwitchCape.png?url'
+import vanillaCapeUrl from '../assets/examples/VanillaCape.png?url'
 
 export interface BuiltinSkinPreset {
   readonly id: string

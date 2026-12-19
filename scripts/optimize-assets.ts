@@ -36,40 +36,30 @@ function escapeRegExp(value: string): string {
 function summarizeDirectory(directory: string): { files: number; bytes: number } {
   let files = 0
   let bytes = 0
-  const walk = (dir: string): void => {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      const fullPath = path.join(dir, entry.name)
-      if (entry.isDirectory()) {
-        walk(fullPath)
-      } else if (entry.isFile()) {
-        files += 1
-        bytes += fs.statSync(fullPath).size
-      }
-    }
+  for (const relativePath of new Bun.Glob('**/*').scanSync({ cwd: directory, onlyFiles: true })) {
+    files += 1
+    bytes += Bun.file(path.join(directory, relativePath)).size
   }
-  walk(directory)
   return { files, bytes }
 }
 
-function collectSourceText(directory: string): string {
+async function collectSourceText(directory: string): Promise<string> {
   let text = ''
-  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
-    const fullPath = path.join(directory, entry.name)
-    if (entry.isDirectory()) {
-      if (entry.name === 'assets') continue
-      text += collectSourceText(fullPath)
-    } else if (/\.(tsx?|css|html)$/.test(entry.name)) {
-      text += `${fs.readFileSync(fullPath, 'utf8')}\n`
-    }
+  for (const relativePath of new Bun.Glob('**/*.{ts,tsx,css,html}').scanSync({
+    cwd: directory,
+    onlyFiles: true,
+  })) {
+    if (relativePath.split(/[\\/]/).includes('assets')) continue
+    text += `${await Bun.file(path.join(directory, relativePath)).text()}\n`
   }
   return text
 }
 
-function collectUsedCharacters(projectRoot: string): string[] {
+async function collectUsedCharacters(projectRoot: string): Promise<string[]> {
   const used = new Set<string>()
   const sourceText =
-    collectSourceText(path.join(projectRoot, 'src')) +
-    fs.readFileSync(path.join(projectRoot, 'index.html'), 'utf8')
+    (await collectSourceText(path.join(projectRoot, 'src'))) +
+    (await Bun.file(path.join(projectRoot, 'index.html')).text())
   for (const character of sourceText) used.add(character)
   // 文件名输入框、像素坐标等内容是动态的，保留完整可打印 ASCII。
   for (let codePoint = 0x20; codePoint <= 0x7e; codePoint += 1) {
@@ -109,8 +99,8 @@ export async function optimizeDistAssets(options: {
   const cssFiles = fs.readdirSync(assetsDir).filter((name) => name.endsWith('.css'))
   if (cssFiles.length === 0) throw new Error('构建产物里没有找到 CSS 文件。')
 
-  const usedCharacters = collectUsedCharacters(projectRoot)
-  const usedCodePoints = usedCharacters.map((character) => character.codePointAt(0)!)
+  const usedCharacters = await collectUsedCharacters(projectRoot)
+  const usedCodePoints = usedCharacters.map((character) => character.codePointAt(0) ?? 0)
   const keptFontFiles = new Set<string>()
   let fontBlocksKept = 0
   let fontBlocksDropped = 0

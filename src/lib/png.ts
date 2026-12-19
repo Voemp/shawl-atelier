@@ -1,4 +1,5 @@
 import { convertIndexedToRgb, decode, encode, hasPngSignature, type DecodedPng } from 'fast-png'
+
 import type { RasterImage } from '../core/raster'
 
 export class PngReadError extends Error {

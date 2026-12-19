@@ -1,5 +1,6 @@
-import { validateAsset, type AssetIssueCode, type AssetKind } from '../core/contracts'
 import type { RasterImage } from '../core/raster'
+
+import { validateAsset, type AssetIssueCode, type AssetKind } from '../core/contracts'
 import { decodePngRaster, PngReadError } from './png'
 
 export type AssetProblemCode = AssetIssueCode | 'invalid-png' | 'read-failed' | 'fetch-failed'
