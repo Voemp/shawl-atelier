@@ -169,14 +169,14 @@ export default function App() {
 
   const normalizeStem = () => workspace.normalizeStem(suggestedStem())
 
-  const downloadSkin = () => {
+  const downloadSkin = async () => {
     const current = stageData()
     if (!current || pendingAny()) return
 
     const stem = normalizeStem()
 
     try {
-      const blob = rasterToPngBlob(current.composition.image)
+      const blob = await rasterToPngBlob(current.composition.image)
       downloadBlob(blob, `${stem}.png`)
       download.update({ kind: 'saved' })
     } catch (error) {
@@ -287,7 +287,7 @@ export default function App() {
                 retained={failedAsset()}
                 onChangeStem={changeOutputStem}
                 onBlurStem={normalizeStem}
-                onDownload={downloadSkin}
+                onDownload={() => void downloadSkin()}
               />
             </StagePanel>
           )}

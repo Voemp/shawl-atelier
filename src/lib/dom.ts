@@ -20,8 +20,8 @@ export function rasterToCanvas(
   return canvas
 }
 
-export function rasterToPngBlob(image: RasterImage): Blob {
-  const bytes = encodePngRaster(image)
+export async function rasterToPngBlob(image: RasterImage): Promise<Blob> {
+  const bytes = await encodePngRaster(image)
   return new Blob([new Uint8Array(bytes)], { type: 'image/png' })
 }
 

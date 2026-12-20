@@ -31,14 +31,17 @@ export type BuiltinResult =
     }
   | AssetFailure
 
-export function parseAssetBytes(kind: AssetKind, bytes: Uint8Array): AssetParseResult {
+export async function parseAssetBytes(
+  kind: AssetKind,
+  bytes: Uint8Array,
+): Promise<AssetParseResult> {
   try {
     // 在解压前拒绝尺寸超限的图片。高度压缩的纯色 PNG 也可能占用大量像素内存。
     const size = readPngSize(bytes)
     if (!size) throw new PngReadError('这不是有效的 PNG 文件，请重新选择。')
     const sizeIssue = validateAssetSize(kind, size)
     if (sizeIssue) return { ok: false, error: sizeIssue }
-    const image = decodePngRaster(bytes)
+    const image = await decodePngRaster(bytes)
     const issue = validateAsset(kind, image)
     if (issue) return { ok: false, error: issue }
     return { ok: true, image }
@@ -51,7 +54,7 @@ export function parseAssetBytes(kind: AssetKind, bytes: Uint8Array): AssetParseR
 export async function parseAssetFile(kind: AssetKind, file: File): Promise<AssetParseResult> {
   try {
     const bytes = new Uint8Array(await file.arrayBuffer())
-    return parseAssetBytes(kind, bytes)
+    return await parseAssetBytes(kind, bytes)
   } catch {
     return {
       ok: false,
@@ -65,7 +68,7 @@ async function fetchAsset(kind: AssetKind, url: string): Promise<AssetParseResul
     const response = await fetch(url)
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
     const bytes = new Uint8Array(await response.arrayBuffer())
-    return parseAssetBytes(kind, bytes)
+    return await parseAssetBytes(kind, bytes)
   } catch {
     return {
       ok: false,
