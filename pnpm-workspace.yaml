@@ -12,9 +12,6 @@ minimumReleaseAgeExclude:
   - '@tsrs/win32-x64@7.1.0'
   - tsrs@7.1.0
 
-patchedDependencies:
-  fast-png@8.0.0: patches/fast-png@8.0.0.patch
-
 permissions:
   '@solidjs/web':
     skills: true
