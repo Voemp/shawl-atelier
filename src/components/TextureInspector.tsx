@@ -1,4 +1,4 @@
-import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from '@ui-sdk/solid/tabs'
+import { Tabs, TabsPanel } from '@ui-sdk/solid/tabs'
 import { For, Show, createEffect, createMemo, createSignal } from 'solid-js'
 
 import type { Composition } from '../core/compose'
@@ -13,6 +13,7 @@ import {
   type InspectorSources,
   type PixelPoint,
 } from '../lib/inspector'
+import { ChoiceTabs } from './ChoiceBar'
 
 interface LayerMeta {
   readonly id: InspectLayer
@@ -224,22 +225,7 @@ export function TextureInspector(props: TextureInspectorProps) {
         defaultValue="result"
         class="flex flex-col gap-[9px] max-[840px]:mx-auto max-[840px]:w-full max-[840px]:max-w-[380px] short-desktop:gap-1.5"
       >
-        <TabsList
-          aria-label="选择要检视的图层"
-          class="relative isolate grid grid-cols-[repeat(4,1fr)] gap-[3px] rounded-[11px] border border-ink/5 bg-[#f0e9e2] p-[3px]"
-        >
-          <For each={INSPECT_LAYERS}>
-            {(layer) => (
-              <TabsTab
-                value={layer.id}
-                class="relative z-10 h-[29px] rounded-lg px-1 text-xs font-semibold whitespace-nowrap text-muted transition-colors duration-200 hover:text-ink data-[selected]:text-ink max-[840px]:h-10"
-              >
-                {layer.label}
-              </TabsTab>
-            )}
-          </For>
-          <TabsIndicator class="absolute top-[var(--active-tab-top)] left-[var(--active-tab-left)] z-0 h-[var(--active-tab-height)] w-[var(--active-tab-width)] rounded-lg bg-card-bright opacity-0 shadow-[0_2px_6px_-3px_rgba(52,30,43,0.3),0_0_0_1px_rgba(36,27,34,0.05)] transition-[top,left,width,height,opacity] duration-200 ease-out data-[visible]:opacity-100 data-[activation-direction=none]:transition-none" />
-        </TabsList>
+        <ChoiceTabs label="选择要检视的图层" items={INSPECT_LAYERS} />
 
         <For each={INSPECT_LAYERS}>
           {(layer) => (

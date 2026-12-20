@@ -1,10 +1,11 @@
-import { SegmentedControl, SegmentedControlItem } from '@ui-sdk/solid/segmented-control'
+import { SegmentedControlItem } from '@ui-sdk/solid/segmented-control'
 import { For, Show, createMemo, onSettled } from 'solid-js'
 
 import { CAPE_GROUPS, SHAWLS, type CapeGroup, type ShawlPreset } from '../core/presets'
 import { STAGE_THEMES } from '../core/stage-themes'
 import { selectedShawl, type SlotState } from '../model/workspace'
 import { AuthorCredit } from './AuthorCredit'
+import { ChoiceBar, ChoiceItem } from './ChoiceBar'
 import { IconCheck } from './icons'
 import { isCapeTexture, registerCapeThumbnail } from './stage-cape'
 
@@ -71,10 +72,11 @@ export function CapeGallery(props: CapeGalleryProps) {
         </span>
       </div>
 
-      <SegmentedControl
-        aria-label="披风系列，按 Java 版发行时间排列"
+      <ChoiceBar
+        label="披风系列，按 Java 版发行时间排列"
+        variant="gallery"
         value={selectedGroup()?.id ?? null}
-        onValueChange={(value) => {
+        onChange={(value) => {
           const group = CAPE_GROUPS.find((cape) => cape.id === value)
           if (group) props.onSelect(group.styles[0])
         }}
@@ -87,14 +89,16 @@ export function CapeGallery(props: CapeGalleryProps) {
               value={cape.id}
               title={`${cape.name}披风 · Java 版 ${cape.released} · ${cape.styles.length} 款披肩`}
               aria-label={`${cape.tileName}披风，${cape.styles.length} 款披肩`}
-              class="group relative flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-[11px] border border-transparent px-0 py-1.5 text-ink-soft transition-[background-color,border-color] duration-150 hover:bg-paper-deep/65 data-[checked]:border-sakura-600 data-[checked]:bg-sakura-50 data-[checked]:text-sakura-700 max-[720px]:gap-1 max-[720px]:py-1 short-desktop:gap-1 short-desktop:py-1"
+              class="choice-item motion-interactive group min-w-0 border border-transparent px-0 py-1.5 max-[720px]:py-1 short-desktop:py-1"
             >
-              <CapeThumbnail cape={cape} />
-              <span class="text-xs leading-[1.25] font-medium whitespace-nowrap group-data-[checked]:font-bold">
-                {cape.tileName}
+              <span class="choice-label flex-col gap-1.5 max-[720px]:gap-1 short-desktop:gap-1">
+                <CapeThumbnail cape={cape} />
+                <span class="text-xs leading-[1.25] font-medium whitespace-nowrap group-data-[checked]:font-bold">
+                  {cape.tileName}
+                </span>
               </span>
               <span
-                class="absolute top-1 right-1 hidden size-3.5 place-items-center rounded-full bg-sakura-700 text-white group-data-[checked]:grid"
+                class="motion-interactive absolute top-1 right-1 grid size-3.5 place-items-center rounded-full bg-sakura-700 text-white opacity-0 group-data-[checked]:opacity-100"
                 aria-hidden="true"
               >
                 <IconCheck class="size-2.5" />
@@ -102,7 +106,7 @@ export function CapeGallery(props: CapeGalleryProps) {
             </SegmentedControlItem>
           )}
         </For>
-      </SegmentedControl>
+      </ChoiceBar>
 
       <div class="mt-1 pt-4 max-[720px]:mt-0 max-[720px]:pt-2.5 short-desktop:pt-2">
         <div class="flex min-h-[88px] flex-col justify-center gap-2 border-t border-dashed border-line-strong pt-3 max-[720px]:min-h-0 max-[720px]:pt-2 short-desktop:min-h-[78px] short-desktop:gap-1 short-desktop:pt-2">
@@ -133,10 +137,11 @@ export function CapeGallery(props: CapeGalleryProps) {
                       </span>
                     }
                   >
-                    <SegmentedControl
-                      aria-label="披肩款式"
+                    <ChoiceBar
+                      label="披肩款式"
+                      variant="compact"
                       value={selected()?.id ?? null}
-                      onValueChange={(value) => {
+                      onChange={(value) => {
                         const preset = group().styles.find((item) => item.id === value)
                         if (preset) props.onSelect(preset)
                       }}
@@ -144,15 +149,15 @@ export function CapeGallery(props: CapeGalleryProps) {
                     >
                       <For each={group().styles}>
                         {(style) => (
-                          <SegmentedControlItem
+                          <ChoiceItem
                             value={style.id}
-                            class="h-7 flex-auto rounded-[8px] px-[8px] text-xs font-semibold whitespace-nowrap text-muted hover:text-ink data-[checked]:bg-ink data-[checked]:text-card-bright max-[1120px]:px-[6px] max-[840px]:h-9"
+                            class="h-7 flex-auto px-2 max-[1120px]:px-[6px] max-[840px]:h-9"
                           >
                             {style.style}
-                          </SegmentedControlItem>
+                          </ChoiceItem>
                         )}
                       </For>
-                    </SegmentedControl>
+                    </ChoiceBar>
                   </Show>
                 </div>
                 <Show when={selected()}>

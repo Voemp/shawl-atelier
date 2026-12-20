@@ -57,7 +57,9 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
   })
 
   beforeEach(async () => {
+    await page.setViewportSize({ width: 1440, height: 900 })
     await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.mouse.move(0, 0)
     await page.goto('https://atelier.test')
     await page.getByRole('button', { name: '下载皮肤 PNG' }).waitFor()
     await page.evaluate(async () => {
@@ -69,6 +71,126 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
           .map((a) => a.finished),
       )
     })
+  })
+
+  async function choose(group: string, name: string) {
+    const track = page.getByLabel(group, { exact: true })
+    const marker = track.locator('.choice-indicator')
+    const option = track.getByText(name, { exact: true })
+    const transitions = await marker.evaluateHandle((node) => {
+      const properties: string[] = []
+      node.addEventListener('transitionrun', (event) => {
+        if (event instanceof TransitionEvent) properties.push(event.propertyName)
+      })
+      return properties
+    })
+    await option.click()
+    await settled(track)
+    expect(await transitions.jsonValue(), group).toContain('translate')
+    await transitions.dispose()
+    expect(await marker.getAttribute('data-sliding')).toBeNull()
+    const selected = track.locator('[aria-checked=true], [aria-pressed=true], [aria-selected=true]')
+    expect(await selected.textContent()).toBe(name)
+    const target = await selected.boundingBox()
+    const actual = await marker.boundingBox()
+    if (!target || !actual) throw new Error(group + ' 缺少可见的选中项或滑块')
+    for (const key of ['x', 'y', 'width', 'height'] as const) {
+      expect(Math.abs(target[key] - actual[key]), group + ' ' + key).toBeLessThan(0.5)
+    }
+    return marker.evaluate((node) => getComputedStyle(node).backgroundColor)
+  }
+
+  it('各组选中块随操作滑动，停在选中项上，装备与动作使用同一种墨黑色', async () => {
+    const equipment = await choose('背部装备', '无')
+    expect(equipment).toBe('rgb(36, 27, 34)')
+    expect(await choose('动作', '挥手')).toBe(equipment)
+    expect(await choose('视角', '侧面')).toBe(equipment)
+    expect(await choose('人物模型', '纤细')).toBe(equipment)
+    expect(await choose('披肩款式', '花瓣款')).toBe(equipment)
+    expect(await choose('试穿版本', '原皮肤')).toBe(equipment)
+    expect(await choose('选择要检视的图层', '改动')).toBe('rgb(255, 253, 249)')
+  })
+
+  it('按住最右侧标签时滑块只在自身中心收缩，松手后恢复原位', async () => {
+    const tabs = page.getByRole('tablist')
+    const marker = tabs.locator('.choice-indicator')
+    await tabs.getByRole('tab', { name: '改动' }).click()
+    await settled(tabs)
+    const rest = await marker.boundingBox()
+    await page.mouse.down()
+    await settled(tabs)
+    const held = await marker.boundingBox()
+    await page.mouse.up()
+    await settled(tabs)
+    if (!held || !rest) throw new Error('未找到贴图检视滑块')
+    expect(held.width).toBeLessThan(rest.width)
+    expect(held.x + held.width / 2).toBeCloseTo(rest.x + rest.width / 2)
+    expect(await marker.boundingBox()).toEqual(rest)
+  })
+
+  it('窄屏查看原皮肤时隐藏装备，版本按钮和画布不会上下跳动', async () => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width: 320, height: 900 })
+    const versions = page.getByRole('radiogroup', { name: '试穿版本' })
+    const equipment = page.getByRole('radiogroup', { name: '背部装备' })
+    const stage = page.locator('canvas[aria-keyshortcuts*=Home]')
+    const geometry = () => Promise.all([versions.boundingBox(), stage.boundingBox()])
+    await equipment.waitFor()
+    const before = await geometry()
+    await versions.getByRole('radio', { name: '原皮肤' }).click()
+    expect(await equipment.count()).toBe(0)
+    expect(await geometry()).toEqual(before)
+    await versions.getByRole('radio', { name: '成品' }).click()
+    expect(await equipment.isVisible()).toBe(true)
+    expect(await geometry()).toEqual(before)
+  })
+
+  it('减少动态效果时键盘切换直接就位，自由旋转时取消视角选中', async () => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.getByRole('radio', { name: '披风', exact: true }).press('ArrowRight')
+    const group = page.getByLabel('背部装备', { exact: true })
+    const marker = group.locator('.choice-indicator')
+    const elytra = group.getByRole('radio', { name: '鞘翅', checked: true })
+    expect(await marker.boundingBox()).toEqual(await elytra.boundingBox())
+    expect(await marker.evaluate((el) => el.getAnimations().length)).toBe(0)
+    const stage = page.locator('canvas[aria-keyshortcuts*=Home]')
+    const view = page.getByLabel('视角', { exact: true })
+    await stage.press('ArrowRight')
+    expect(await view.getByRole('button', { pressed: true }).count()).toBe(0)
+    expect(await view.locator('.choice-indicator').isVisible()).toBe(false)
+    await stage.press('Home')
+    expect(await view.getByRole('button', { pressed: true }).textContent()).toBe('正面')
+    expect(await view.locator('.choice-indicator').isVisible()).toBe(true)
+  })
+
+  it('强制颜色下单选项、切换按钮和标签页失焦后仍有系统色选中描边', async () => {
+    await page.emulateMedia({ forcedColors: 'active' })
+    try {
+      const expected = await page.evaluate(() => {
+        const probe = document.body.appendChild(document.createElement('span'))
+        probe.style.outline = '2px solid Highlight'
+        const outline = getComputedStyle(probe).outline
+        probe.remove()
+        return { selected: true, focused: false, outline, outlineOffset: '-2px' }
+      })
+      const check = async (role: 'radio' | 'button' | 'tab', name: string, state: string) => {
+        const option = page.getByRole(role, { name, exact: true })
+        await option.click()
+        await option.blur()
+        await page.mouse.move(0, 0)
+        const actual = await option.evaluate((el, attr) => {
+          const selected = el.getAttribute(attr) === 'true'
+          const { outline, outlineOffset } = getComputedStyle(el)
+          return { selected, focused: el.matches(':focus'), outline, outlineOffset }
+        }, state)
+        expect.soft(actual, name).toEqual(expected)
+      }
+      await check('radio', '鞘翅', 'aria-checked')
+      await check('button', '挥手', 'aria-pressed')
+      await check('tab', '改动', 'aria-selected')
+    } finally {
+      await page.emulateMedia({ forcedColors: null })
+    }
   })
 
   it('下载图标在按钮上浮、按下和成功后始终垂直居中', async () => {

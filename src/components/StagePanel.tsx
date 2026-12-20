@@ -1,12 +1,12 @@
 import type { JSX } from '@solidjs/web'
 
-import { SegmentedControl, SegmentedControlItem } from '@ui-sdk/solid/segmented-control'
 import { For, Show, createSignal, onSettled } from 'solid-js'
 
 import type { Composition } from '../core/compose'
 import type { Asset, PreviewVersion } from '../model/workspace'
 import type { BackEquipment } from './stage-cape'
 
+import { ChoiceBar, ChoiceItem } from './ChoiceBar'
 import { DressingStage, type StageAppearance } from './DressingStage'
 import { TextureInspector } from './TextureInspector'
 
@@ -25,9 +25,7 @@ interface StagePanelProps extends StageAppearance {
 const equipmentDescription = '背部装备仅用于 3D 预览，切换到「背面」可查看穿戴效果。'
 const controlClass = 'max-w-full rounded-full border border-ink/5 bg-[#f0e9e2] p-[3px]'
 const segmentClass =
-  'min-h-7 cursor-pointer rounded-full px-3 text-xs font-semibold whitespace-nowrap text-muted hover:text-ink data-[checked]:text-card-bright data-[checked]:shadow-[0_4px_10px_-6px_rgba(36,27,34,0.5)] max-[840px]:min-h-9 @max-[27rem]:px-2 @max-[10rem]:px-1'
-const versionClass = `${segmentClass} flex-auto data-[checked]:bg-ink`
-const equipmentClass = `${segmentClass} data-[checked]:bg-sakura-700`
+  'min-h-7 px-3 max-[840px]:min-h-9 @max-[27rem]:px-2 @min-[16.5rem]:@max-[18.5rem]:px-1 @max-[10rem]:px-1'
 
 export function StagePanel(props: StagePanelProps) {
   const viewingSkin = () => props.previewVersion === 'skin'
@@ -67,51 +65,51 @@ export function StagePanel(props: StagePanelProps) {
             3D 试穿
           </h2>
 
-          <SegmentedControl
-            aria-label="试穿版本"
+          <ChoiceBar
+            label="试穿版本"
+            variant="pill"
             value={props.previewVersion}
-            onValueChange={(value) => {
-              if (value) props.onVersionChange(value)
-            }}
-            class={`${controlClass} inline-flex @max-[18.5rem]:ml-auto @max-[11rem]:w-full`}
+            onChange={props.onVersionChange}
+            class={`${controlClass} inline-flex @max-[16.5rem]:ml-auto @max-[11rem]:w-full`}
           >
-            <SegmentedControlItem value="skin" class={versionClass}>
+            <ChoiceItem value="skin" class={`${segmentClass} flex-auto`}>
               原皮肤
-            </SegmentedControlItem>
-            <SegmentedControlItem value="result" class={versionClass}>
+            </ChoiceItem>
+            <ChoiceItem value="result" class={`${segmentClass} flex-auto`}>
               成品
-            </SegmentedControlItem>
-          </SegmentedControl>
+            </ChoiceItem>
+          </ChoiceBar>
 
           <span class="text-xs whitespace-nowrap text-muted max-[720px]:hidden @max-[36rem]:hidden">
             拖动旋转 · 滚轮缩放
           </span>
 
-          <Show when={canEquip()}>
-            <div class="ml-auto flex max-w-full items-center gap-2 @max-[18.5rem]:w-full">
+          <Show when={props.group}>
+            <div
+              class="ml-auto flex max-w-full items-center gap-2 inert:invisible @max-[16.5rem]:w-full"
+              inert={viewingSkin()}
+            >
               <span class="text-xs font-semibold whitespace-nowrap text-ink-soft @max-[27rem]:hidden">
                 背部装备
               </span>
-              <SegmentedControl
-                aria-label="背部装备"
-                aria-description={equipmentDescription}
-                title={equipmentDescription}
+              <ChoiceBar
+                label="背部装备"
+                description={equipmentDescription}
+                variant="pill"
                 value={props.equipment}
-                onValueChange={(value) => {
-                  if (value) props.onEquipmentChange(value)
-                }}
+                onChange={props.onEquipmentChange}
                 class={`${controlClass} grid flex-auto grid-cols-3`}
               >
-                <SegmentedControlItem value="none" class={equipmentClass}>
+                <ChoiceItem value="none" class={segmentClass}>
                   无
-                </SegmentedControlItem>
-                <SegmentedControlItem value="cape" class={equipmentClass}>
+                </ChoiceItem>
+                <ChoiceItem value="cape" class={segmentClass}>
                   披风
-                </SegmentedControlItem>
-                <SegmentedControlItem value="elytra" class={equipmentClass}>
+                </ChoiceItem>
+                <ChoiceItem value="elytra" class={segmentClass}>
                   鞘翅
-                </SegmentedControlItem>
-              </SegmentedControl>
+                </ChoiceItem>
+              </ChoiceBar>
             </div>
           </Show>
         </header>

@@ -1,12 +1,12 @@
 import { Button } from '@ui-sdk/solid/button'
-import { Toggle, ToggleGroup } from '@ui-sdk/solid/toggle'
 import { SkinViewer, WalkingAnimation, WaveAnimation } from 'skinview3d'
-import { For, Show, createEffect, createSignal, onSettled } from 'solid-js'
+import { Show, createEffect, createSignal, onSettled } from 'solid-js'
 
 import type { PlayerModel } from '../core/contracts'
 import type { CapeGroup } from '../core/presets'
 import type { RasterImage } from '../core/raster'
 
+import { ChoiceToggles } from './ChoiceBar'
 import { IconRotateCcw } from './icons'
 import { cameraOrbit } from './stage-camera'
 import { createStageCape, type BackEquipment, type CapeStatus } from './stage-cape'
@@ -37,9 +37,6 @@ const CAMERA_VIEWS: ReadonlyArray<{
   { id: 'back', label: '背面', angle: Math.PI },
   { id: 'side', label: '侧面', angle: Math.PI / 2 },
 ]
-
-const toggleClass =
-  'h-[30px] rounded-full px-2.5 text-xs font-semibold whitespace-nowrap text-ink-soft transition-[background-color,color,transform] duration-200 hover:bg-ink/5 hover:text-ink active:scale-95 data-[pressed]:bg-ink data-[pressed]:text-[#fffaf5] max-[840px]:h-10 @max-[23rem]:flex-1 @max-[23rem]:px-0'
 
 export interface StageAppearance {
   model: PlayerModel
@@ -75,11 +72,11 @@ export function DressingStage(props: DressingStageProps) {
     return `${props.subject}的 3D 试穿预览，${model}手臂，${equipmentDescription()}。左右方向键旋转，上下方向键缩放，Home 键重置视角。`
   }
   const [pose, setPose] = createSignal<Pose>('stand')
-  const [selectedView, setSelectedView] = createSignal<[] | [CameraView]>(['front'])
+  const [selectedView, setSelectedView] = createSignal<CameraView | null>('front')
   let canRevealElytra = true
   const setCameraView = (view: CameraView | null) => {
     canRevealElytra = false
-    setSelectedView(view ? [view] : [])
+    setSelectedView(view)
   }
 
   onSettled(() => {
@@ -167,11 +164,6 @@ export function DressingStage(props: DressingStageProps) {
       active.refresh()
     },
   )
-
-  const handlePoseChange = (values: string[]) => {
-    const next = values[0]
-    if (next === 'stand' || next === 'walk' || next === 'wave') setPose(next)
-  }
 
   const rotateTo = (view: CameraView, active = stage()) => {
     if (!active || active.viewer.disposed) return
@@ -285,21 +277,7 @@ export function DressingStage(props: DressingStageProps) {
       </Show>
 
       <div class="absolute bottom-5 left-1/2 z-[4] flex w-max max-w-[calc(100%-24px)] -translate-x-1/2 items-center gap-1 rounded-full border border-white/75 bg-card-bright/85 p-[5px] shadow-dock backdrop-blur-[14px] backdrop-saturate-[1.1] max-[1260px]:bottom-4 max-[840px]:bottom-3 max-[840px]:gap-0.5 max-[840px]:p-1 @max-[23rem]:w-[15.5rem] @max-[23rem]:flex-col @max-[23rem]:items-stretch @max-[23rem]:rounded-[24px]">
-        <ToggleGroup
-          aria-label="动作"
-          value={[pose()]}
-          deselectable={false}
-          onValueChange={handlePoseChange}
-          class="flex items-center gap-0.5"
-        >
-          <For each={POSES}>
-            {(item) => (
-              <Toggle value={item.id} class={toggleClass}>
-                {item.label}
-              </Toggle>
-            )}
-          </For>
-        </ToggleGroup>
+        <ChoiceToggles label="动作" items={POSES} value={pose()} onChange={setPose} />
 
         <span
           class="mx-1 h-[18px] w-px shrink-0 bg-line-strong max-[840px]:mx-0.5 @max-[23rem]:hidden"
@@ -307,24 +285,13 @@ export function DressingStage(props: DressingStageProps) {
         />
 
         <div class="flex items-center gap-0.5">
-          <ToggleGroup
-            aria-label="视角"
+          <ChoiceToggles
+            label="视角"
+            items={CAMERA_VIEWS}
             value={selectedView()}
-            deselectable={false}
-            onValueChange={(values) => {
-              const next = values.at(0)
-              if (next) rotateTo(next)
-            }}
-            class="flex items-center gap-0.5 @max-[23rem]:flex-1"
-          >
-            <For each={CAMERA_VIEWS}>
-              {(item) => (
-                <Toggle value={item.id} class={toggleClass}>
-                  {item.label}
-                </Toggle>
-              )}
-            </For>
-          </ToggleGroup>
+            onChange={rotateTo}
+            class="@max-[23rem]:flex-1"
+          />
           <Button
             type="button"
             aria-label="重置视角和缩放"
