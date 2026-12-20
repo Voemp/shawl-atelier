@@ -74,7 +74,7 @@ describe('official capes', () => {
         expect(response.headers.get('access-control-allow-origin')).toBe('*')
         const bytes = new Uint8Array(await response.arrayBuffer())
         expect(createHash('sha256').update(bytes).digest('hex')).toBe(checksums.get(id))
-        const image = decodePngRaster(bytes)
+        const image = await decodePngRaster(bytes)
         expect([image.width, image.height]).toEqual([64, 32])
         expect(hasVisibleFace(image, 12, 1, 16), '披风背面').toBe(true)
         expect(hasVisibleFace(image, 36, 2, 20), '鞘翅翼面').toBe(true)

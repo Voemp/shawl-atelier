@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 
 import type { PlayerModel } from '../src/core/contracts'
 import type { RasterImage } from '../src/core/raster'
@@ -95,10 +95,15 @@ describe.each(['default', 'slim'] satisfies PlayerModel[])('arm UVs for %s', (mo
 })
 
 describe('TornPaint 樱花花瓣款的粗壮版', () => {
-  const original = decodePngRaster(
-    readFileSync(new URL('../src/assets/shawls/CherryBlossom.slim.png', import.meta.url)),
-  )
-  const wide = adaptArms(original, 'default', 'petals')
+  let original: RasterImage
+  let wide: RasterImage
+
+  beforeAll(async () => {
+    original = await decodePngRaster(
+      readFileSync(new URL('../src/assets/shawls/CherryBlossom.slim.png', import.meta.url)),
+    )
+    wide = adaptArms(original, 'default', 'petals')
+  })
 
   it('两臂外层的六朵十字花各保留五个原色像素，肩顶跨到内侧的花瓣保持原位', () => {
     // 按花心定位，独立重建预期外层。整块比较也能捕获花瓣尖旁边多出的像素。
@@ -160,10 +165,8 @@ describe('TornPaint 樱花花瓣款的粗壮版', () => {
     expect(readPixel(wide, 42, 52)).toEqual(light)
   })
 
-  it.each([
-    [3, original],
-    [4, wide],
-  ] as const)('%i 列左肩顶及相邻各面在花瓣遮挡后露出四格深绿、两格浅绿', (width, image) => {
+  it.each([3, 4])('%i 列左肩顶及相邻各面在花瓣遮挡后露出四格深绿、两格浅绿', (width) => {
+    const image = width === 3 ? original : wide
     let dark = 0
     let light = 0
     const scan = (x: number, y: number, length: number) => {

@@ -4,9 +4,10 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { SkinObject } from 'skinview3d'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { PlayerModel } from '../src/core/contracts'
+import type { RasterImage } from '../src/core/raster'
 
 import { stageSkinCanvas } from '../src/components/stage-skin'
 import { composeShawl } from '../src/core/compose'
@@ -64,9 +65,13 @@ afterEach(() => vi.unstubAllGlobals())
 
 const models: PlayerModel[] = ['default', 'slim']
 describe.each(models)('stage skin for %s', (model) => {
-  const file =
-    model === 'slim' ? './fixtures/SakuraCape.slim.png' : '../src/assets/shawls/SakuraCape.png'
-  const shawl = decodePngRaster(readFileSync(new URL(file, import.meta.url)))
+  let shawl: RasterImage
+
+  beforeAll(async () => {
+    const file =
+      model === 'slim' ? './fixtures/SakuraCape.slim.png' : '../src/assets/shawls/SakuraCape.png'
+    shawl = await decodePngRaster(readFileSync(new URL(file, import.meta.url)))
+  })
 
   it('keeps the top-left pixel outside all six faces of every inner and outer layer', () => {
     const skin = new SkinObject()

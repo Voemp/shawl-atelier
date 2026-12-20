@@ -38,10 +38,10 @@ function visible(width: number, height: number): RasterImage {
 }
 
 describe('composeShawl', () => {
-  it('reproduces the supplied Sakura example pixel for pixel', () => {
-    const skin = decodePngRaster(fixture('../src/assets/examples/Skin_Squint.png'))
-    const cape = decodePngRaster(fixture('../src/assets/shawls/SakuraCape.png'))
-    const expected = decodePngRaster(fixture('./fixtures/Skin_SakuraCape.expected.png'))
+  it('reproduces the supplied Sakura example pixel for pixel', async () => {
+    const skin = await decodePngRaster(fixture('../src/assets/examples/Skin_Squint.png'))
+    const cape = await decodePngRaster(fixture('../src/assets/shawls/SakuraCape.png'))
+    const expected = await decodePngRaster(fixture('./fixtures/Skin_SakuraCape.expected.png'))
 
     const result = composeShawl(skin, cape)
 
@@ -61,19 +61,22 @@ describe('composeShawl', () => {
   it.each([
     ['../src/assets/shawls/VanillaCape.png', 'Skin_VanillaCape.expected.png', 353],
     ['./fixtures/TikTokCape.png', 'Skin_TikTokCape.expected.png', 325],
-  ])('matches the supplied %s result pixel for pixel', (capeFile, expectedFile, capePixels) => {
-    const skin = decodePngRaster(fixture('../src/assets/examples/Skin_Squint.png'))
-    const cape = decodePngRaster(fixture(capeFile))
-    const expected = decodePngRaster(fixture(`./fixtures/${expectedFile}`))
+  ])(
+    'matches the supplied %s result pixel for pixel',
+    async (capeFile, expectedFile, capePixels) => {
+      const skin = await decodePngRaster(fixture('../src/assets/examples/Skin_Squint.png'))
+      const cape = await decodePngRaster(fixture(capeFile))
+      const expected = await decodePngRaster(fixture(`./fixtures/${expectedFile}`))
 
-    const result = composeShawl(skin, cape)
+      const result = composeShawl(skin, cape)
 
-    expect(Array.from(result.image.data)).toEqual(Array.from(expected.data))
-    expect(result.stats).toMatchObject({
-      appliedPixels: capePixels,
-      changedPixels: capePixels,
-    })
-  })
+      expect(Array.from(result.image.data)).toEqual(Array.from(expected.data))
+      expect(result.stats).toMatchObject({
+        appliedPixels: capePixels,
+        changedPixels: capePixels,
+      })
+    },
+  )
 
   it('keeps transparent cape pixels, replaces opaque pixels, and blends translucent pixels', () => {
     const skin: RasterImage = {
@@ -228,32 +231,34 @@ describe('asset validation', () => {
     expect(validateAsset('cape', visible(1024, 1024))).toBeNull()
   })
 
-  it('rejects an oversized PNG before attempting to decompress its pixels', () => {
+  it('rejects an oversized PNG before attempting to decompress its pixels', async () => {
     // 仅保留文件头，若先完整解码，将得到 invalid-png 而非尺寸错误。
     const bytes = new Uint8Array(40)
-    bytes.set(encodePngRaster(blank(2048, 1)).subarray(0, 33), 7)
+    const oversized = await encodePngRaster(blank(2048, 1))
+    bytes.set(oversized.subarray(0, 33), 7)
     const header = bytes.subarray(7)
-    const skin = parseAssetBytes('skin', header)
+    const skin = await parseAssetBytes('skin', header)
     if (skin.ok) throw new Error('Expected a size error')
     expect(skin.error.code).toBe('skin-dimensions')
     expect(skin.error.message).toContain('2048×1')
-    expect(parseAssetBytes('cape', header)).toMatchObject({
+    expect(await parseAssetBytes('cape', header)).toMatchObject({
       ok: false,
       error: { code: 'cape-dimensions' },
     })
-    expect(parseAssetBytes('cape', encodePngRaster(blank(64, 32)).subarray(0, 33))).toMatchObject({
+    const legacy = await encodePngRaster(blank(64, 32))
+    expect(await parseAssetBytes('cape', legacy.subarray(0, 33))).toMatchObject({
       ok: false,
       error: { code: 'legacy-cape' },
     })
   })
 
-  it('turns corrupt or non-PNG bytes into an invalid-png result', () => {
-    expect(parseAssetBytes('skin', new Uint8Array([1, 2, 3, 4]))).toMatchObject({
+  it('turns corrupt or non-PNG bytes into an invalid-png result', async () => {
+    expect(await parseAssetBytes('skin', new Uint8Array([1, 2, 3, 4]))).toMatchObject({
       ok: false,
       error: { code: 'invalid-png' },
     })
     const truncated = fixture('../src/assets/examples/Skin_Squint.png').slice(0, 80)
-    expect(parseAssetBytes('skin', truncated)).toMatchObject({
+    expect(await parseAssetBytes('skin', truncated)).toMatchObject({
       ok: false,
       error: { code: 'invalid-png' },
     })
@@ -261,14 +266,15 @@ describe('asset validation', () => {
 })
 
 describe('PNG boundary', () => {
-  it('round-trips RGBA pixels including hidden colour under zero alpha', () => {
+  it('round-trips RGBA pixels including hidden colour under zero alpha', async () => {
     const source: RasterImage = {
       width: 2,
       height: 1,
       data: new Uint8ClampedArray([12, 34, 56, 0, 200, 100, 50, 128]),
     }
 
-    const decoded = decodePngRaster(encodePngRaster(source))
+    const encoded = await encodePngRaster(source)
+    const decoded = await decodePngRaster(encoded)
 
     expect(decoded.width).toBe(2)
     expect(decoded.height).toBe(1)

@@ -1,10 +1,43 @@
-import { decode, encode, type BitDepth } from 'fast-png'
 import { readFileSync } from 'node:fs'
 import { crc32, deflateSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 
 import { countVisiblePixels } from '../src/core/raster'
-import { decodePngRaster, PngReadError } from '../src/lib/png'
+import { decodePngRaster, encodePngRaster, PngReadError } from '../src/lib/png'
+
+type BitDepth = 1 | 2 | 4 | 8 | 16
+
+type RawPng = {
+  width: number
+  height: number
+  depth?: BitDepth
+  colorType?: 0 | 2 | 3 | 4 | 6
+  rows: Uint8Array | number[]
+  palette?: number[]
+  transparency?: number[]
+  interlace?: 0 | 1
+}
+
+function rawPng({
+  width,
+  height,
+  depth = 8,
+  colorType = 6,
+  rows,
+  palette,
+  transparency,
+  interlace = 0,
+}: RawPng): Buffer {
+  const header = [0, 0, 0, width, 0, 0, 0, height, depth, colorType, 0, 0, interlace]
+  return Buffer.concat([
+    Buffer.from('89504e470d0a1a0a', 'hex'),
+    chunk('IHDR', header),
+    ...(palette ? [chunk('PLTE', palette)] : []),
+    ...(transparency ? [chunk('tRNS', transparency)] : []),
+    chunk('IDAT', deflateSync(Buffer.from(rows))),
+    chunk('IEND', []),
+  ])
+}
 
 function chunk(type: string, data: Uint8Array | number[]): Buffer {
   const bytes = Buffer.alloc(data.length + 12)
@@ -79,67 +112,69 @@ function packedAdam7({ depth, colorType, size = 64 }: Adam7Fixture) {
 }
 
 describe('PNG 像素格式', () => {
-  it('保留附带建议调色板的 RGBA 樱花披肩的所有像素', () => {
-    const source = decode(
+  it('保留附带建议调色板的 RGBA 樱花披肩的所有像素', async () => {
+    const source = await decodePngRaster(
       readFileSync(new URL('../src/assets/shawls/SakuraCape.png', import.meta.url)),
     )
-    const png = encode({ ...source, palette: Array.from({ length: 256 }, (_, i) => [i, i, i]) })
-    const image = decodePngRaster(png)
+    const png = afterHeader(
+      await encodePngRaster(source),
+      chunk('PLTE', Array.from({ length: 256 }, (_, i) => [i, i, i]).flat()),
+    )
+    const image = await decodePngRaster(png)
     expect(countVisiblePixels(image)).toBe(151)
     expect(image.data).toEqual(new Uint8ClampedArray(source.data))
   })
 
-  it('按 RGB 的原始颜色匹配 tRNS，忽略建议调色板', () => {
-    const rgb = encode({
+  it('按 RGB 的原始颜色匹配 tRNS，忽略建议调色板', async () => {
+    const rgb = rawPng({
       width: 3,
       height: 1,
-      channels: 3,
-      data: Uint8Array.of(1, 2, 3, 1, 2, 4, 3, 2, 1),
+      colorType: 2,
+      rows: [0, 1, 2, 3, 1, 2, 4, 3, 2, 1],
     })
     const png = afterHeader(rgb, chunk('PLTE', [20, 30, 40]), chunk('tRNS', [0, 1, 0, 2, 0, 3]))
-    expect([...decodePngRaster(png).data]).toEqual([1, 2, 3, 0, 1, 2, 4, 255, 3, 2, 1, 255])
+    expect([...(await decodePngRaster(png)).data]).toEqual([1, 2, 3, 0, 1, 2, 4, 255, 3, 2, 1, 255])
   })
 
-  it('16 位颜色缩放后即使相同，也仅将精确匹配 tRNS 的像素设为透明', () => {
-    const rgb = encode({
+  it('16 位颜色缩放后即使相同，也仅将精确匹配 tRNS 的像素设为透明', async () => {
+    const rgb = rawPng({
       width: 3,
       height: 1,
       depth: 16,
-      channels: 3,
-      data: Uint16Array.of(257, 514, 771, 258, 514, 771, 65535, 0, 32768),
+      colorType: 2,
+      rows: [0, 1, 1, 2, 2, 3, 3, 1, 2, 2, 2, 3, 3, 255, 255, 0, 0, 128, 0],
     })
     const png = afterHeader(rgb, chunk('tRNS', [1, 1, 2, 2, 3, 3]))
-    expect([...decodePngRaster(png).data]).toEqual([1, 2, 3, 0, 1, 2, 3, 255, 255, 0, 128, 255])
+    expect([...(await decodePngRaster(png)).data]).toEqual([
+      1, 2, 3, 0, 1, 2, 3, 255, 255, 0, 128, 255,
+    ])
   })
 
-  it('保留索引色的半透明与透明像素，未指定透明度的颜色不透明', () => {
-    const png = encode({
+  it('保留索引色的半透明与透明像素，未指定透明度的颜色不透明', async () => {
+    const png = rawPng({
       width: 3,
       height: 1,
       depth: 2,
-      channels: 1,
-      data: Uint8Array.of(0b00011000),
-      palette: [
-        [10, 20, 30, 0],
-        [40, 50, 60, 128],
-        [70, 80, 90, 255],
-      ],
+      colorType: 3,
+      rows: [0, 0b00011000],
+      palette: [10, 20, 30, 40, 50, 60, 70, 80, 90],
+      transparency: [0, 128, 255],
     })
-    expect([...decodePngRaster(png).data]).toEqual([
+    expect([...(await decodePngRaster(png)).data]).toEqual([
       10, 20, 30, 0, 40, 50, 60, 128, 70, 80, 90, 255,
     ])
   })
 
-  it('对非交错灰度图按行解包，缩放前匹配 tRNS', () => {
-    const gray = encode({
+  it('对非交错灰度图按行解包，缩放前匹配 tRNS', async () => {
+    const gray = rawPng({
       width: 2,
       height: 2,
       depth: 2,
-      channels: 1,
-      data: Uint8Array.of(0x10, 0xb0),
+      colorType: 0,
+      rows: [0, 0x10, 0, 0xb0],
     })
     const png = afterHeader(gray, chunk('tRNS', [0, 1]))
-    expect([...decodePngRaster(png).data]).toEqual([
+    expect([...(await decodePngRaster(png)).data]).toEqual([
       0, 0, 0, 255, 85, 85, 85, 0, 170, 170, 170, 255, 255, 255, 255, 255,
     ])
   })
@@ -154,10 +189,18 @@ describe('PNG 解压后的扫描行长度', () => {
     missing: number
   } & ({ colorType: 0; depth: BitDepth } | { colorType: 2 | 4 | 6; depth: 8 | 16 })
 
-  const rgbaRows = Array.from({ length: 64 }, () => 64 * 4)
+  const rgbaRowLengths = Array.from({ length: 64 }, () => 64 * 4)
   // rows 只计每行的像素字节。3×2 的 Adam7 图只有第 1、4、6、7 趟非空，各有 1、1、1、3 个像素。
   const cases = [
-    { width: 64, height: 64, depth: 8, colorType: 6, interlace: 0, rows: rgbaRows, missing: 128 },
+    {
+      width: 64,
+      height: 64,
+      depth: 8,
+      colorType: 6,
+      interlace: 0,
+      rows: rgbaRowLengths,
+      missing: 128,
+    },
     { width: 5, height: 2, depth: 2, colorType: 0, interlace: 0, rows: [2, 2], missing: 1 },
     { width: 3, height: 2, depth: 16, colorType: 4, interlace: 0, rows: [12, 12], missing: 1 },
     { width: 3, height: 2, depth: 1, colorType: 0, interlace: 1, rows: [1, 1, 1, 1], missing: 1 },
@@ -183,46 +226,48 @@ describe('PNG 解压后的扫描行长度', () => {
         chunk('IEND', []),
       ])
 
-    it(`完整还原 ${label}的所有像素`, () => {
-      expect(decodePngRaster(png(scanlines)).data).toEqual(
+    it(`完整还原 ${label}的所有像素`, async () => {
+      expect((await decodePngRaster(png(scanlines))).data).toEqual(
         new Uint8ClampedArray(width * height * 4).fill(255),
       )
     })
 
-    it(`拒绝末行缺少 ${missing} 字节的 ${label}`, () => {
-      expect(() => decodePngRaster(png(scanlines.subarray(0, -missing)))).toThrow(PngReadError)
+    it(`拒绝末行缺少 ${missing} 字节的 ${label}`, async () => {
+      await expect(decodePngRaster(png(scanlines.subarray(0, -missing)))).rejects.toThrow(
+        PngReadError,
+      )
     })
 
-    it(`拒绝多出一个字节的 ${label}`, () => {
+    it(`拒绝多出一个字节的 ${label}`, async () => {
       const extra = Buffer.concat([scanlines, Buffer.alloc(1)])
-      expect(() => decodePngRaster(png(extra))).toThrow(PngReadError)
+      await expect(decodePngRaster(png(extra))).rejects.toThrow(PngReadError)
     })
   }
 })
 
 describe('PNG 数据完整性', () => {
-  const gray = encode({ width: 2, height: 1, channels: 1, data: Uint8Array.of(0, 1) })
+  const gray = rawPng({ width: 2, height: 1, colorType: 0, rows: [0, 0, 1] })
 
-  it('拒绝缺少 PLTE 的索引图，避免误读成灰度图', () => {
-    const header = gray.slice(16, 29)
+  it('拒绝缺少 PLTE 的索引图，避免误读成灰度图', async () => {
+    const header = gray.subarray(16, 29)
     header[9] = 3
     const png = Buffer.concat([gray.subarray(0, 8), chunk('IHDR', header), gray.subarray(33)])
-    expect(() => decodePngRaster(png)).toThrow(PngReadError)
+    await expect(decodePngRaster(png)).rejects.toThrow(PngReadError)
   })
 
-  it('拒绝 tRNS 内容与 CRC 不一致的文件', () => {
+  it('拒绝 tRNS 内容与 CRC 不一致的文件', async () => {
     const png = afterHeader(gray, chunk('tRNS', [0, 1]))
     png[png.indexOf('tRNS') + 5] ^= 1
-    expect(() => decodePngRaster(png)).toThrow(PngReadError)
+    await expect(decodePngRaster(png)).rejects.toThrow(PngReadError)
   })
 
-  it('拒绝 CRC 正确但长度错误的 tRNS', () => {
+  it('拒绝 CRC 正确但长度错误的 tRNS', async () => {
     const png = afterHeader(gray, chunk('tRNS', [0, 0, 0, 1]))
-    expect(() => decodePngRaster(png)).toThrow(PngReadError)
+    await expect(decodePngRaster(png)).rejects.toThrow(PngReadError)
   })
 
-  it.each([1, 2, 3, 4, 12, 13])('拒绝尾部截断 %i 字节的视图', (missing) => {
-    expect(() => decodePngRaster(gray.subarray(0, -missing))).toThrow(PngReadError)
+  it.each([1, 2, 3, 4, 12, 13])('拒绝尾部截断 %i 字节的视图', async (missing) => {
+    await expect(decodePngRaster(gray.subarray(0, -missing))).rejects.toThrow(PngReadError)
   })
 })
 
@@ -234,32 +279,32 @@ describe('Adam7 交错 PNG', () => {
   for (const colorType of colorTypes) {
     const label = colorType === 3 ? '索引色' : '灰度'
     for (const size of sizes) {
-      it.each(depths)(`逐像素还原 ${size}×${size} %i 位${label}图的颜色与透明度`, (depth) => {
+      it.each(depths)(`逐像素还原 ${size}×${size} %i 位${label}图的颜色与透明度`, async (depth) => {
         const { png, rgba } = packedAdam7({ depth, colorType, size })
-        expect(decodePngRaster(png)).toEqual({ width: size, height: size, data: rgba })
+        expect(await decodePngRaster(png)).toEqual({ width: size, height: size, data: rgba })
       })
     }
   }
 
-  it('拒绝低位交错图的 CRC 错误和截断', () => {
+  it('拒绝低位交错图的 CRC 错误和截断', async () => {
     const { png } = packedAdam7({ depth: 4, colorType: 3 })
     png[png.indexOf('PLTE') + 4] ^= 1
-    expect(() => decodePngRaster(png)).toThrow(PngReadError)
+    await expect(decodePngRaster(png)).rejects.toThrow(PngReadError)
     const gray = packedAdam7({ depth: 2, colorType: 0 })
-    expect(() => decodePngRaster(gray.png.subarray(0, -1))).toThrow(PngReadError)
+    await expect(decodePngRaster(gray.png.subarray(0, -1))).rejects.toThrow(PngReadError)
   })
 
-  it('拒绝 CRC 正确但像素索引超出调色板范围的交错图', () => {
+  it('拒绝 CRC 正确但像素索引超出调色板范围的交错图', async () => {
     const { png } = packedAdam7({ depth: 2, colorType: 3, size: 2 })
     const invalid = Buffer.concat([
       png.subarray(0, 33),
       chunk('PLTE', [13, 241, 0, 14, 240, 11]),
       png.subarray(png.indexOf('tRNS') - 4),
     ])
-    expect(() => decodePngRaster(invalid)).toThrow(PngReadError)
+    await expect(decodePngRaster(invalid)).rejects.toThrow(PngReadError)
   })
 
-  it('拒绝 CRC 正确但最后一行缺少样本的交错图', () => {
+  it('拒绝 CRC 正确但最后一行缺少样本的交错图', async () => {
     const { png } = packedAdam7({ depth: 1, colorType: 0, size: 2 })
     // 2×2 的三个非空子图各需一个过滤字节和一个样本字节。
     const truncated = Buffer.concat([
@@ -267,24 +312,19 @@ describe('Adam7 交错 PNG', () => {
       chunk('IDAT', deflateSync(Buffer.alloc(5))),
       chunk('IEND', []),
     ])
-    expect(() => decodePngRaster(truncated)).toThrow(PngReadError)
+    await expect(decodePngRaster(truncated)).rejects.toThrow(PngReadError)
   })
 
-  it('正常解码 8 位交错索引图', () => {
-    const png = encode(
-      {
-        width: 2,
-        height: 2,
-        channels: 1,
-        palette: [
-          [1, 2, 3],
-          [4, 5, 6],
-        ],
-        data: Uint8Array.of(0, 1, 1, 0),
-      },
-      { interlace: 'Adam7' },
-    )
-    expect([...decodePngRaster(png).data]).toEqual([
+  it('正常解码 8 位交错索引图', async () => {
+    const png = rawPng({
+      width: 2,
+      height: 2,
+      colorType: 3,
+      interlace: 1,
+      rows: [0, 0, 0, 1, 0, 1, 0],
+      palette: [1, 2, 3, 4, 5, 6],
+    })
+    expect([...(await decodePngRaster(png)).data]).toEqual([
       1, 2, 3, 255, 4, 5, 6, 255, 4, 5, 6, 255, 1, 2, 3, 255,
     ])
   })

@@ -104,8 +104,8 @@ describe('shawl catalog', () => {
     expect(validateAsset('cape', wide)).toBeNull()
     expect(validateAsset('cape', slim)).toBeNull()
     expect(result.adapted).toBe(!item.url ? 'default' : !item.slimUrl ? 'slim' : null)
-    if (item.url) expect(wide.data).toEqual(read(item.id + '.png').data)
-    if (item.slimUrl) expect(slim.data).toEqual(read(item.id + '.slim.png').data)
+    if (item.url) expect(wide.data).toEqual((await read(item.id + '.png')).data)
+    if (item.slimUrl) expect(slim.data).toEqual((await read(item.id + '.slim.png')).data)
     if (!item.url) {
       if (item.id === 'CherryBlossom') expect(item.armLayout).toBe('petals')
       expect(wide.data).toEqual(adaptArms(slim, 'default', item.armLayout).data)
@@ -115,7 +115,7 @@ describe('shawl catalog', () => {
 
   it('花瓣布局只在需要补版时生效，未声明时仍用通用适配', async () => {
     const slimUrl = asDataUrl('CherryBlossom.slim.png')
-    const original = read('CherryBlossom.slim.png')
+    const original = await read('CherryBlossom.slim.png')
     const standard = await fetchBuiltin({ kind: 'cape', url: null, slimUrl })
     if (!standard.ok) throw new Error(standard.error.message)
     expect(standard.images.default.data).toEqual(adaptArms(original, 'default').data)
@@ -129,7 +129,7 @@ describe('shawl catalog', () => {
     const direct = await fetchBuiltin({ ...preset, url: asDataUrl('SakuraCape.png') })
     if (!direct.ok) throw new Error(direct.error.message)
     expect(direct.adapted).toBeNull()
-    expect(direct.images.default.data).toEqual(read('SakuraCape.png').data)
+    expect(direct.images.default.data).toEqual((await read('SakuraCape.png')).data)
     expect(direct.images.slim.data).toEqual(original.data)
   })
 
@@ -146,7 +146,7 @@ describe('shawl catalog', () => {
         slimUrl: slim ? corrupt : good,
       })
       if (!result.ok) throw new Error(result.error.message)
-      const original = read(file)
+      const original = await read(file)
       expect(result.adapted).toBe(failed)
       expect(result.images[slim ? 'default' : 'slim'].data).toEqual(original.data)
       expect(result.images[failed].data).toEqual(adaptArms(original, failed).data)
@@ -164,7 +164,7 @@ describe('shawl catalog', () => {
   it('rejects an adaptation whose only visible pixel was on the removed arm edge', async () => {
     const data = new Uint8ClampedArray(64 * 64 * 4)
     data[(36 * 64 + 44) * 4 + 3] = 255
-    const png = encodePngRaster({ width: 64, height: 64, data })
+    const png = await encodePngRaster({ width: 64, height: 64, data })
     const url = 'data:image/png;base64,' + Buffer.from(png).toString('base64')
     expect(await fetchBuiltin({ kind: 'cape', url, slimUrl: null })).toMatchObject({
       ok: false,
@@ -172,12 +172,12 @@ describe('shawl catalog', () => {
     })
   })
 
-  it('樱花系带款和花瓣款经过版型往返转换后能恢复原始像素', () => {
-    const ribbon = read('SakuraCape.png')
-    const petals = read('CherryBlossom.slim.png')
+  it('樱花系带款和花瓣款经过版型往返转换后能恢复原始像素', async () => {
+    const ribbon = await read('SakuraCape.png')
+    const petals = await read('CherryBlossom.slim.png')
     const slim = adaptArms(ribbon, 'slim')
     const wide = adaptArms(petals, 'default', 'petals')
-    const reference = decodePngRaster(
+    const reference = await decodePngRaster(
       readFileSync(join(import.meta.dirname, 'fixtures/SakuraCape.slim.png')),
     )
     expect(slim.data).toEqual(reference.data)

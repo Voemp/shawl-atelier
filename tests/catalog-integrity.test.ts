@@ -69,10 +69,10 @@ const tiktokRgbaHashes = {
 
 it.each(['default', 'slim'] satisfies PlayerModel[])(
   '现用 TikTokShawl 与 %s 版示例皮肤的合成像素符合基准',
-  (model) => {
-    const skin = decodePngRaster(readFileSync(join(folder, '../examples/Skin_Squint.png')))
+  async (model) => {
+    const skin = await decodePngRaster(readFileSync(join(folder, '../examples/Skin_Squint.png')))
     const file = model === 'slim' ? 'TikTokShawl.slim.png' : 'TikTokShawl.png'
-    const shawl = decodePngRaster(readFileSync(join(folder, file)))
+    const shawl = await decodePngRaster(readFileSync(join(folder, file)))
     const { image } = composeShawl(model === 'slim' ? adaptArms(skin, model) : skin, shawl)
     expect(createHash('sha256').update(image.data).digest('hex')).toBe(tiktokRgbaHashes[model])
   },

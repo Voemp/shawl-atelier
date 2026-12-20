@@ -47,6 +47,6 @@ it('无法取得 2D 上下文时仍能独立导出原始像素', async () => {
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => null }) })
   const image = { width: 1, height: 1, data: new Uint8ClampedArray([44, 55, 66, 0]) }
   expect(() => rasterToCanvas(image)).toThrow('无法创建 2D 画布')
-  const blob = rasterToPngBlob(image)
-  expect(decodePngRaster(new Uint8Array(await blob.arrayBuffer()))).toEqual(image)
+  const blob = await rasterToPngBlob(image)
+  expect(await decodePngRaster(new Uint8Array(await blob.arrayBuffer()))).toEqual(image)
 })

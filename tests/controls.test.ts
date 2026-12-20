@@ -1,10 +1,11 @@
 /// <reference lib="dom" />
 
-import { encode } from 'fast-png'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { chromium, type Browser, type Locator, type Page } from 'playwright-core'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+
+import { encodePngRaster } from '../src/lib/png'
 
 const chrome =
   process.env.CHROME_PATH ??
@@ -54,7 +55,11 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
       offline: true,
       reducedMotion: 'no-preference',
     })
-    const cape = encode({ width: 64, height: 32, data: new Uint8Array(64 * 32 * 4) })
+    const cape = await encodePngRaster({
+      width: 64,
+      height: 32,
+      data: new Uint8ClampedArray(64 * 32 * 4),
+    })
     await page.route('**/*', (route) => {
       const { origin, pathname } = new URL(route.request().url())
       if (origin === 'https://textures.minecraft.net') {
