@@ -34,20 +34,20 @@ export const STAGE_THEMES: Record<StageTheme, StagePalette> = {
     stops: ['#f7faf1', '#e6f1dd', '#d2e4c8'],
     ink: '#38593e',
     accent: '#639b4c',
-    motif: 'M7 15V9H4V8H2V6H1V3h4v1h2v2h2V4h2V3h4v3h-1v2h-2v1H9v6z',
+    motif:
+      'M7 0h2v1h2v1h2v1h2v1h1v8h-2v1h-2v1h-2v1H9v1H7v-1H6v-1H4v-1H2v-1H0V4h1V3h2V2h2V1h2z M3 4H2v1h1z M13 4v1h1V4z M4 5v1h2v1h4V6h2V5h-2v1H6V5H5z M4 7H3v1H2v3h1v1h2v1h2V9H6v1H5V8H4z M13 7v1h-1v1h-2v1H9v3h2v-1h2v-1h1V7z',
   },
   creeper: {
     stops: ['#f5faed', '#e2efd2', '#c5dda9'],
     ink: '#31582b',
     accent: '#54933c',
-    motif:
-      'M7 0h2v4H7z M7 12h2v4H7z M0 7h4v2H0z M12 7h4v2h-4z M2 2h2v2H2z M12 2h2v2h-2z M2 12h2v2H2z M12 12h2v2h-2z M6 6h4v4H6z',
+    motif: 'M2 2h4v4H2z M10 6V2h4v4z M6 6h4v2h2v6h-2v-2H6v2H4V8h2z',
   },
   tiktok: {
     stops: ['#f1f8fa', '#deebef', '#c1d3dd'],
     ink: '#164356',
     accent: '#21949a',
-    motif: 'M6 3h3V2h4V1h2v11h-2v2H9v-4h2V9h2V4H9v1H8v8H6v2H2v-4h2v-1h2z',
+    motif: 'M7 1h3v2h1v1h2v1h1v2h-3V6h-1v7H9v1H8v1H4v-1H3v-1H2v-3h1V9h1V8h2v2H5v2h2z',
   },
   twitch: {
     stops: ['#fbf8ff', '#eee6ff', '#dfd1f9'],
@@ -59,19 +59,21 @@ export const STAGE_THEMES: Record<StageTheme, StagePalette> = {
     stops: ['#fffaf1', '#fceecf', '#f5dab0'],
     ink: '#824c31',
     accent: '#b26a1f',
-    motif: 'M1 4h2v2h2v1h1V5h1V2h2v3h1v2h1V6h2V4h2v4h-1v3H2V8H1z M2 12h12v2H2z',
+    motif: 'M1 4h3v2h2V4h4v2h2V4h3v6H1z M1 11h14v2H1z',
   },
   eyeblossom: {
     stops: ['#f5f3f7', '#e6e3eb', '#cdc9d8'],
     ink: '#494358',
     accent: '#ca742e',
-    motif: 'M1 4h2v2h2V4h2V2h2v2h2v2h2V4h2v7h-2v2h-3v2H6v-2H3v-2H1z M5 8v3h6V8z',
+    motif:
+      'M5 1h6v1h1v1H4V2h1z M1 3h2v1h1v2h2v1h4V6h2V4h1V3h2v3h-1v1h-2v1h-2v1H9v3h1v-1h1v-1h3v2h-2v1h-2v1H9v1H7v-1H6v-1H4v-1H2v-2h3v1h1v1h1V9H6V8H4V7H2V6H1z M7 4h2v2H7z',
   },
   copper: {
     stops: ['#fdf6f2', '#f5e5dc', '#e4c6b5'],
     ink: '#7d4029',
     accent: '#ae582d',
-    motif: 'M5 0h6v2h2v2h2v8h-2v2h-2v2H5v-2H3v-2H1V4h2V2h2z M5 5v6h6V5z M7 7h2v2H7z',
+    motif:
+      'M9 2h4v1h1v1h1v1h-2v1h-2v1H9v1H7v1H4V8H2v1h2v1h1v3h1v-3h1V9h2V8h2V7h2V6h2V5h1v4h-1v1h-2v1h-2v1H9v1H7v1H3v-1H2v-1H0V7h1V6h2V5h2V4h2V3h2z',
   },
   'zombie-horse': {
     stops: ['#f8f9f0', '#eaeedb', '#d0d8ba'],
@@ -83,7 +85,8 @@ export const STAGE_THEMES: Record<StageTheme, StagePalette> = {
     stops: ['#fcf7f2', '#f4e8da', '#e5ceb7'],
     ink: '#784f37',
     accent: '#925633',
-    motif: 'M5 1h7v2h2v2h1v3h-2V6h-2V5h-1v3H8v2H6v2H4v2H2v-2H1v-2h2V8h2V6h2V4H5V3H2V2h3z',
+    motif:
+      'M4 2h6v1h2V2h2v2h-1v2h1v6h-1v1h-1v-1h-1V8H9v1H8v1H7v1H6v1H5v1H4v1H3v1H1v-2h1v-1h1v-1h1v-1h1V9h1V8h1V7h1V5H4V4H3V3h1z',
   },
   aurora: {
     stops: ['#f6fbff', '#e2f4f7', '#cde2ef'],
@@ -95,7 +98,8 @@ export const STAGE_THEMES: Record<StageTheme, StagePalette> = {
     stops: ['#fff6f4', '#fce2df', '#edc7bf'],
     ink: '#912b30',
     accent: '#c33c42',
-    motif: 'M7 1h2v2h1v7h3V9h2v3H9v3H7v-3H1V9h2v1h3V3h1z',
+    motif:
+      'M15 3v1h-1v1h-1v1h-1v1h-1v1h-1v1H9v1H7v1h1v1h2v2H7v-1H6v-1H5v1H4v1H3v2H0v-3h2v-1h1v-1h1v-1H3V9H2V6h2v2h1v1h1V7h1V6h1V5h1V4h1V3h1V2h1V1h1V0h3v3z',
   },
   twisted: {
     stops: ['#f0f7f8', '#d7e9eb', '#afcdd4'],
