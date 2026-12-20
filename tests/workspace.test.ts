@@ -137,6 +137,18 @@ describe('workspace requests', () => {
     expect(selectedShawl(cape())).toBe(DEFAULT_SHAWL)
   })
 
+  it('切回已载入的披肩不再请求素材', async () => {
+    const { fetchImage, choose, cape } = setup()
+    const petals = CAPE_GROUPS.find((group) => group.id === 'sakura')?.styles[1]
+    if (!petals) throw new Error('Missing 樱花花瓣款')
+    await choose()
+    await choose(petals)
+    await choose()
+    await choose(petals)
+    expect(fetchImage).toHaveBeenCalledTimes(2)
+    expect(cape().asset?.preset).toBe(petals)
+  })
+
   it('respects edits made while both slots are loading independently', async () => {
     const { workspace, fetchImage, choose, cape } = setup()
     const slow = delayedResponse()
@@ -190,7 +202,7 @@ describe('workspace requests', () => {
     expect(workspace.previewVersion()).toBe('result')
     const slow = delayedResponse()
     fetchImage.mockReturnValueOnce(slow.pending)
-    const inFlight = choose()
+    const inFlight = choose(CAPE_GROUPS[0].styles[0])
     const asset = cape().asset
     workspace.dispose()
     slow.respond()

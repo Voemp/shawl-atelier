@@ -23,6 +23,8 @@ type AssetFailure = { readonly ok: false; readonly error: AssetProblem }
 
 export type AssetParseResult = { readonly ok: true; readonly image: RasterImage } | AssetFailure
 
+export type AssetLoader = (kind: AssetKind, url: string) => Promise<AssetParseResult>
+
 export type BuiltinResult =
   | {
       readonly ok: true
@@ -30,6 +32,13 @@ export type BuiltinResult =
       readonly adapted: PlayerModel | null
     }
   | AssetFailure
+
+export type BuiltinSource = ModelSources & {
+  readonly kind: AssetKind
+  readonly armLayout?: ArmLayout
+}
+
+export type BuiltinLoader = (preset: BuiltinSource) => Promise<BuiltinResult>
 
 export async function parseAssetBytes(
   kind: AssetKind,
@@ -77,8 +86,6 @@ async function fetchAsset(kind: AssetKind, url: string): Promise<AssetParseResul
   }
 }
 
-type BuiltinSource = ModelSources & { readonly kind: AssetKind; readonly armLayout?: ArmLayout }
-
 function adaptSingle(
   preset: BuiltinSource,
   original: AssetParseResult,
@@ -95,14 +102,73 @@ function adaptSingle(
   return { ok: true, images, adapted: target }
 }
 
-// 优先使用作者的两张原图。只有一张可用时补齐另一版，并记录实际来源。
-export async function fetchBuiltin(preset: BuiltinSource): Promise<BuiltinResult> {
+async function resolveBuiltin(
+  preset: BuiltinSource,
+  loadAsset: AssetLoader,
+): Promise<BuiltinResult> {
   const { kind, url, slimUrl } = preset
-  if (url === null) return adaptSingle(preset, await fetchAsset(kind, slimUrl), 'default')
-  if (slimUrl === null) return adaptSingle(preset, await fetchAsset(kind, url), 'slim')
+  if (url === null) return adaptSingle(preset, await loadAsset(kind, slimUrl), 'default')
+  if (slimUrl === null) return adaptSingle(preset, await loadAsset(kind, url), 'slim')
 
-  const [wide, slim] = await Promise.all([fetchAsset(kind, url), fetchAsset(kind, slimUrl)])
+  const [wide, slim] = await Promise.all([loadAsset(kind, url), loadAsset(kind, slimUrl)])
   if (!wide.ok) return adaptSingle(preset, slim, 'default')
   if (!slim.ok) return adaptSingle(preset, wide, 'slim')
   return { ok: true, images: { default: wide.image, slim: slim.image }, adapted: null }
 }
+
+function fetchFailure(): AssetFailure {
+  return {
+    ok: false,
+    error: { code: 'fetch-failed', message: '示例文件载入失败，请重试或上传自己的 PNG。' },
+  }
+}
+
+// 配置中缺少的版型才允许用适配版，因此只有这种结果可以长期复用。
+function expectedAdaptation(preset: BuiltinSource): PlayerModel | null {
+  if (preset.url === null) return 'default'
+  if (preset.slimUrl === null) return 'slim'
+  return null
+}
+
+function builtinKey(preset: BuiltinSource) {
+  return [preset.kind, preset.url ?? '', preset.slimUrl ?? '', preset.armLayout ?? ''].join('\0')
+}
+
+// 一次页面使用中，每个内置文件只请求和解码一次；临时失败不进入缓存，可以重试。
+export function createBuiltinLoader(loadAsset: AssetLoader = fetchAsset): BuiltinLoader {
+  const assets = new Map<string, Promise<AssetParseResult>>()
+  const results = new Map<string, Promise<BuiltinResult>>()
+
+  const readAsset = (kind: AssetKind, url: string): Promise<AssetParseResult> => {
+    const key = `${kind}\0${url}`
+    const cached = assets.get(key)
+    if (cached) return cached
+    const request = (async () => {
+      try {
+        return await loadAsset(kind, url)
+      } catch {
+        return fetchFailure()
+      }
+    })().then((result) => {
+      if (!result.ok) assets.delete(key)
+      return result
+    })
+    assets.set(key, request)
+    return request
+  }
+
+  return (preset) => {
+    const key = builtinKey(preset)
+    const cached = results.get(key)
+    if (cached) return cached
+    const request = resolveBuiltin(preset, readAsset).then((result) => {
+      if (!result.ok || result.adapted !== expectedAdaptation(preset)) results.delete(key)
+      return result
+    })
+    results.set(key, request)
+    return request
+  }
+}
+
+// 优先使用作者的两张原图。只有一张可用时补齐另一版，并记录实际来源。
+export const fetchBuiltin: BuiltinLoader = createBuiltinLoader()

@@ -3,12 +3,12 @@ import { createSignal } from 'solid-js'
 import type { AssetKind, PlayerModel } from '../core/contracts'
 import type { BuiltinPreset } from '../core/presets'
 import type { RasterImage } from '../core/raster'
-import type { AssetProblem, BuiltinResult } from '../lib/assets'
+import type { AssetProblem, BuiltinLoader, BuiltinResult } from '../lib/assets'
 
 import { normalizeOutputStem, stripPngExtension, suggestOutputStem } from '../core/filename'
 import { OFFICIAL_CAPES } from '../core/official-capes'
 import { BUILTIN_SKIN, DEFAULT_SHAWL } from '../core/presets'
-import { fetchBuiltin, parseAssetFile } from '../lib/assets'
+import { createBuiltinLoader, fetchBuiltin, parseAssetFile } from '../lib/assets'
 
 interface NamedImage {
   readonly label: string
@@ -47,9 +47,12 @@ function builtinAssets(
   return { default: variant('default'), slim: variant('slim') }
 }
 
-export async function loadAssets(source: AssetSource): Promise<LoadResult> {
+export async function loadAssets(
+  source: AssetSource,
+  loadBuiltin: BuiltinLoader = fetchBuiltin,
+): Promise<LoadResult> {
   if (source.kind === 'builtin') {
-    const result = await fetchBuiltin(source.preset)
+    const result = await loadBuiltin(source.preset)
     if (!result.ok) return result
     return { ok: true, assets: builtinAssets(source.preset, result) }
   }
@@ -98,6 +101,8 @@ export function shawlOutputStem(shawl: Asset | null) {
 export type PreviewVersion = 'result' | 'skin'
 
 export function createWorkspace() {
+  // 工作区代表一次页面使用：内置素材在会话内缓存，重复选择不再请求。
+  const loadBuiltin = createBuiltinLoader()
   const [slots, setSlots] = createSignal<WorkspaceSlots>({
     skin: { kind: 'loading', asset: null, requested: BUILTIN_SKIN },
     cape: { kind: 'loading', asset: null, requested: DEFAULT_SHAWL },
@@ -142,7 +147,7 @@ export function createWorkspace() {
     const versionBefore = versionRevision
     updateSlot(kind, (asset) => ({ kind: 'loading', asset, requested }))
 
-    const result = await loadAssets(source)
+    const result = await loadAssets(source, loadBuiltin)
     if (request !== requests[kind]) return
     if (!result.ok) {
       updateSlot(kind, (asset) => ({ kind: 'failed', asset, error: result.error }))

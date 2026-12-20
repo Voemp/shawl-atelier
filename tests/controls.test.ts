@@ -25,6 +25,29 @@ function delayFetch() {
   }
 }
 
+type FetchWindow = Window & { assetFetches?: string[] }
+
+function trackAssetFetches() {
+  const calls: string[] = []
+  const load = window.fetch
+  ;(window as FetchWindow).assetFetches = calls
+  window.fetch = (input, init) => {
+    calls.push(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
+    return load(input, init)
+  }
+}
+
+function readAssetFetches() {
+  return ((window as FetchWindow).assetFetches ?? []).filter((url) =>
+    url.startsWith('data:image/png'),
+  ).length
+}
+
+function clearAssetFetches() {
+  const state = window as FetchWindow
+  if (state.assetFetches) state.assetFetches.length = 0
+}
+
 function deferred() {
   let settle: (() => void) | undefined
   const promise = new Promise<void>((resolve) => {
@@ -782,12 +805,11 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
     expect(await labels.count()).toBe(0)
   })
 
-  it('恢复示例立即阻止误下载，短等待不遮盖素材或改变导出样式', async () => {
-    await select('纤细')
+  it('切换披肩立即阻止误下载，短等待不遮盖素材或改变导出样式', async () => {
     await slowRequests()
     const exportButton = page.locator('section[aria-labelledby=export-title] button')
     const thumbnails = page.locator('[data-name=asset-dropzone] .loading-feedback')
-    await page.getByRole('button', { name: '恢复示例' }).dispatchEvent('click')
+    await select('白边款')
     await page.clock.runFor(299)
     expect(await exportButton.isDisabled()).toBe(true)
     expect(await exportButton.textContent()).toBe('下载皮肤 PNG')
@@ -795,10 +817,54 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
     expect(await thumbnails.count()).toBe(0)
     await page.clock.runFor(1)
     expect(await exportButton.textContent()).toBe('正在准备皮肤…')
-    expect(await thumbnails.count()).toBe(2)
+    expect(await thumbnails.count()).toBe(1)
     await page.clock.runFor(200)
     await page.getByRole('button', { name: '下载皮肤 PNG' }).waitFor()
     expect(await exportButton.isEnabled()).toBe(true)
     expect(await thumbnails.count()).toBe(0)
+  })
+
+  it('切回已载入的披肩复用缓存，不再重复读取素材', async () => {
+    await page.evaluate(trackAssetFetches)
+
+    await select('花瓣款')
+    await page.locator('[data-name=asset-cape]').getByText('花瓣款 · 粗壮适配').waitFor()
+    expect(await page.evaluate(readAssetFetches)).toBe(1)
+
+    await page.evaluate(clearAssetFetches)
+    await select('系带款')
+    await page.locator('[data-name=asset-cape]').getByText('系带款 · 粗壮版').waitFor()
+    await select('花瓣款')
+    await page.locator('[data-name=asset-cape]').getByText('花瓣款 · 粗壮适配').waitFor()
+    expect(await page.evaluate(readAssetFetches)).toBe(0)
+
+    await page.evaluate(clearAssetFetches)
+    await select(/^香草披风/)
+    await page.waitForFunction(() => {
+      const input = document.querySelector<HTMLInputElement>('#output-stem')
+      return input?.value === 'Skin_香草_经典款'
+    })
+    expect(await page.evaluate(readAssetFetches)).toBe(2)
+    await page.evaluate(clearAssetFetches)
+    await select(/^樱花披风/)
+    await page.locator('[data-name=asset-cape]').getByText('系带款 · 粗壮版').waitFor()
+    await select(/^香草披风/)
+    await page.waitForFunction(() => {
+      const input = document.querySelector<HTMLInputElement>('#output-stem')
+      return input?.value === 'Skin_香草_经典款'
+    })
+    expect(await page.evaluate(readAssetFetches)).toBe(0)
+  })
+
+  it('恢复示例复用已载入的示例素材，不再重新读取', async () => {
+    await select('纤细')
+    await page.evaluate(trackAssetFetches)
+    const exportButton = page.locator('section[aria-labelledby=export-title] button')
+    await page.getByRole('button', { name: '恢复示例' }).dispatchEvent('click')
+    await page.locator('[data-name=asset-cape]').getByText('系带款 · 粗壮版').waitFor()
+    expect(await exportButton.isEnabled()).toBe(true)
+    expect(await exportButton.textContent()).toBe('下载皮肤 PNG')
+    expect(await page.locator('[data-name=asset-dropzone] .loading-feedback').count()).toBe(0)
+    expect(await page.evaluate(readAssetFetches)).toBe(0)
   })
 })
