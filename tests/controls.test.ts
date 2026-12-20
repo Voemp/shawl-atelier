@@ -1,11 +1,11 @@
 /// <reference lib="dom" />
 
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { chromium, type Browser, type Locator, type Page } from 'playwright-core'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
-import { encodePngRaster } from '../src/lib/png'
+import { decodePngRaster, encodePngRaster } from '../src/lib/png'
 
 const chrome =
   process.env.CHROME_PATH ??
@@ -498,6 +498,92 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
     await page.mouse.move(0, 0)
     await page.mouse.up()
     expect(pressed).toBe(true)
+  })
+
+  it('键盘选择支持重选同一 PNG，错误文件不替换素材，上传内容仅在本机合成和导出', async () => {
+    const requests: string[] = []
+    page.on('request', (request) => {
+      if (request.method() !== 'GET' || decodeURI(request.url()).includes('本地样本')) {
+        requests.push(request.url())
+      }
+    })
+    const zone = page.locator('[data-name=asset-skin]')
+    const trigger = zone.getByRole('button', { name: '更换皮肤 PNG' })
+    const picker = page.waitForEvent('filechooser')
+    await trigger.press('Space')
+    const skin = new Uint8ClampedArray(128 * 128 * 4)
+    skin.set([10, 20, 30, 255], skin.length - 4)
+    const file = {
+      name: '本地样本.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(await encodePngRaster({ width: 128, height: 128, data: skin })),
+    }
+    await (await picker).setFiles(file)
+    await zone.getByText('128 × 128 · PNG').waitFor()
+    expect(await trigger.evaluate((el) => el.matches(':focus'))).toBe(true)
+    const input = zone.locator('input[type=file]')
+    expect(await input.inputValue()).toBe('')
+    await input.setInputFiles({ ...file, buffer: Buffer.from('bad') })
+    await zone.getByRole('alert').waitFor()
+    expect(await zone.getByRole('alert').textContent()).toContain('已保留上一张皮肤')
+    await input.setInputFiles(file)
+    await zone.getByRole('alert').waitFor({ state: 'detached' })
+    expect(await input.inputValue()).toBe('')
+
+    const layer = new Uint8ClampedArray(64 * 64 * 4)
+    layer.set([120, 140, 160, 255])
+    const png = await encodePngRaster({ width: 64, height: 64, data: layer })
+    const cape = page.locator('[data-name=asset-cape]')
+    await cape.getByRole('button').focus()
+    await cape.getByRole('button').evaluate(
+      (button, bytes) => {
+        const clipboardData = new DataTransfer()
+        clipboardData.items.add(
+          new File([Uint8Array.from(bytes)], '粘贴.png', { type: 'image/png' }),
+        )
+        button.dispatchEvent(
+          new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }),
+        )
+      },
+      [...png],
+    )
+    await cape.getByText('自定义 PNG').waitFor()
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: '下载皮肤 PNG' }).click()
+    const result = await download
+    expect(result.suggestedFilename()).toBe('Skin_自定义_粘贴.png')
+    const image = await decodePngRaster(readFileSync(await result.path()))
+    expect([image.width, image.height]).toEqual([128, 128])
+    expect([...image.data.subarray(0, 8)]).toEqual([120, 140, 160, 255, 120, 140, 160, 255])
+    expect([...image.data.subarray(-4)]).toEqual([10, 20, 30, 255])
+    expect(requests).toEqual([])
+  })
+
+  it('拖入混合文件只读取选中的 PNG，单独拖入错误格式时保留上一张', async () => {
+    const zone = page.locator('[data-name=asset-cape] [data-name=asset-dropzone]')
+    const png = readFileSync(join('src', 'assets', 'shawls', 'SakuraCape.png'))
+    const mixed = await page.evaluateHandle(
+      (bytes) => {
+        const transfer = new DataTransfer()
+        transfer.items.add(new File(['bad'], '无效.jpg', { type: 'image/jpeg' }))
+        transfer.items.add(new File([Uint8Array.from(bytes)], '拖入.png', { type: 'image/png' }))
+        return transfer
+      },
+      [...png],
+    )
+    await zone.dispatchEvent('dragenter', { dataTransfer: mixed })
+    await zone.locator('[data-name=drop-veil]').waitFor()
+    await zone.dispatchEvent('drop', { dataTransfer: mixed })
+    await zone.getByText('自定义 PNG').waitFor()
+    expect(await zone.locator('[data-name=drop-veil]').isVisible()).toBe(false)
+    expect(await page.locator('#cape-name').textContent()).toBe('拖入')
+    expect(await page.locator('#cape-error').count()).toBe(0)
+    await mixed.evaluate((transfer) => transfer.items.remove(1))
+    await zone.dispatchEvent('drop', { dataTransfer: mixed })
+    await page.locator('#cape-error').waitFor()
+    expect(await page.locator('#cape-name').textContent()).toBe('拖入')
+    expect(await page.getByRole('button', { name: '下载皮肤 PNG' }).isEnabled()).toBe(true)
+    await mixed.dispose()
   })
 
   it('切换披肩立即标记忙碌，等待满 300 毫秒才显示提示，取消后不再闪现', async () => {
