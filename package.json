@@ -22,8 +22,8 @@
     "lint:fix": "oxlint --fix",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
-    "test": "vitest run",
-    "verify": "pnpm run check && pnpm run build && pnpm run test",
+    "test": "pnpm run build && vitest run",
+    "verify": "pnpm run check && pnpm run test",
     "prepare": "simple-git-hooks"
   },
   "dependencies": {
