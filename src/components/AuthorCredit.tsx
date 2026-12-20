@@ -9,6 +9,7 @@ import {
   type AuthorState,
   type AuthorUid,
 } from '../core/authors'
+import { createDelayedLoading } from '../hooks/createDelayedLoading'
 import { IconRotateCcw } from './icons'
 
 async function fetchProfile(uid: AuthorUid, signal: AbortSignal) {
@@ -38,6 +39,10 @@ export function AuthorCredit(props: { author: AuthorId; styleId: string }) {
     const current = state()
     return current.kind === 'success' ? current.profile : null
   })
+  const showPending = createDelayedLoading(() => {
+    const current = state()
+    return current.kind === 'loading' ? current.uid : null
+  })
 
   function startRequest(id: AuthorUid) {
     const request = new AbortController()
@@ -63,10 +68,11 @@ export function AuthorCredit(props: { author: AuthorId; styleId: string }) {
     <div class="flex min-h-8 min-w-0 items-center justify-between gap-x-2 gap-y-1 text-xs text-muted @max-[16rem]:flex-wrap">
       <span class="inline-flex shrink-0 items-center gap-1">
         披肩作者
-        <Show when={state().kind === 'loading'}>
+        <Show when={showPending()}>
           <span
+            data-name="author-pending"
             aria-hidden="true"
-            class="size-3 rounded-full border-[1.5px] border-current border-t-transparent motion-safe:animate-spin"
+            class="loading-feedback size-3 rounded-full border-[1.5px] border-current border-t-transparent motion-safe:animate-spin"
           />
         </Show>
         <Show when={state().kind === 'failed'}>
@@ -80,7 +86,7 @@ export function AuthorCredit(props: { author: AuthorId; styleId: string }) {
           </Button>
         </Show>
         <output class="sr-only">
-          {state().kind === 'loading'
+          {showPending()
             ? '正在加载作者资料'
             : state().kind === 'failed'
               ? '作者资料加载失败'
@@ -92,6 +98,7 @@ export function AuthorCredit(props: { author: AuthorId; styleId: string }) {
           link = el
         }}
         data-name="shawl-author"
+        aria-busy={state().kind === 'loading' ? 'true' : 'false'}
         href={credit().href}
         target="_blank"
         rel="noopener noreferrer"

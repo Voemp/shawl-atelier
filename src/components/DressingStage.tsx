@@ -6,6 +6,7 @@ import type { PlayerModel } from '../core/contracts'
 import type { CapeGroup } from '../core/presets'
 import type { RasterImage } from '../core/raster'
 
+import { createDelayedLoading } from '../hooks/createDelayedLoading'
 import { ChoiceToggles } from './ChoiceBar'
 import { IconRotateCcw } from './icons'
 import { cameraOrbit } from './stage-camera'
@@ -51,38 +52,19 @@ interface DressingStageProps extends StageAppearance {
   onUnavailable: () => void
 }
 
-function PreviewNotice(props: { label: string }) {
-  const [visible, setVisible] = createSignal(false)
-  onSettled(() => {
-    const timer = setTimeout(() => setVisible(true), 300)
-    return () => clearTimeout(timer)
-  })
-
-  return (
-    <Show when={visible()}>
-      <output
-        data-name="stage-pending"
-        class="pointer-events-none absolute top-4 left-1/2 z-[3] inline-flex h-[30px] -translate-x-1/2 items-center gap-[7px] rounded-full bg-ink/80 px-3 text-xs font-semibold whitespace-nowrap text-[#fffaf5] backdrop-blur-[6px]"
-      >
-        <span
-          class="size-3 rounded-full border-[1.6px] border-white/30 border-t-white motion-safe:animate-spin"
-          aria-hidden="true"
-        />
-        {props.label}
-      </output>
-    </Show>
-  )
-}
-
 export function DressingStage(props: DressingStageProps) {
   let mountEl: HTMLDivElement | undefined
   let canvasEl: HTMLCanvasElement | undefined
 
   const [stage, setStage] = createSignal<Stage | null>(null)
-  const [capeStatus, setCapeStatus] = createSignal<CapeStatus>('hidden')
+  // 换系列时同步清除旧装备的就绪状态，避免披肩和披风之间短暂结束等待。
+  const [capeStatus, setCapeStatus] = createSignal<CapeStatus>(() =>
+    props.group && props.equipment !== 'none' ? 'loading' : 'hidden',
+  )
   const equipmentName = () => (props.equipment === 'elytra' ? '鞘翅' : '披风')
   const equipmentLabel = () => `${props.group?.name ?? ''}${equipmentName()}`
   const previewPending = () => props.pending || capeStatus() === 'loading'
+  const showPending = createDelayedLoading(previewPending)
   const equipmentDescription = () => {
     const status = capeStatus()
     if (status === 'ready') return `穿戴${equipmentLabel()}`
@@ -270,8 +252,17 @@ export function DressingStage(props: DressingStageProps) {
         </canvas>
       </div>
 
-      <Show when={previewPending()}>
-        <PreviewNotice label={props.pending ? '正在更新预览' : `正在加载${equipmentName()}`} />
+      <Show when={showPending()}>
+        <output
+          data-name="stage-pending"
+          class="loading-feedback pointer-events-none absolute top-4 left-1/2 z-[3] inline-flex h-[30px] -translate-x-1/2 items-center gap-[7px] rounded-full bg-ink/80 px-3 text-xs font-semibold whitespace-nowrap text-[#fffaf5] backdrop-blur-[6px]"
+        >
+          <span
+            class="size-3 rounded-full border-[1.6px] border-white/30 border-t-white motion-safe:animate-spin"
+            aria-hidden="true"
+          />
+          {props.pending ? '正在更新预览' : `正在加载${equipmentName()}`}
+        </output>
       </Show>
 
       <Show when={!props.pending && capeStatus() === 'failed'}>

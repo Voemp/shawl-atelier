@@ -4,7 +4,7 @@ import { encode } from 'fast-png'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { chromium, type Browser, type Locator, type Page } from 'playwright-core'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 const chrome =
   process.env.CHROME_PATH ??
@@ -25,7 +25,7 @@ async function settled(control: Locator) {
 }
 
 describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => {
-  let browser: Browser | undefined
+  let browser: Browser
   let page: Page
 
   beforeAll(async () => {
@@ -34,7 +34,18 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
       executablePath: chrome,
       args: ['--enable-unsafe-swiftshader'],
     })
-    page = await browser.newPage({ viewport: { width: 1440, height: 900 }, offline: true })
+  })
+
+  afterAll(async () => {
+    await browser.close()
+  })
+
+  beforeEach(async () => {
+    page = await browser.newPage({
+      viewport: { width: 1440, height: 900 },
+      offline: true,
+      reducedMotion: 'no-preference',
+    })
     const cape = encode({ width: 64, height: 32, data: new Uint8Array(64 * 32 * 4) })
     await page.route('**/*', (route) => {
       const { origin, pathname } = new URL(route.request().url())
@@ -51,15 +62,6 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
         return route.fulfill({ body: '', contentType: 'text/javascript' })
       return route.fulfill({ path: join('dist', pathname === '/' ? 'index.html' : pathname) })
     })
-  })
-  afterAll(async () => {
-    await browser?.close()
-  })
-
-  beforeEach(async () => {
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await page.emulateMedia({ reducedMotion: 'no-preference' })
-    await page.mouse.move(0, 0)
     await page.goto('https://atelier.test')
     await page.getByRole('button', { name: '下载皮肤 PNG' }).waitFor()
     await page.evaluate(async () => {
@@ -72,6 +74,26 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
       )
     })
   })
+
+  afterEach(async () => {
+    await page.close()
+  })
+
+  async function slowRequests() {
+    await page.locator('canvas[aria-keyshortcuts*=Home][aria-busy=false]').waitFor()
+    await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') })
+    await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'))
+    await page.evaluate(() => {
+      const load = window.fetch
+      window.fetch = async (...args) => {
+        await new Promise((resolve) => setTimeout(resolve, 500))
+        return load(...args)
+      }
+    })
+  }
+
+  const select = (name: string | RegExp) =>
+    page.getByRole('radio', { name, exact: true }).dispatchEvent('click')
 
   async function choose(group: string, name: string) {
     const track = page.getByLabel(group, { exact: true })
@@ -309,41 +331,59 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
   })
 
   it('切换披肩立即标记忙碌，等待满 300 毫秒才显示提示，取消后不再闪现', async () => {
-    const ready = page.locator('canvas[aria-keyshortcuts*=Home][aria-busy=false]')
+    await slowRequests()
     const notice = page.locator('[data-name=stage-pending]')
-    await ready.waitFor()
-    await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') })
-    await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'))
-    try {
-      await page.evaluate(() => {
-        const load = window.fetch
-        window.fetch = async (...args) => {
-          await new Promise((resolve) => setTimeout(resolve, 500))
-          return load(...args)
-        }
-      })
-      const select = (name: string) =>
-        page.getByRole('radio', { name, exact: true }).dispatchEvent('click')
-      await select('花瓣款')
-      expect(await page.locator('canvas[aria-busy=true]').count()).toBe(1)
-      await page.clock.runFor(299)
-      expect(await notice.count()).toBe(0)
+    await select('花瓣款')
+    expect(await page.locator('canvas[aria-busy=true]').count()).toBe(1)
+    await page.clock.runFor(299)
+    expect(await notice.count()).toBe(0)
 
-      await select('原皮肤')
-      await page.clock.runFor(100)
-      expect(await notice.count()).toBe(0)
+    await select('原皮肤')
+    await page.clock.runFor(100)
+    expect(await notice.count()).toBe(0)
 
-      await select('成品')
-      await page.clock.runFor(100)
-      expect(await notice.count()).toBe(0)
-      await select('白边款')
-      await page.clock.runFor(200)
-      expect(await notice.allTextContents()).toEqual(['正在更新预览'])
-      await page.clock.runFor(300)
-      await ready.waitFor()
-      expect(await notice.count()).toBe(0)
-    } finally {
-      await page.clock.resume()
-    }
+    await select('成品')
+    await page.clock.runFor(100)
+    expect(await notice.count()).toBe(0)
+    await select('白边款')
+    await page.clock.runFor(200)
+    expect(await notice.allTextContents()).toEqual(['正在更新预览'])
+    await page.clock.runFor(300)
+    await page.locator('canvas[aria-keyshortcuts*=Home][aria-busy=false]').waitFor()
+    expect(await notice.count()).toBe(0)
+  })
+
+  it('跨系列切换时，披肩和背部装备接续加载共用一次等待', async () => {
+    await slowRequests()
+    await page.evaluate(() => {
+      HTMLImageElement.prototype.decode = () => new Promise((resolve) => setTimeout(resolve, 500))
+    })
+    await select(/^香草披风/)
+    await page.clock.runFor(300)
+    const notice = page.locator('[data-name=stage-pending]')
+    expect(await notice.allTextContents()).toEqual(['正在更新预览'])
+    await page.clock.runFor(200)
+    await page.locator('canvas[aria-label*="正在加载香草披风"]').waitFor()
+    expect(await notice.allTextContents()).toEqual(['正在加载披风'])
+    await page.clock.runFor(500)
+    await page.locator('canvas[aria-label*="穿戴香草披风"]').waitFor()
+    expect(await notice.count()).toBe(0)
+  })
+
+  it('作者等待满 300 毫秒再显示加载图标，换作者重新计时，切至站外作者立即清理', async () => {
+    await slowRequests()
+    const spinner = page.locator('[data-name=author-pending]')
+    await select('白边款')
+    await page.clock.runFor(200)
+    await select(/^香草披风/)
+    await page.clock.runFor(299)
+    expect(await spinner.count()).toBe(0)
+    await page.clock.runFor(1)
+    expect(await spinner.count()).toBe(1)
+    await select(/^樱花披风/)
+    await select('花瓣款')
+    await page.clock.runFor(600)
+    expect(await spinner.count()).toBe(0)
+    expect(await page.locator('[data-name=shawl-author]').textContent()).toContain('TornPaint')
   })
 })

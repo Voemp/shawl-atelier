@@ -223,7 +223,7 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    [data-name='stage-pending'] {
+    .loading-feedback {
       transition: opacity 120ms ease-in;
 
       @starting-style {
