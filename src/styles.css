@@ -153,7 +153,12 @@
     }
 
     @container (width < calc(7.5rem + 42px)) {
-      --option-lines: 2;
+      --option-lines: 3;
+      /* 超大字号下三字款式会折成三行，整行按最大内容预留高度。 */
+      grid-template-rows: auto minmax(
+          calc(var(--option-height) * 3 + 2 * var(--track-padding)),
+          auto
+        );
     }
   }
 
