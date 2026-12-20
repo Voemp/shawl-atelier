@@ -39,6 +39,8 @@ export function AuthorCredit(props: { author: AuthorId; styleId: string }) {
     const current = state()
     return current.kind === 'success' ? current.profile : null
   })
+  const authorName = createMemo(() => profile()?.name ?? (uid() ? '查看作者主页' : credit().name))
+  const authorPlatform = createMemo(() => (uid() ? 'B 站' : credit().platform))
   const showPending = createDelayedLoading(() => {
     const current = state()
     return current.kind === 'loading' ? current.uid : null
@@ -105,32 +107,38 @@ export function AuthorCredit(props: { author: AuthorId; styleId: string }) {
         title={`在${credit().platform}查看作者主页`}
         class="group motion-interactive motion-press ml-auto inline-flex min-h-8 min-w-0 items-center gap-[6px] rounded text-[13px] font-semibold text-ink-soft hover:text-sakura-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sakura-700"
       >
-        <Show when={profile()?.avatar} keyed>
-          {(avatar) => (
-            <img
-              referrerpolicy="no-referrer"
-              src={avatar}
-              onError={(event) => {
-                event.currentTarget.hidden = true
-              }}
-              class="size-6 shrink-0 rounded-full border border-line object-cover"
-              alt=""
-            />
-          )}
-        </Show>
-        <span
-          class={[
-            'motion-interactive underline decoration-current/30 underline-offset-4 group-hover:decoration-current',
-            uid() && 'truncate',
-          ]}
-        >
-          {profile()?.name ?? credit().name}
-        </span>
-        <Show when={!uid() || profile()}>
-          <span class="text-xs font-normal text-muted" aria-hidden="true">
-            {uid() ? 'B 站' : credit().platform}
+        <Show when={uid()}>
+          <span class="size-6 shrink-0" aria-hidden="true">
+            <Show when={profile()?.avatar} keyed>
+              {(avatar) => (
+                <img
+                  referrerpolicy="no-referrer"
+                  src={avatar}
+                  onError={(event) => {
+                    event.currentTarget.hidden = true
+                  }}
+                  class="size-6 rounded-full border border-line object-cover"
+                  alt=""
+                />
+              )}
+            </Show>
           </span>
         </Show>
+        <span
+          data-name="author-name"
+          class={[
+            'motion-interactive min-w-[6em] truncate underline decoration-current/30 underline-offset-4 group-hover:decoration-current',
+          ]}
+        >
+          {authorName()}
+        </span>
+        <span
+          data-name="author-platform"
+          class="shrink-0 text-xs font-normal text-muted"
+          aria-hidden="true"
+        >
+          {authorPlatform()}
+        </span>
         <svg viewBox="0 0 12 12" fill="none" class="size-3 shrink-0" aria-hidden="true">
           <path d="M2.5 9.5 9.5 2.5m-6 0h6v6" stroke="currentColor" stroke-width="1.4" />
         </svg>

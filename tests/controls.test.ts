@@ -442,6 +442,34 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
     expect(await page.locator('[data-name=shawl-author]').textContent()).toContain('TornPaint')
   })
 
+  it('作者链接在资料响应前保留平台标识和占位宽度', async () => {
+    await page.route('https://atelier.test/api/author*', (route) =>
+      route.fulfill({
+        json: {
+          name: '新作者',
+          avatar: 'https://i0.hdslb.com/bfs/face/example.jpg',
+        },
+      }),
+    )
+    await slowRequests()
+    const link = page.locator('[data-name=shawl-author]')
+    await select('白边款')
+    const before = await link.boundingBox()
+    expect(await link.locator('[data-name=author-platform]').textContent()).toBe('B 站')
+    expect(await link.locator('[data-name=author-name]').textContent()).toBe('查看作者主页')
+    await page.clock.runFor(299)
+    expect(await link.locator('[data-name=author-platform]').textContent()).toBe('B 站')
+    expect(await link.locator('[data-name=author-name]').textContent()).toBe('查看作者主页')
+    await page.clock.runFor(201)
+    await page.waitForFunction(
+      () => document.querySelector('[data-name=author-name]')?.textContent === '新作者',
+    )
+    const after = await link.boundingBox()
+    if (!before || !after) throw new Error('作者链接不可见')
+    expect(after.x).toBeCloseTo(before.x, 1)
+    expect(after.width).toBeCloseTo(before.width, 1)
+  })
+
   it('首屏准备试穿台和素材载入提示共用 300 毫秒延迟', async () => {
     await slowRequests(true)
     await page.locator('[data-name=asset-skin]').waitFor()
