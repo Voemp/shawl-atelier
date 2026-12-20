@@ -1,7 +1,25 @@
 import type { SkinViewer } from 'skinview3d'
 
+import type { CapeGroup } from '../core/presets'
+
 export type BackEquipment = 'cape' | 'elytra' | 'none'
 export type CapeStatus = 'hidden' | 'loading' | 'ready' | 'failed'
+
+export interface CapeLoadOutcome {
+  readonly loadedUrl: string | null
+  readonly failed: { readonly url: string; readonly equipment: BackEquipment } | null
+}
+
+// 当前选择与加载结果直接决定状态，切换装备或系列时不需要等待 effect 转发。
+export function capeStatusFor(
+  group: CapeGroup | undefined,
+  equipment: BackEquipment,
+  { loadedUrl, failed }: CapeLoadOutcome,
+): CapeStatus {
+  if (!group || equipment === 'none') return 'hidden'
+  if (loadedUrl === group.texture) return 'ready'
+  return failed?.url === group.texture && failed.equipment === equipment ? 'failed' : 'loading'
+}
 
 type CapeViewer = Pick<SkinViewer, 'disposed' | 'loadCape'> & {
   readonly playerObject: Pick<SkinViewer['playerObject'], 'backEquipment'>

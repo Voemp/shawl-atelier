@@ -1,6 +1,6 @@
 import { Button } from '@ui-sdk/solid/button'
 import { SkinViewer, WalkingAnimation, WaveAnimation } from 'skinview3d'
-import { Show, createEffect, createSignal, onSettled } from 'solid-js'
+import { Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js'
 
 import type { PlayerModel } from '../core/contracts'
 import type { CapeGroup } from '../core/presets'
@@ -10,7 +10,8 @@ import { createDelayedLoading } from '../hooks/createDelayedLoading'
 import { ChoiceToggles } from './ChoiceBar'
 import { IconRotateCcw } from './icons'
 import { cameraOrbit } from './stage-camera'
-import { createStageCape, type BackEquipment, type CapeStatus } from './stage-cape'
+import { capeStatusFor, createStageCape, type BackEquipment, type CapeStatus } from './stage-cape'
+import { fixFxaaShader } from './stage-fxaa'
 import { stageSkinCanvas } from './stage-skin'
 import { bindStageGestures } from './stage-touch'
 import { observeStage } from './stage-viewport'
@@ -57,10 +58,21 @@ export function DressingStage(props: DressingStageProps) {
   let canvasEl: HTMLCanvasElement | undefined
 
   const [stage, setStage] = createSignal<Stage | null>(null)
-  // 换系列时同步清除旧装备的就绪状态，避免披肩和披风之间短暂结束等待。
-  const [capeStatus, setCapeStatus] = createSignal<CapeStatus>(() =>
-    props.group && props.equipment !== 'none' ? 'loading' : 'hidden',
+  const [loadedCape, setLoadedCape] = createSignal<string | null>(null)
+  const [failedCape, setFailedCape] = createSignal<{
+    readonly url: string
+    readonly equipment: BackEquipment
+  } | null>(null)
+  const capeStatus = createMemo<CapeStatus>(() =>
+    capeStatusFor(props.group, props.equipment, {
+      loadedUrl: loadedCape(),
+      failed: failedCape(),
+    }),
   )
+  let capeTarget: { readonly url: string | null; readonly equipment: BackEquipment } = {
+    url: null,
+    equipment: 'none',
+  }
   const equipmentName = () => (props.equipment === 'elytra' ? '鞘翅' : '披风')
   const equipmentLabel = () => `${props.group?.name ?? ''}${equipmentName()}`
   const previewPending = () => props.pending || capeStatus() === 'loading'
@@ -107,11 +119,25 @@ export function DressingStage(props: DressingStageProps) {
       return
     }
 
+    fixFxaaShader(viewer)
     viewer.resetCameraPose()
     viewer.controls.update()
     const viewport = observeStage(viewer, mount)
     const cape = createStageCape(viewer, (status) => {
-      setCapeStatus(status)
+      const { url, equipment } = capeTarget
+      if (status === 'ready' && url) {
+        setLoadedCape(url)
+        setFailedCape(null)
+      } else if (status === 'failed' && url) {
+        setFailedCape({ url, equipment })
+      } else if (status === 'loading') {
+        setLoadedCape(null)
+        setFailedCape(null)
+      } else {
+        // 切到自定义披肩时纹理已被卸载；仅隐藏背部装备时保留已就绪的纹理。
+        if (url === null) setLoadedCape(null)
+        setFailedCape(null)
+      }
       viewport.refresh()
     })
     setStage({ viewer, cape, ...viewport })
@@ -188,6 +214,7 @@ export function DressingStage(props: DressingStageProps) {
     () => ({ active: stage(), url: props.group?.texture ?? null, equipment: props.equipment }),
     ({ active, url, equipment }) => {
       if (!active) return
+      capeTarget = { url, equipment }
       active.cape.select(url, equipment)
       // 只在初始视角自动转身一次。手动旋转、缩放和重置都保留用户选好的视角。
       if (canRevealElytra && equipment === 'elytra' && url) rotateTo('back', active)
@@ -273,7 +300,11 @@ export function DressingStage(props: DressingStageProps) {
             class="motion-interactive motion-press min-h-9 rounded-full px-3 font-semibold text-sakura-700 hover:bg-sakura-50 max-[840px]:min-h-10"
             onClick={() => {
               canvasEl?.focus({ preventScroll: true })
-              stage()?.cape.select(props.group?.texture ?? null, props.equipment)
+              const active = stage()
+              if (!active) return
+              const url = props.group?.texture ?? null
+              capeTarget = { url, equipment: props.equipment }
+              active.cape.select(url, props.equipment)
             }}
           >
             重试

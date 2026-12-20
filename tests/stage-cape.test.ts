@@ -4,10 +4,12 @@ import { PlayerObject, WalkingAnimation, WaveAnimation } from 'skinview3d'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
+  capeStatusFor,
   createStageCape,
   registerCapeThumbnail,
   type BackEquipment,
 } from '../src/components/stage-cape'
+import { CAPE_GROUPS } from '../src/core/presets'
 
 function setup() {
   vi.useFakeTimers()
@@ -52,6 +54,29 @@ afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+})
+
+describe('cape status derivation', () => {
+  it('跟随当前选择和加载结果同步变化，切走或换装备后不保留旧状态', () => {
+    const group = CAPE_GROUPS.find((item) => item.id === 'sakura')
+    if (!group) throw new Error('Missing sakura group')
+    const clean = { loadedUrl: null, failed: null }
+    expect(capeStatusFor(undefined, 'cape', clean)).toBe('hidden')
+    expect(capeStatusFor(group, 'none', { loadedUrl: group.texture, failed: null })).toBe('hidden')
+    expect(capeStatusFor(group, 'cape', clean)).toBe('loading')
+    expect(capeStatusFor(group, 'elytra', { loadedUrl: group.texture, failed: null })).toBe('ready')
+    const failed = { url: group.texture, equipment: 'cape' as const }
+    expect(capeStatusFor(group, 'cape', { loadedUrl: null, failed })).toBe('failed')
+    expect(capeStatusFor(group, 'elytra', { loadedUrl: null, failed })).toBe('loading')
+    expect(capeStatusFor(group, 'none', { loadedUrl: null, failed })).toBe('hidden')
+    expect(
+      capeStatusFor(group, 'cape', {
+        loadedUrl: null,
+        failed: { url: 'other.png', equipment: 'cape' },
+      }),
+    ).toBe('loading')
+    expect(capeStatusFor(group, 'cape', { loadedUrl: 'other.png', failed: null })).toBe('loading')
+  })
 })
 
 describe('3D back equipment preview', () => {
