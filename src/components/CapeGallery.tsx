@@ -75,6 +75,15 @@ export function CapeGallery(props: CapeGalleryProps) {
       <ChoiceBar
         label="披风系列，按 Java 版发行时间排列"
         variant="gallery"
+        badge={
+          <span
+            aria-hidden="true"
+            data-name="cape-badge"
+            class="absolute -top-1 -right-1 grid size-3.5 place-items-center rounded-full bg-sakura-700 text-white ring-2 ring-card"
+          >
+            <IconCheck class="size-2.5" />
+          </span>
+        }
         value={selectedGroup()?.id ?? null}
         onChange={(value) => {
           const group = CAPE_GROUPS.find((cape) => cape.id === value)
@@ -96,12 +105,6 @@ export function CapeGallery(props: CapeGalleryProps) {
                 <span class="text-xs leading-[1.25] font-medium whitespace-nowrap group-data-[checked]:font-bold">
                   {cape.tileName}
                 </span>
-              </span>
-              <span
-                class="motion-interactive absolute top-1 right-1 grid size-3.5 place-items-center rounded-full bg-sakura-700 text-white opacity-0 group-data-[checked]:opacity-100"
-                aria-hidden="true"
-              >
-                <IconCheck class="size-2.5" />
               </span>
             </SegmentedControlItem>
           )}

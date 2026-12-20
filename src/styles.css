@@ -109,10 +109,19 @@
 
   .choice-track[data-variant='gallery'] {
     --choice-radius: 11px;
-    --choice-fill: var(--color-sakura-50);
+    --choice-fill: transparent;
     --choice-text: var(--color-ink-soft);
     --choice-selected: var(--color-sakura-700);
     --choice-shadow: inset 0 0 0 1px var(--color-sakura-600);
+  }
+
+  /* 框和角标从披风上方滑过，底色留在缩略图下方。 */
+  .choice-track[data-variant='gallery'] .choice-indicator {
+    z-index: 1;
+  }
+
+  .choice-track[data-variant='gallery'] .choice-item[data-checked] {
+    background-color: var(--color-sakura-50);
   }
 
   .choice-indicator {

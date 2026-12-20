@@ -23,6 +23,7 @@ interface ChoiceList<T extends string> {
 interface ChoiceBarProps<T extends string> extends ChoiceProps<T> {
   variant: 'pill' | 'compact' | 'gallery'
   description?: string
+  badge?: JSX.Element
   children: JSX.Element
 }
 
@@ -50,7 +51,9 @@ export function ChoiceBar<T extends string>(props: ChoiceBarProps<T>) {
         if (next !== null) props.onChange(next)
       }}
     >
-      <SegmentedControlIndicator class="choice-indicator" {...slideEvents} />
+      <SegmentedControlIndicator class="choice-indicator" {...slideEvents}>
+        {props.badge}
+      </SegmentedControlIndicator>
       {props.children}
     </SegmentedControl>
   )

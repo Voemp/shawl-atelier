@@ -137,6 +137,30 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
     await choose(group, '建造者')
   })
 
+  it('披风图库只有一个随选框移动的对勾，跨在右上角且不遮挡点击', async () => {
+    const gallery = page.getByRole('radiogroup', { name: /^披风系列/ })
+    const badge = gallery.locator('[data-name=cape-badge]')
+    expect(await badge.count()).toBe(1)
+    const checkCorner = async () => {
+      const offset = await badge.evaluate((element) => {
+        const marker = element.closest('.choice-indicator')
+        if (!marker) return null
+        const { top, right } = marker.getBoundingClientRect()
+        const box = element.getBoundingClientRect()
+        return {
+          crossesTop: box.top < top && box.bottom > top,
+          crossesRight: box.left < right && box.right > right,
+          pointerEvents: getComputedStyle(element).pointerEvents,
+        }
+      })
+      expect(offset).toEqual({ crossesTop: true, crossesRight: true, pointerEvents: 'none' })
+    }
+    await checkCorner()
+    await gallery.getByText('雪傀儡', { exact: true }).click()
+    await settled(gallery)
+    await checkCorner()
+  })
+
   it('按住最右侧标签时滑块只在自身中心收缩，松手后恢复原位', async () => {
     const tabs = page.getByRole('tablist')
     const marker = tabs.locator('.choice-indicator')
