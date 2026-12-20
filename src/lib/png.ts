@@ -121,7 +121,7 @@ function parsePng(bytes: Uint8Array): ParsedPng {
   const colorType = colorTypeValue
   const channels = channelsByColorType[colorType]
 
-  failIf(width === 0 || height === 0, 'PNG 图片尺寸无效。')
+  failIf(width === 0 || height === 0 || width > 1024 || height > 1024, 'PNG 图片尺寸无效。')
   if (!channels || !allowedDepths[colorType]?.includes(depth)) {
     throw new PngReadError('PNG 使用了不支持的像素格式。')
   }
@@ -134,6 +134,7 @@ function parsePng(bytes: Uint8Array): ParsedPng {
   let transparency: Uint8Array | undefined
   const idat: Uint8Array[] = []
   let sawIdat = false
+  let idatEnded = false
   let sawIend = false
   let offset = 8
 
@@ -151,6 +152,7 @@ function parsePng(bytes: Uint8Array): ParsedPng {
       'PNG 校验失败。',
     )
     const data = bytes.subarray(dataStart, dataEnd)
+    if (sawIdat && type !== 'IDAT') idatEnded = true
 
     if (type === 'IHDR') {
       failIf(offset !== 8, 'PNG 文件头顺序无效。')
@@ -179,7 +181,7 @@ function parsePng(bytes: Uint8Array): ParsedPng {
       failIf(!validLength, 'PNG 透明色数据无效。')
       transparency = data
     } else if (type === 'IDAT') {
-      failIf(colorType === 3 && palette === undefined, 'PNG 像素数据顺序无效。')
+      failIf(idatEnded || (colorType === 3 && palette === undefined), 'PNG 像素数据顺序无效。')
       idat.push(data)
       sawIdat = true
     } else if (type === 'IEND') {

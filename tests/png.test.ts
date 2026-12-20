@@ -266,6 +266,20 @@ describe('PNG 数据完整性', () => {
     await expect(decodePngRaster(png)).rejects.toThrow(PngReadError)
   })
 
+  it('拒绝被辅助 chunk 分隔的 IDAT 数据', async () => {
+    const source = rawPng({ width: 1, height: 1, colorType: 6, rows: [0, 1, 2, 3, 255] })
+    const idatLength = source.readUInt32BE(33)
+    const compressed = source.subarray(41, 41 + idatLength)
+    const png = Buffer.concat([
+      source.subarray(0, 33),
+      chunk('IDAT', compressed.subarray(0, 1)),
+      chunk('tEXt', [116, 101, 115, 116, 0, 1]),
+      chunk('IDAT', compressed.subarray(1)),
+      chunk('IEND', []),
+    ])
+    await expect(decodePngRaster(png)).rejects.toThrow(PngReadError)
+  })
+
   it.each([1, 2, 3, 4, 12, 13])('拒绝尾部截断 %i 字节的视图', async (missing) => {
     await expect(decodePngRaster(gray.subarray(0, -missing))).rejects.toThrow(PngReadError)
   })
