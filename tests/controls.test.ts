@@ -446,7 +446,7 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
     await page.route('https://atelier.test/api/author*', (route) =>
       route.fulfill({
         json: {
-          name: '新作者',
+          name: '新作者很长名字',
           avatar: 'https://i0.hdslb.com/bfs/face/example.jpg',
         },
       }),
@@ -462,7 +462,7 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
     expect(await link.locator('[data-name=author-name]').textContent()).toBe('查看作者主页')
     await page.clock.runFor(201)
     await page.waitForFunction(
-      () => document.querySelector('[data-name=author-name]')?.textContent === '新作者',
+      () => document.querySelector('[data-name=author-name]')?.textContent === '新作者很长名字',
     )
     const after = await link.boundingBox()
     if (!before || !after) throw new Error('作者链接不可见')

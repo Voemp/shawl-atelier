@@ -127,7 +127,7 @@ export function AuthorCredit(props: { author: AuthorId; styleId: string }) {
         <span
           data-name="author-name"
           class={[
-            'motion-interactive min-w-[6em] truncate underline decoration-current/30 underline-offset-4 group-hover:decoration-current',
+            'motion-interactive w-[clamp(6em,24vw,10em)] shrink truncate underline decoration-current/30 underline-offset-4 group-hover:decoration-current',
           ]}
         >
           {authorName()}
