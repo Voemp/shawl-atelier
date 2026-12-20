@@ -134,10 +134,11 @@
   }
 
   .choice-indicator:not([data-visible]) {
-    visibility: hidden;
+    display: none;
   }
 
-  .choice-indicator[data-activation-direction='none'],
+  /* 图库同列切换时横向控件也会报告 none，首次定位由上面的 display 跳过过渡。 */
+  .choice-track:not([data-variant='gallery']) .choice-indicator[data-activation-direction='none'],
   [data-resizing] .choice-indicator {
     transition-property: scale;
   }

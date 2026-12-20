@@ -129,6 +129,14 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
     for (const row of rows) expect(row).toEqual(row.toReversed())
   })
 
+  it('披风选框在同列向下、向上及跨列切换时都能滑动到目标', async () => {
+    const group = '披风系列，按 Java 版发行时间排列'
+    await choose(group, '眼眸花')
+    await choose(group, '樱花')
+    await choose(group, 'Twitch')
+    await choose(group, '建造者')
+  })
+
   it('按住最右侧标签时滑块只在自身中心收缩，松手后恢复原位', async () => {
     const tabs = page.getByRole('tablist')
     const marker = tabs.locator('.choice-indicator')
