@@ -1,8 +1,55 @@
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { createDownloadFeedback } from '../src/model/download'
+import { createDownloadFeedback, createPngExport } from '../src/model/download'
 
 afterEach(() => vi.useRealTimers())
+
+it('每份成品首次下载才编码，并发和重复下载共用结果', async () => {
+  const image = { width: 1, height: 1, data: new Uint8ClampedArray([10, 20, 30, 255]) }
+  const encode = vi.fn(async () => new Blob(['png']))
+  const png = createPngExport(image, encode)
+  expect(encode).not.toHaveBeenCalled()
+  const first = png()
+  expect(png()).toBe(first)
+  const blob = await first
+  expect(await png()).toBe(blob)
+  expect(encode).toHaveBeenCalledExactlyOnceWith(image)
+  const next = createPngExport({ ...image, data: image.data.slice() }, encode)
+  expect(await next()).not.toBe(blob)
+  expect(encode).toHaveBeenCalledTimes(2)
+})
+
+it('不缓存编码失败，下一次下载会重试', async () => {
+  const encode = vi
+    .fn<() => Promise<Blob>>()
+    .mockRejectedValueOnce(new Error('失败'))
+    .mockResolvedValueOnce(new Blob())
+  const png = createPngExport({ width: 1, height: 1, data: new Uint8ClampedArray(4) }, encode)
+  await expect(png()).rejects.toThrow('失败')
+  await expect(png()).resolves.toBeInstanceOf(Blob)
+  expect(encode).toHaveBeenCalledTimes(2)
+})
+
+it('改名、更换素材、发起新下载或离开后忽略旧的导出提示', () => {
+  vi.useFakeTimers()
+  const report = vi.fn()
+  const download = createDownloadFeedback(report)
+  const first = download.begin()
+  download.update({ kind: 'idle' })
+  first({ kind: 'saved' })
+  expect(report).toHaveBeenCalledExactlyOnceWith({ kind: 'idle' })
+  const late = download.begin()
+  const latest = download.begin()
+  late({ kind: 'error', message: '早前的错误' })
+  expect(report).toHaveBeenCalledTimes(1)
+  latest({ kind: 'saved' })
+  expect(report).toHaveBeenLastCalledWith({ kind: 'saved' })
+  const pending = download.begin()
+  download.dispose()
+  pending({ kind: 'saved' })
+  vi.runAllTimers()
+  expect(report).toHaveBeenCalledTimes(2)
+})
 
 it('does not let an old success timer clear a newer error or shorten the next success', () => {
   vi.useFakeTimers()

@@ -464,6 +464,37 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
     expect(pressed).toBe(true)
   })
 
+  it('改名和预览原皮肤时复用成品 PNG，切换模型后重新编码', async () => {
+    const exported = await page.evaluateHandle(() => {
+      const blobs: Blob[] = []
+      const create = URL.createObjectURL.bind(URL)
+      URL.createObjectURL = (source) => {
+        if (source instanceof Blob && source.type === 'image/png') blobs.push(source)
+        return create(source)
+      }
+      return blobs
+    })
+    const saveAs = async () => {
+      const download = page.waitForEvent('download')
+      await page.locator('section[aria-labelledby=export-title] button').click()
+      return (await download).suggestedFilename()
+    }
+    expect(await saveAs()).toBe('Skin_樱花_系带款.png')
+    await page.getByLabel('文件名').fill('另存一份')
+    await select('原皮肤')
+    expect(await saveAs()).toBe('另存一份.png')
+    await select('纤细')
+    expect(await saveAs()).toBe('另存一份.png')
+    expect(
+      await exported.evaluate((files) => [
+        files.length,
+        files[0] === files[1],
+        files[1] === files[2],
+      ]),
+    ).toEqual([3, true, false])
+    await exported.dispose()
+  })
+
   it('键盘选择支持重选同一 PNG，错误文件不替换素材，上传内容仅在本机合成和导出', async () => {
     const requests: string[] = []
     page.on('request', (request) => {

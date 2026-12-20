@@ -16,8 +16,8 @@ import { composeShawl } from './core/compose'
 import { CAPE_GROUPS, BUILTIN_SKIN, DEFAULT_SHAWL } from './core/presets'
 import { createDelayedLoading } from './hooks/createDelayedLoading'
 import { captureGalleryFocus } from './hooks/galleryFocus'
-import { downloadBlob, rasterToPngBlob } from './lib/dom'
-import { createDownloadFeedback, type DownloadFeedback } from './model/download'
+import { downloadBlob } from './lib/dom'
+import { createDownloadFeedback, createPngExport, type DownloadFeedback } from './model/download'
 import { createWorkspace, selectModel, shawlOutputStem } from './model/workspace'
 
 function StagePlaceholder(props: { hasError: boolean; showPending: boolean }) {
@@ -84,18 +84,12 @@ export default function App() {
   )
   const showPending = createDelayedLoading(pendingAny)
 
-  const composition = createMemo(() => {
-    const skin = skinAsset()
-    const cape = capeAsset()
-    return skin && cape ? composeShawl(skin.image, cape.image) : null
-  })
-
   const stageData = createMemo(() => {
     const skin = skinAsset()
     const cape = capeAsset()
-    const composed = composition()
-    if (!skin || !cape || !composed) return null
-    return { skin, cape, composition: composed }
+    if (!skin || !cape) return null
+    const composition = composeShawl(skin.image, cape.image)
+    return { skin, cape, composition, png: createPngExport(composition.image) }
   })
 
   const suggestedStem = createMemo(() => shawlOutputStem(capeAsset()))
@@ -177,14 +171,14 @@ export default function App() {
     if (!current || pendingAny()) return
 
     const stem = normalizeStem()
-
+    const finish = download.begin()
     try {
-      const blob = await rasterToPngBlob(current.composition.image)
+      const blob = await current.png()
       downloadBlob(blob, `${stem}.png`)
-      download.update({ kind: 'saved' })
+      finish({ kind: 'saved' })
     } catch (error) {
       console.error('导出皮肤失败', error)
-      download.update({ kind: 'error', message: '导出失败，请再试一次。' })
+      finish({ kind: 'error', message: '导出失败，请再试一次。' })
     }
   }
 
