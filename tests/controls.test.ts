@@ -16,6 +16,14 @@ const chrome =
     join(process.env.ProgramFiles ?? 'C:/Program Files', 'Google/Chrome/Application/chrome.exe'),
   ].find(existsSync)
 
+function delayFetch() {
+  const load = window.fetch
+  window.fetch = async (...args) => {
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    return load(...args)
+  }
+}
+
 async function settled(control: Locator) {
   await control.evaluate(async (element) => {
     await Promise.all(
@@ -79,17 +87,16 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
     await page.close()
   })
 
-  async function slowRequests() {
+  async function slowRequests(reload = false) {
     await page.locator('canvas[aria-keyshortcuts*=Home][aria-busy=false]').waitFor()
     await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') })
     await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'))
-    await page.evaluate(() => {
-      const load = window.fetch
-      window.fetch = async (...args) => {
-        await new Promise((resolve) => setTimeout(resolve, 500))
-        return load(...args)
-      }
-    })
+    if (reload) {
+      await page.addInitScript(delayFetch)
+      await page.reload({ waitUntil: 'domcontentloaded' })
+    } else {
+      await page.evaluate(delayFetch)
+    }
   }
 
   const select = (name: string | RegExp) =>
@@ -385,5 +392,42 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
     await page.clock.runFor(600)
     expect(await spinner.count()).toBe(0)
     expect(await page.locator('[data-name=shawl-author]').textContent()).toContain('TornPaint')
+  })
+
+  it('首屏准备试穿台和素材载入提示共用 300 毫秒延迟', async () => {
+    await slowRequests(true)
+    await page.locator('[data-name=asset-skin]').waitFor()
+    const initial = page.getByText('正在准备试穿台')
+    const labels = page.getByText('正在载入…')
+    await page.clock.runFor(299)
+    expect(await initial.count()).toBe(0)
+    expect(await labels.count()).toBe(0)
+    await page.clock.runFor(1)
+    expect(await initial.count()).toBe(1)
+    expect(await labels.count()).toBe(2)
+    await page.clock.runFor(200)
+    await page.getByRole('button', { name: '下载皮肤 PNG' }).waitFor()
+    expect(await initial.count()).toBe(0)
+    expect(await labels.count()).toBe(0)
+  })
+
+  it('恢复示例立即阻止误下载，短等待不遮盖素材或改变导出样式', async () => {
+    await select('纤细')
+    await slowRequests()
+    const exportButton = page.locator('section[aria-labelledby=export-title] button')
+    const thumbnails = page.locator('[data-name=asset-dropzone] .loading-feedback')
+    await page.getByRole('button', { name: '恢复示例' }).dispatchEvent('click')
+    await page.clock.runFor(299)
+    expect(await exportButton.isDisabled()).toBe(true)
+    expect(await exportButton.textContent()).toBe('下载皮肤 PNG')
+    expect(await exportButton.evaluate((el) => getComputedStyle(el).opacity)).toBe('1')
+    expect(await thumbnails.count()).toBe(0)
+    await page.clock.runFor(1)
+    expect(await exportButton.textContent()).toBe('正在准备皮肤…')
+    expect(await thumbnails.count()).toBe(2)
+    await page.clock.runFor(200)
+    await page.getByRole('button', { name: '下载皮肤 PNG' }).waitFor()
+    expect(await exportButton.isEnabled()).toBe(true)
+    expect(await thumbnails.count()).toBe(0)
   })
 })

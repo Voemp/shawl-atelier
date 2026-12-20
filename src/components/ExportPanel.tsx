@@ -13,7 +13,7 @@ interface ExportPanelProps {
   outputStem: string
   fallbackStem: string
   ready: boolean
-  pending: boolean
+  showPending: boolean
   feedback: DownloadFeedback
   retained: string | null
   onChangeStem: (value: string) => void
@@ -34,7 +34,7 @@ export function ExportPanel(props: ExportPanelProps) {
   const saved = () => props.feedback.kind === 'saved'
   const errorMessage = () => (props.feedback.kind === 'error' ? props.feedback.message : null)
   const buttonLabel = createMemo(() => {
-    if (props.pending) return '正在准备皮肤…'
+    if (props.showPending) return '正在准备皮肤…'
     if (saved()) return '已开始下载'
     if (errorMessage()) return '重新下载 PNG'
     return '下载皮肤 PNG'
@@ -117,9 +117,11 @@ export function ExportPanel(props: ExportPanelProps) {
         type="button"
         aria-describedby={props.retained ? 'export-retained' : undefined}
         disabled={!props.ready}
+        aria-busy={props.ready ? 'false' : 'true'}
+        data-pending={props.showPending ? '' : undefined}
         data-saved={saved() ? '' : undefined}
         onClick={() => props.onDownload()}
-        class="group motion-interactive motion-lift relative flex h-12 w-full items-center justify-between gap-3 rounded-[13px] bg-ink pr-2.5 pl-[18px] text-[13.5px] font-semibold tracking-[0.02em] text-[#fffaf5] shadow-button enabled:hover:bg-[#35242f] enabled:hover:shadow-button-hover disabled:cursor-default disabled:opacity-50 disabled:shadow-none data-[disabled]:cursor-default data-[disabled]:opacity-50 data-[disabled]:shadow-none data-[saved]:bg-[#2e5a48] data-[saved]:enabled:hover:bg-[#2e5a48] max-[840px]:mx-auto max-[840px]:max-w-[380px] max-[720px]:h-[46px]"
+        class="group motion-interactive motion-lift relative flex h-12 w-full items-center justify-between gap-3 rounded-[13px] bg-ink pr-2.5 pl-[18px] text-[13.5px] font-semibold tracking-[0.02em] text-[#fffaf5] shadow-button enabled:hover:bg-[#35242f] enabled:hover:shadow-button-hover disabled:cursor-default data-[disabled]:cursor-default data-[pending]:opacity-50 data-[pending]:shadow-none data-[saved]:bg-[#2e5a48] data-[saved]:enabled:hover:bg-[#2e5a48] max-[840px]:mx-auto max-[840px]:max-w-[380px] max-[720px]:h-[46px]"
       >
         <span>{buttonLabel()}</span>
         <span

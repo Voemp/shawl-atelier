@@ -7,6 +7,7 @@ import type { AssetKind } from '../core/contracts'
 import type { RasterImage } from '../core/raster'
 import type { SlotState } from '../model/workspace'
 
+import { createDelayedLoading } from '../hooks/createDelayedLoading'
 import { createDropTarget } from '../hooks/createDropTarget'
 import { rasterToCanvas } from '../lib/dom'
 import { IconAlert, IconUpload } from './icons'
@@ -49,6 +50,7 @@ function AssetThumbnail(props: { image: RasterImage }) {
 export function AssetSlot(props: AssetSlotProps) {
   let inputEl: HTMLInputElement | undefined
   const drop = createDropTarget((file) => props.onPickFile(file))
+  const showPending = createDelayedLoading(() => props.slot.kind === 'loading')
 
   const slotError = () => {
     const slot = props.slot
@@ -60,16 +62,18 @@ export function AssetSlot(props: AssetSlotProps) {
   }
 
   const name = createMemo(() => {
+    const slot = props.slot
     const label =
-      props.slot.asset?.label ??
-      (props.slot.kind === 'loading' ? '正在载入…' : `选择${props.title}`)
+      slot.asset?.label ??
+      (slot.kind === 'loading' ? slot.requested?.name : null) ??
+      `选择${props.title}`
     const chars = Array.from(label)
     return { start: chars.slice(0, -6).join(''), end: chars.slice(-6).join('') }
   })
 
   const subtitle = () => {
     const asset = props.slot.asset
-    if (!asset) return '点击或拖入 PNG'
+    if (!asset) return showPending() ? '正在载入…' : '点击或拖入 PNG'
     if (props.kind === 'skin') return `${badge()} · PNG`
     return props.detail ?? asset.fileName
   }
@@ -78,6 +82,7 @@ export function AssetSlot(props: AssetSlotProps) {
     <section
       class="@container min-w-0"
       aria-labelledby={`${props.kind}-title`}
+      aria-busy={props.slot.kind === 'loading' ? 'true' : 'false'}
       data-name={`asset-${props.kind}`}
     >
       <div class="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 max-[720px]:mb-1 short-desktop:mb-1.5">
@@ -133,8 +138,11 @@ export function AssetSlot(props: AssetSlotProps) {
             >
               {(asset) => <AssetThumbnail image={asset().image} />}
             </Show>
-            <Show when={props.slot.kind === 'loading'}>
-              <span class="absolute inset-0 grid place-items-center bg-card/60" aria-hidden="true">
+            <Show when={showPending()}>
+              <span
+                class="loading-feedback pointer-events-none absolute inset-0 grid place-items-center bg-card/60"
+                aria-hidden="true"
+              >
                 <span class="size-[18px] rounded-full border-2 border-ink/15 border-t-sakura-600 motion-safe:animate-spin" />
               </span>
             </Show>

@@ -14,12 +14,13 @@ import { SiteHeader } from './components/SiteHeader'
 import { StagePanel } from './components/StagePanel'
 import { composeShawl } from './core/compose'
 import { CAPE_GROUPS, BUILTIN_SKIN, DEFAULT_SHAWL } from './core/presets'
+import { createDelayedLoading } from './hooks/createDelayedLoading'
 import { captureGalleryFocus } from './hooks/galleryFocus'
 import { downloadBlob, rasterToPngBlob } from './lib/dom'
 import { createDownloadFeedback, type DownloadFeedback } from './model/download'
 import { createWorkspace, selectModel, shawlOutputStem } from './model/workspace'
 
-function StagePlaceholder(props: { hasError: boolean }) {
+function StagePlaceholder(props: { hasError: boolean; showPending: boolean }) {
   return (
     <section
       class="col-start-2 row-start-1 flex min-h-0 flex-col items-center justify-center self-stretch overflow-hidden rounded-[22px] border border-line bg-card p-10 text-center shadow-card animate-card-in stacked:col-start-auto stacked:row-start-auto max-[720px]:rounded-[18px]"
@@ -29,13 +30,15 @@ function StagePlaceholder(props: { hasError: boolean }) {
         <Show
           when={props.hasError}
           fallback={
-            <>
-              <span
-                class="mb-1.5 size-7 rounded-full border-[2.5px] border-ink/15 border-t-sakura-500 motion-safe:animate-spin"
-                aria-hidden="true"
-              />
-              <strong class="text-base">正在准备试穿台</strong>
-            </>
+            <Show when={props.showPending}>
+              <div class="loading-feedback flex flex-col items-center gap-3.5">
+                <span
+                  class="size-7 rounded-full border-[2.5px] border-ink/15 border-t-sakura-500 motion-safe:animate-spin"
+                  aria-hidden="true"
+                />
+                <strong class="text-base">正在准备试穿台</strong>
+              </div>
+            </Show>
           }
         >
           <strong class="text-base">皮肤或披肩图层未能载入</strong>
@@ -77,6 +80,7 @@ export default function App() {
   const pendingAny = createMemo(
     () => slots().skin.kind === 'loading' || slots().cape.kind === 'loading',
   )
+  const showPending = createDelayedLoading(pendingAny)
 
   const composition = createMemo(() => {
     const skin = skinAsset()
@@ -253,7 +257,12 @@ export default function App() {
           {galleryInStage() ? null : gallery()}
         </section>
 
-        <Show when={stageData()} fallback={<StagePlaceholder hasError={Boolean(failedAsset())} />}>
+        <Show
+          when={stageData()}
+          fallback={
+            <StagePlaceholder hasError={Boolean(failedAsset())} showPending={showPending()} />
+          }
+        >
           {(data) => (
             <StagePanel
               skin={data().skin}
@@ -273,7 +282,7 @@ export default function App() {
                 outputStem={outputStem()}
                 fallbackStem={suggestedStem()}
                 ready={ready()}
-                pending={pendingAny()}
+                showPending={showPending()}
                 feedback={feedback()}
                 retained={failedAsset()}
                 onChangeStem={changeOutputStem}
