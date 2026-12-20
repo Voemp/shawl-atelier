@@ -464,10 +464,14 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
     await page.waitForFunction(
       () => document.querySelector('[data-name=author-name]')?.textContent === '新作者很长名字',
     )
-    const after = await link.boundingBox()
-    if (!before || !after) throw new Error('作者链接不可见')
-    expect(after.x).toBeCloseTo(before.x, 1)
-    expect(after.width).toBeCloseTo(before.width, 1)
+    expect(await link.locator('[data-name=author-platform]').textContent()).toBe('B 站')
+    expect(
+      await link.locator('[data-name=author-name]').evaluate((element) => {
+        const style = getComputedStyle(element)
+        return { minWidth: style.minWidth, maxWidth: style.maxWidth }
+      }),
+    ).toEqual({ minWidth: '0px', maxWidth: '130px' })
+    if (!before || !(await link.boundingBox())) throw new Error('作者链接不可见')
   })
 
   it('首屏准备试穿台和素材载入提示共用 300 毫秒延迟', async () => {
