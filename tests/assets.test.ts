@@ -26,6 +26,35 @@ function both(overrides: Partial<BuiltinSource> = {}): BuiltinSource {
 }
 
 describe('内置披肩缓存', () => {
+  it.each([404, 503, 200])(
+    '重试时绕过浏览器缓存的错误响应（HTTP %i），成功后继续复用',
+    async (status) => {
+      const bytes = readFileSync(new URL('../src/assets/shawls/SakuraCape.png', import.meta.url))
+      const load = createBuiltinLoader()
+      const preset = both({ slimUrl: null })
+      const request = vi
+        .spyOn(globalThis, 'fetch')
+        .mockImplementation((_url, options) =>
+          Promise.resolve(
+            options?.cache === 'reload'
+              ? new Response(bytes)
+              : new Response('<html>暂不可用</html>', { status }),
+          ),
+        )
+      try {
+        expect(await load(preset)).toMatchObject({ ok: false })
+        const retry = load(preset)
+        expect(load(preset)).toBe(retry)
+        const result = await retry
+        expect(result.ok).toBe(true)
+        expect(load(preset)).toBe(result)
+        expect(request).toHaveBeenCalledTimes(2)
+      } finally {
+        request.mockRestore()
+      }
+    },
+  )
+
   it('请求超时后释放记录，再次选择可以重试', async () => {
     const bytes = readFileSync(new URL('../src/assets/shawls/SakuraCape.png', import.meta.url))
     const preset = both({ url: 'data:image/png;base64,' + bytes.toString('base64'), slimUrl: null })
@@ -58,7 +87,7 @@ describe('内置披肩缓存', () => {
     const read = vi.fn<AssetLoader>(() => Promise.resolve(success()))
     const load = createBuiltinLoader(read)
     await load(both({ slimUrl: 'wide.png' }))
-    expect(read).toHaveBeenCalledExactlyOnceWith('cape', 'wide.png')
+    expect(read).toHaveBeenCalledExactlyOnceWith('cape', 'wide.png', 'default')
   })
 
   it('失败不进入缓存，之后可以重试并复用成功结果', async () => {

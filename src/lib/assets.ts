@@ -23,7 +23,11 @@ type AssetFailure = { readonly ok: false; readonly error: AssetProblem }
 
 export type AssetParseResult = { readonly ok: true; readonly image: RasterImage } | AssetFailure
 
-export type AssetLoader = (kind: AssetKind, url: string) => Promise<AssetParseResult>
+export type AssetLoader = (
+  kind: AssetKind,
+  url: string,
+  cache?: RequestCache,
+) => Promise<AssetParseResult>
 
 export type BuiltinResult =
   | {
@@ -72,15 +76,11 @@ export async function parseAssetFile(kind: AssetKind, file: File): Promise<Asset
   }
 }
 
-async function fetchAsset(kind: AssetKind, url: string): Promise<AssetParseResult> {
-  try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(8000) })
-    if (!response.ok) throw new Error(`HTTP ${response.status}`)
-    const bytes = new Uint8Array(await response.arrayBuffer())
-    return await parseAssetBytes(kind, bytes)
-  } catch {
-    return fetchFailure()
-  }
+const fetchAsset: AssetLoader = async (kind, url, cache = 'default') => {
+  const response = await fetch(url, { signal: AbortSignal.timeout(8000), cache })
+  if (!response.ok) return fetchFailure()
+  const bytes = new Uint8Array(await response.arrayBuffer())
+  return parseAssetBytes(kind, bytes)
 }
 
 function adaptSingle(
@@ -133,7 +133,8 @@ function builtinKey(preset: BuiltinSource) {
 
 // 一次页面使用中，每个内置文件只请求和解码一次；临时失败不进入缓存，可以重试。
 export function createBuiltinLoader(loadAsset: AssetLoader = fetchAsset): BuiltinLoader {
-  const assets = new Map<string, Promise<AssetParseResult>>()
+  // null 只标记上次读取失败。重试时绕过 HTTP 缓存，避免再次读到长期缓存的错误页。
+  const assets = new Map<string, Promise<AssetParseResult> | null>()
   const results = new Map<string, ReturnType<BuiltinLoader>>()
 
   const readAsset = (kind: AssetKind, url: string): Promise<AssetParseResult> => {
@@ -142,12 +143,12 @@ export function createBuiltinLoader(loadAsset: AssetLoader = fetchAsset): Builti
     if (cached) return cached
     const request = (async () => {
       try {
-        return await loadAsset(kind, url)
+        return await loadAsset(kind, url, cached === null ? 'reload' : 'default')
       } catch {
         return fetchFailure()
       }
     })().then((result) => {
-      if (!result.ok) assets.delete(key)
+      if (!result.ok) assets.set(key, null)
       return result
     })
     assets.set(key, request)
