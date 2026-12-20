@@ -38,7 +38,7 @@ pnpm dev
 
 单独运行 `pnpm test` 也会先构建网站，确保测试使用最新代码。检测到本机的 Chrome 或 Chromium 时，Vitest 会离线打开构建产物，检查控件的交互和动效。浏览器安装在其他位置时，可将环境变量 `CHROME_PATH` 设为可执行文件的完整路径。未检测到浏览器时，只跳过这组测试。
 
-仓库给 `fast-png@8.0.0` 应用了[解码补丁](patches/fast-png@8.0.0.patch)，用于正确读取 1、2、4 位的 Adam7 交错灰度和索引色 PNG，并校验解压后的像素数据长度。升级依赖时，请先用[交错图测试](tests/png.test.ts)核对上游是否已修复，再决定是否保留补丁。
+PNG 读写放在 `src/lib/png.ts`，使用浏览器原生的 `CompressionStream` 和 `DecompressionStream`，支持项目需要的低位深、透明色、行过滤和 Adam7 交错图片。像素处理始终在浏览器本地完成，测试覆盖正常图片、异常输入和交错图。
 
 - [披肩目录与作者](docs/catalog.md)说明如何添加款式、模型版本、作者和背景。
 - [官方披风与发行顺序](docs/capes.md)记录 Java 版的发放日期、同日排序以及在线纹理核验方式。
