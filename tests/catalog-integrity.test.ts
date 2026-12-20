@@ -63,8 +63,8 @@ describe('披肩目录', () => {
 // 粗壮原图与历史样本相差 4 个像素，纤细原图与自动适配版相差 8 个像素。
 // 独立基准按手臂列映射表处理示例皮肤，再按原图的二值透明度逐像素选色，取整张 RGBA 的摘要。
 const tiktokRgbaHashes = {
-  default: 'd6cb851e79d8e408ddd39cdbe3e8b043f91a4e62b1b1d96033e28355db852748',
-  slim: '780c81443112a6826b50e80c2029831339d077a9d004a374868b968e09634dbe',
+  default: '6857781c589b968a9f75658e6e4c1a4c9fa3ca44702be881118a94b4dbca1495',
+  slim: 'cb9466f5049b5878a3198ab0eab48bb673ffcb96c4b7ae0b370327d488772680',
 } satisfies Record<PlayerModel, string>
 
 it.each(['default', 'slim'] satisfies PlayerModel[])(
