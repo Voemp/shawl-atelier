@@ -13,9 +13,9 @@ import { TextureInspector } from './TextureInspector'
 
 interface StagePanelProps extends StageAppearance {
   skin: Asset
-  cape: Asset
+  cape: Asset | null
   onEquipmentChange: (value: BackEquipment) => void
-  composition: Composition
+  composition: Composition | null
   previewVersion: PreviewVersion
   onVersionChange: (version: PreviewVersion) => void
   pending: boolean
@@ -53,8 +53,8 @@ function StageLoading() {
 
 export function StagePanel(props: StagePanelProps) {
   const viewingSkin = () => props.previewVersion === 'skin'
-  const previewImage = () => (viewingSkin() ? props.skin.image : props.composition.image)
-  const canEquip = () => !viewingSkin() && Boolean(props.group)
+  const previewImage = () =>
+    viewingSkin() ? props.skin.image : (props.composition?.image ?? props.skin.image)
   const [unavailable, setUnavailable] = createSignal(false)
 
   // 移动端先导出再检视，DOM 顺序也跟随布局，保证 Tab 键顺序一致。
@@ -80,7 +80,7 @@ export function StagePanel(props: StagePanelProps) {
             data-name="stage-fallback"
             class="border-b border-line bg-sakura-50 px-5 py-4 text-[13px] leading-relaxed text-ink-soft"
           >
-            暂时无法启动 3D 预览。你仍可检视贴图并下载合成的皮肤。
+            暂时无法启动 3D 预览。你仍可检视贴图{props.cape ? '并下载合成的皮肤。' : '。'}
           </output>
         }
       >
@@ -100,7 +100,7 @@ export function StagePanel(props: StagePanelProps) {
               原皮肤
             </ChoiceItem>
             <ChoiceItem value="result" class={`${segmentClass} flex-auto`}>
-              成品
+              {props.cape ? '成品' : '试穿'}
             </ChoiceItem>
           </ChoiceBar>
 
@@ -108,34 +108,32 @@ export function StagePanel(props: StagePanelProps) {
             拖动旋转 · 滚轮缩放
           </span>
 
-          <Show when={props.group}>
-            <div
-              class="ml-auto flex max-w-full items-center gap-2 inert:invisible @max-[16.5rem]:w-full"
-              inert={viewingSkin()}
+          <div
+            class="ml-auto flex max-w-full items-center gap-2 inert:invisible @max-[16.5rem]:w-full"
+            inert={viewingSkin()}
+          >
+            <span class="text-xs font-semibold whitespace-nowrap text-ink-soft @max-[27rem]:hidden">
+              背部装备
+            </span>
+            <ChoiceBar
+              label="背部装备"
+              description={equipmentDescription}
+              variant="pill"
+              value={props.equipment}
+              onChange={props.onEquipmentChange}
+              class={`${controlClass} grid flex-auto grid-cols-3`}
             >
-              <span class="text-xs font-semibold whitespace-nowrap text-ink-soft @max-[27rem]:hidden">
-                背部装备
-              </span>
-              <ChoiceBar
-                label="背部装备"
-                description={equipmentDescription}
-                variant="pill"
-                value={props.equipment}
-                onChange={props.onEquipmentChange}
-                class={`${controlClass} grid flex-auto grid-cols-3`}
-              >
-                <ChoiceItem value="none" class={segmentClass}>
-                  无
-                </ChoiceItem>
-                <ChoiceItem value="cape" class={segmentClass}>
-                  披风
-                </ChoiceItem>
-                <ChoiceItem value="elytra" class={segmentClass}>
-                  鞘翅
-                </ChoiceItem>
-              </ChoiceBar>
-            </div>
-          </Show>
+              <ChoiceItem value="none" class={segmentClass}>
+                无
+              </ChoiceItem>
+              <ChoiceItem value="cape" class={segmentClass}>
+                披风
+              </ChoiceItem>
+              <ChoiceItem value="elytra" class={segmentClass}>
+                鞘翅
+              </ChoiceItem>
+            </ChoiceBar>
+          </div>
         </header>
       </Show>
 
@@ -147,8 +145,12 @@ export function StagePanel(props: StagePanelProps) {
                 image={previewImage()}
                 model={props.model}
                 group={props.group}
-                equipment={canEquip() ? props.equipment : 'none'}
-                subject={viewingSkin() ? `${props.skin.label}原皮肤` : '叠加披肩后的成品皮肤'}
+                equipment={viewingSkin() ? 'none' : props.equipment}
+                subject={
+                  viewingSkin() || !props.cape
+                    ? `未加披肩的${props.skin.label}`
+                    : '叠加披肩后的成品皮肤'
+                }
                 pending={props.pending && !viewingSkin()}
                 onUnavailable={() => setUnavailable(true)}
               />
@@ -180,7 +182,7 @@ export function StagePanel(props: StagePanelProps) {
               ) : (
                 <TextureInspector
                   skin={props.skin.image}
-                  cape={props.cape.image}
+                  cape={props.cape?.image ?? null}
                   composition={props.composition}
                   expanded={expandInspector()}
                 />

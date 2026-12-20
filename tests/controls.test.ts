@@ -246,11 +246,117 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
   })
 
   it('披风选框在同列向下、向上及跨列切换时都能滑动到目标', async () => {
-    const group = '披风系列，按 Java 版发行时间排列'
+    const group = '披风系列，按发行时间排列'
     await choose(group, '眼眸花')
     await choose(group, '樱花')
     await choose(group, 'Twitch')
     await choose(group, '建造者')
+  })
+
+  it('默认选中有披肩，切到全部后可查看没有内置款的披风', async () => {
+    const filters = page.getByRole('radiogroup', { name: '筛选披风' })
+    const gallery = page.getByRole('radiogroup', { name: /^披风系列/ })
+    expect(await filters.getByRole('radio', { name: /^有披肩/, checked: true }).count()).toBe(1)
+    expect(await gallery.getByRole('radio').count()).toBe(15)
+    expect(await gallery.getByRole('radio', { name: /暂无内置披肩/ }).count()).toBe(0)
+    await filters.getByRole('radio', { name: /^全部/ }).click()
+    expect(await gallery.getByRole('radio').count()).toBe(30)
+    expect(await gallery.getByRole('radio', { name: /暂无内置披肩/ }).count()).toBe(15)
+    expect(await gallery.getByRole('radio', { name: /^樱花披风/, checked: true }).count()).toBe(1)
+  })
+
+  it('无配套款时单独试穿披风和鞘翅，筛选不换装，恢复示例后重新显示内置款', async () => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const gallery = page.getByRole('radiogroup', { name: /^披风系列/ })
+    const stage = page.locator('canvas[aria-keyshortcuts*=Home]')
+    const download = page.getByRole('button', { name: '下载皮肤 PNG' })
+    await select(/^全部/)
+    await select('无')
+    await select('原皮肤')
+    await select(/^MINECON 2011披风/)
+    await page.locator('canvas[aria-label*="穿戴MINECON 2011披风"]').waitFor()
+    expect(await page.getByRole('button', { name: '背面', pressed: true }).count()).toBe(1)
+    expect(await page.getByText('暂无内置披肩', { exact: true }).isVisible()).toBe(true)
+    expect(await page.locator('[data-name=shawl-author]').count()).toBe(0)
+    expect(await page.getByRole('radiogroup', { name: '披肩款式' }).count()).toBe(0)
+    expect(await page.locator('canvas[aria-label^=原皮肤图层]').count()).toBe(1)
+    expect(await page.getByLabel('文件名').inputValue()).toBe('')
+    expect(await page.getByLabel('文件名').isDisabled()).toBe(true)
+    expect(await download.isDisabled()).toBe(true)
+    expect(await download.getAttribute('aria-busy')).toBe('false')
+
+    await select('鞘翅')
+    await select(/^有披肩/)
+    expect(await gallery.getByRole('radio').count()).toBe(15)
+    expect(await gallery.getByRole('radio', { checked: true }).count()).toBe(0)
+    expect(await stage.getAttribute('aria-label')).toContain('穿戴MINECON 2011鞘翅')
+    await select(/^全部/)
+    await gallery
+      .getByRole('radio', { name: /^MINECON 2011披风/, checked: true })
+      .press('ArrowRight')
+    await page.locator('canvas[aria-label*="穿戴MINECON 2012鞘翅"]').waitFor()
+    await select(/^入侵披风/)
+    await page.getByText('入侵 · Menace', { exact: true }).waitFor()
+    await page.locator('canvas[aria-label*="穿戴入侵鞘翅"]').waitFor()
+    await page.getByRole('button', { name: '恢复示例' }).click()
+    await page.locator('canvas[aria-label*="穿戴樱花披风"]').waitFor()
+    expect(await page.getByLabel('文件名').inputValue()).toBe('Skin_樱花_系带款')
+    expect(await download.isEnabled()).toBe(true)
+    expect(await page.locator('canvas[aria-label^=成品图层]').count()).toBe(1)
+  })
+
+  it('从披风下方上传后可跨系列试穿，导出只叠加本地图层，显式换用内置款才替换', async () => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.getByRole('button', { name: '侧面', exact: true }).click()
+    await select(/^全部/)
+    await select(/^月光小径披风/)
+    await page.locator('canvas[aria-label*="穿戴月光小径披风"]').waitFor()
+    expect(await page.getByRole('button', { name: '侧面', pressed: true }).count()).toBe(1)
+    const requests = await trackImportRequests()
+    const picker = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: '上传披肩', exact: true }).click()
+    await (
+      await picker
+    ).setFiles({
+      name: '月光.png',
+      mimeType: 'image/png',
+      buffer: readFileSync('src/assets/shawls/SakuraCape.png'),
+    })
+    await page.getByText('正在使用自定义披肩').waitFor()
+    expect(await page.getByLabel('文件名').inputValue()).toBe('Skin_自定义_月光')
+    expect(await page.getByRole('radio', { name: /^月光小径披风/, checked: true }).count()).toBe(1)
+    await page.getByLabel('文件名').fill('保留名字')
+    await select('鞘翅')
+    await select(/^薄煎饼披风/)
+    await page.locator('canvas[aria-label*="穿戴薄煎饼鞘翅"]').waitFor()
+    await select(/^香草披风/)
+    await page.locator('canvas[aria-label*="穿戴香草鞘翅"]').waitFor()
+    expect(await page.locator('[data-name=shawl-author]').count()).toBe(0)
+    expect(await page.locator('#cape-name').textContent()).toBe('月光')
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: '下载皮肤 PNG' }).click()
+    const result = await download
+    expect(result.suggestedFilename()).toBe('保留名字.png')
+    const actual = await decodePngRaster(readFileSync(await result.path()))
+    const expected = await decodePngRaster(
+      readFileSync('tests/fixtures/Skin_SakuraCape.expected.png'),
+    )
+    expect(actual.data).toEqual(expected.data)
+    expect(requests).toEqual([])
+    await page.getByRole('button', { name: '换用内置款' }).click()
+    await page.getByText('经典款 · 粗壮版').waitFor()
+    expect(await page.getByLabel('文件名').inputValue()).toBe('Skin_香草_经典款')
+    expect(await page.locator('[data-name=shawl-author]').count()).toBe(1)
+    await page.getByRole('button', { name: '移除披肩' }).press('Space')
+    expect(
+      await page
+        .getByRole('button', { name: '选择披肩图层 PNG' })
+        .evaluate((el) => el.matches(':focus')),
+    ).toBe(true)
+    expect(await page.getByRole('button', { name: '下载皮肤 PNG' }).isDisabled()).toBe(true)
+    expect(await page.locator('canvas[aria-label*="穿戴香草鞘翅"]').count()).toBe(1)
+    await page.getByRole('button', { name: '使用内置款' }).click()
+    expect(await page.getByLabel('文件名').inputValue()).toBe('Skin_香草_经典款')
   })
 
   it.each([1440, 390, 320])('%i 像素宽度下单款与多款的行高和作者位置一致', async (width) => {
@@ -584,8 +690,9 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
     layer.set([120, 140, 160, 255])
     const png = await encodePngRaster({ width: 64, height: 64, data: layer })
     const cape = page.locator('[data-name=asset-cape]')
-    await cape.getByRole('button').focus()
-    await cape.getByRole('button').evaluate(
+    const upload = cape.getByRole('button', { name: '上传自定义披肩图层 PNG' })
+    await upload.focus()
+    await upload.evaluate(
       (button, bytes) => {
         const clipboardData = new DataTransfer()
         clipboardData.items.add(
@@ -926,6 +1033,30 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
       busy: 'false',
       spinner: false,
     })
+  })
+
+  it('示例皮肤先载入时，首屏不会闪现尚未添加披肩的提示和禁用的下载按钮', async () => {
+    const shawl = readFileSync('src/assets/shawls/SakuraCape.png').toString('base64')
+    await page.addInitScript((png) => {
+      const load = window.fetch
+      window.fetch = async (...args) => {
+        if (args[0] === 'data:image/png;base64,' + png) {
+          await new Promise<void>((resolve) => {
+            window.addEventListener('release-shawl', () => resolve(), { once: true })
+          })
+        }
+        return load(...args)
+      }
+    }, shawl)
+    await page.reload()
+    await page.locator('[data-name=asset-skin][aria-busy=false]').waitFor()
+    expect(await page.locator('[data-name=asset-cape][aria-busy=true]').count()).toBe(1)
+    expect(await page.getByText('添加披肩后可导出。', { exact: false }).count()).toBe(0)
+    const download = page.getByRole('button', { name: '下载皮肤 PNG' })
+    expect(await download.count()).toBe(0)
+    await page.evaluate(() => window.dispatchEvent(new Event('release-shawl')))
+    await download.waitFor()
+    expect(await download.isEnabled()).toBe(true)
   })
 
   it('首屏准备试穿台和素材载入提示共用 300 毫秒延迟', async () => {

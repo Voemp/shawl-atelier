@@ -1,17 +1,31 @@
+import { Button } from '@ui-sdk/solid/button'
 import { SegmentedControlItem } from '@ui-sdk/solid/segmented-control'
-import { For, Show, createMemo, onSettled } from 'solid-js'
+import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js'
 
-import { CAPE_GROUPS, SHAWLS, type CapeGroup, type ShawlPreset } from '../core/presets'
+import { CAPE_GROUPS, capeGroup, type CapeGroup, type ShawlPreset } from '../core/presets'
 import { STAGE_THEMES } from '../core/stage-themes'
 import { selectedShawl, type SlotState } from '../model/workspace'
 import { AuthorCredit } from './AuthorCredit'
 import { ChoiceBar, ChoiceItem } from './ChoiceBar'
-import { IconCheck } from './icons'
+import { IconCheck, IconUpload } from './icons'
 import { isCapeTexture, registerCapeThumbnail } from './stage-cape'
 
 interface CapeGalleryProps {
   slot: SlotState
+  group: CapeGroup
+  onSelectCape: (group: CapeGroup) => void
   onSelect: (preset: ShawlPreset) => void
+  onUpload: () => void
+}
+
+const withShawls = CAPE_GROUPS.filter((cape) => cape.styles.length > 0)
+
+function capeName(cape: CapeGroup) {
+  return cape.englishName === cape.name ? cape.name : `${cape.name} · ${cape.englishName}`
+}
+
+function styleSummary(cape: CapeGroup) {
+  return cape.styles.length ? `${cape.styles.length} 款披肩` : '暂无内置披肩'
 }
 
 function CapeThumbnail(props: { cape: CapeGroup }) {
@@ -22,7 +36,7 @@ function CapeThumbnail(props: { cape: CapeGroup }) {
   return (
     <span
       aria-hidden="true"
-      class="relative grid aspect-[5/8] h-12 place-items-center overflow-hidden drop-shadow-[0_2px_2px_rgba(36,27,34,0.14)] max-[720px]:h-8 short-desktop:h-[clamp(32px,calc(20vh-112px),40px)]"
+      class="relative grid aspect-[5/8] h-(--cape-height) place-items-center overflow-hidden drop-shadow-[0_2px_2px_rgba(36,27,34,0.14)]"
       style={{ 'background-color': palette().stops[2] }}
     >
       <Show
@@ -56,62 +70,120 @@ function CapeThumbnail(props: { cape: CapeGroup }) {
 }
 
 export function CapeGallery(props: CapeGalleryProps) {
+  let viewport: HTMLDivElement | undefined
+  const [filter, setFilter] = createSignal<'all' | 'paired'>('paired')
+  const groups = createMemo(() => (filter() === 'paired' ? withShawls : CAPE_GROUPS))
   const selected = createMemo(() => selectedShawl(props.slot))
-  const selectedGroup = createMemo(() => CAPE_GROUPS.find((item) => item.id === selected()?.capeId))
+  const selectedGroup = createMemo(() => {
+    const style = selected()
+    return style ? capeGroup(style.capeId) : props.group
+  })
+  const custom = () => props.slot.asset?.kind === 'upload'
+
+  // 只滚动图库，避免首次打开或恢复示例时将整个页面拉到试穿台下方。
+  function revealCape() {
+    const tile = viewport?.querySelector<HTMLElement>('[data-name="cape-tile"][data-checked]')
+    if (!tile || !viewport) return
+    const top = tile.getBoundingClientRect().top - viewport.getBoundingClientRect().top
+    if (top < 4 || top + tile.offsetHeight > viewport.clientHeight - 4) {
+      viewport.scrollTop += top - (viewport.clientHeight - tile.offsetHeight) / 2
+    }
+  }
+
+  createEffect(
+    () => [groups(), selectedGroup()],
+    () => {
+      const frame = requestAnimationFrame(revealCape)
+      return () => cancelAnimationFrame(frame)
+    },
+  )
+  onSettled(() => {
+    const observer = new ResizeObserver(revealCape)
+    if (viewport) observer.observe(viewport)
+    return () => observer.disconnect()
+  })
   return (
     <section
-      class="@container mt-5 flex min-w-0 flex-1 flex-col stacked:mt-0 max-[720px]:p-3.5 short-desktop:mt-2"
+      class="@container mt-3.5 flex min-w-0 flex-1 flex-col stacked:mt-0 max-[720px]:p-3.5 short-desktop:mt-2"
       aria-labelledby="cape-gallery-title"
     >
-      <div class="mb-2 flex flex-wrap items-center justify-between gap-2 max-[720px]:mb-1.5 short-desktop:mb-1">
-        <h2 id="cape-gallery-title" class="text-[13px] font-bold tracking-[0.04em] text-ink-soft">
-          按披风选披肩
-        </h2>
-        <span class="text-xs text-muted">
-          {CAPE_GROUPS.length} 组 · {SHAWLS.length} 款
-        </span>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <h2 id="cape-gallery-title" class="text-[13px] font-bold tracking-[0.04em] text-ink-soft">
+            选择披风
+          </h2>
+          <span
+            class={[
+              'text-xs text-muted @max-[16rem]:hidden',
+              filter() === 'paired' && '@min-[16.5rem]:hidden',
+            ]}
+          >
+            上下滚动
+          </span>
+        </div>
+        <ChoiceBar
+          label="筛选披风"
+          variant="pill"
+          value={filter()}
+          onChange={setFilter}
+          class="inline-flex rounded-full bg-paper-deep/70 p-[3px]"
+        >
+          <ChoiceItem value="all" class="min-h-6 px-2 max-[840px]:min-h-8">
+            全部 {CAPE_GROUPS.length}
+          </ChoiceItem>
+          <ChoiceItem value="paired" class="min-h-6 px-2 max-[840px]:min-h-8">
+            有披肩 {withShawls.length}
+          </ChoiceItem>
+        </ChoiceBar>
       </div>
 
-      <ChoiceBar
-        label="披风系列，按 Java 版发行时间排列"
-        variant="gallery"
-        badge={
-          <span
-            aria-hidden="true"
-            data-name="cape-badge"
-            class="absolute -top-1 -right-1 grid size-3.5 place-items-center rounded-full bg-sakura-700 text-white ring-2 ring-card"
-          >
-            <IconCheck class="size-2.5" />
-          </span>
-        }
-        value={selectedGroup()?.id ?? null}
-        onChange={(value) => {
-          const group = CAPE_GROUPS.find((cape) => cape.id === value)
-          if (group) props.onSelect(group.styles[0])
+      <div
+        class="cape-viewport"
+        ref={(element) => {
+          viewport = element
         }}
-        class="grid grid-cols-5 gap-x-1 gap-y-1.5 @max-[15rem]:grid-cols-4 @max-[12rem]:grid-cols-3 max-[720px]:gap-y-0.5 short-desktop:gap-y-0.5"
       >
-        <For each={CAPE_GROUPS}>
-          {(cape) => (
-            <SegmentedControlItem
-              data-name="cape-tile"
-              value={cape.id}
-              title={`${cape.name}披风 · Java 版 ${cape.released} · ${cape.styles.length} 款披肩`}
-              aria-label={`${cape.tileName}披风，${cape.styles.length} 款披肩`}
-              class="choice-item motion-interactive group min-w-0 border border-transparent px-0 py-1.5 max-[720px]:py-1 short-desktop:py-1"
+        <ChoiceBar
+          label="披风系列，按发行时间排列"
+          variant="gallery"
+          badge={
+            <span
+              aria-hidden="true"
+              data-name="cape-badge"
+              class="absolute -top-1 -right-1 grid size-3.5 place-items-center rounded-full bg-sakura-700 text-white ring-2 ring-card"
             >
-              <span class="choice-label flex-col gap-1.5 max-[720px]:gap-1 short-desktop:gap-1">
-                <CapeThumbnail cape={cape} />
-                <span class="text-xs leading-[1.25] font-medium whitespace-nowrap group-data-[checked]:font-bold">
-                  {cape.tileName}
+              <IconCheck class="size-2.5" />
+            </span>
+          }
+          value={groups().includes(selectedGroup()) ? selectedGroup().id : null}
+          onChange={(value) => {
+            const group = CAPE_GROUPS.find((cape) => cape.id === value)
+            if (group) props.onSelectCape(group)
+          }}
+          class="grid grid-cols-5 gap-x-1 gap-y-(--row-gap) @max-[16.5rem]:grid-cols-4 @max-[13.5rem]:grid-cols-3"
+        >
+          <For each={groups()}>
+            {(cape) => (
+              <SegmentedControlItem
+                data-name="cape-tile"
+                value={cape.id}
+                title={`${capeName(cape)} · ${cape.edition} ${cape.released} · ${styleSummary(cape)}`}
+                aria-label={`${cape.styles.length ? cape.tileName : cape.name}披风，${styleSummary(cape)}`}
+                class="choice-item motion-interactive group min-w-0 border border-transparent px-0 py-1.5 max-[720px]:py-1 short-desktop:py-1"
+              >
+                <span class="choice-label flex-col gap-1.5 max-[720px]:gap-1 short-desktop:gap-1">
+                  <CapeThumbnail cape={cape} />
+                  <span class="text-xs leading-[1.25] font-medium whitespace-nowrap group-data-[checked]:font-bold">
+                    {cape.tileName}
+                  </span>
                 </span>
-              </span>
-            </SegmentedControlItem>
-          )}
-        </For>
-      </ChoiceBar>
+              </SegmentedControlItem>
+            )}
+          </For>
+        </ChoiceBar>
+      </div>
 
-      <div class="mt-1 pt-4 max-[720px]:mt-0 max-[720px]:pt-2.5 short-desktop:pt-2">
+      <div class="pt-2 max-[720px]:pt-1 short-desktop:pt-1">
         <div class="flex min-h-[88px] flex-col justify-center gap-2 border-t border-dashed border-line-strong pt-3 max-[720px]:min-h-0 max-[720px]:pt-2 short-desktop:min-h-[78px] short-desktop:gap-1 short-desktop:pt-2">
           <Show when={props.slot.kind === 'failed'}>
             <p class="text-xs font-medium text-sakura-700">
@@ -119,38 +191,65 @@ export function CapeGallery(props: CapeGalleryProps) {
             </p>
           </Show>
           <Show
-            when={selectedGroup()}
+            when={selected()}
             fallback={
-              <Show when={props.slot.kind !== 'loading' && props.slot.asset?.kind === 'upload'}>
-                <p class="text-xs leading-relaxed text-muted">
-                  自定义披肩使用中性背景。请确认图层与所选手臂宽度一致。
-                </p>
-              </Show>
+              <div class="flex flex-col gap-1.5">
+                <span class="text-[13px] font-semibold text-ink-soft">
+                  {capeName(selectedGroup())}
+                  {'bedrockOnly' in selectedGroup() ? ' · 仅基岩版' : ''}
+                </span>
+                <div class="flex flex-wrap items-center justify-between gap-1.5 text-xs text-muted">
+                  <span>{custom() ? '正在使用自定义披肩' : styleSummary(selectedGroup())}</span>
+                  <Show
+                    when={selectedGroup().styles.at(0)}
+                    fallback={
+                      <Show when={!custom()}>
+                        <Button
+                          type="button"
+                          onClick={() => props.onUpload()}
+                          class="motion-interactive motion-press inline-flex min-h-8 items-center gap-1 rounded-full bg-sakura-100/70 px-3 font-semibold text-sakura-700 hover:bg-sakura-100 max-[840px]:min-h-10"
+                        >
+                          <IconUpload class="size-[13px]" />
+                          上传披肩
+                        </Button>
+                      </Show>
+                    }
+                  >
+                    {(preset) => (
+                      <Button
+                        type="button"
+                        onClick={() => props.onSelect(preset())}
+                        class="motion-interactive motion-press min-h-8 rounded-full bg-paper-deep/70 px-3 font-semibold text-ink-soft hover:bg-paper-deep max-[840px]:min-h-10"
+                      >
+                        {custom() ? '换用内置款' : '使用内置款'}
+                      </Button>
+                    )}
+                  </Show>
+                </div>
+              </div>
             }
           >
-            {(group) => (
+            {(current) => (
               <>
                 <div class="shawl-style-row items-center justify-between justify-items-start gap-x-2 gap-y-1">
                   <span class="text-xs text-muted">披肩款式</span>
                   <Show
-                    when={group().styles.length > 1}
+                    when={selectedGroup().styles.length > 1}
                     fallback={
-                      <span class="text-[13px] font-semibold text-ink-soft">
-                        {selected()?.style}
-                      </span>
+                      <span class="text-[13px] font-semibold text-ink-soft">{current().style}</span>
                     }
                   >
                     <ChoiceBar
                       label="披肩款式"
                       variant="compact"
-                      value={selected()?.id ?? null}
+                      value={current().id}
                       onChange={(value) => {
-                        const preset = group().styles.find((item) => item.id === value)
+                        const preset = selectedGroup().styles.find((item) => item.id === value)
                         if (preset) props.onSelect(preset)
                       }}
                       class="inline-flex max-w-full flex-wrap rounded-[10px] bg-paper-deep/70"
                     >
-                      <For each={group().styles}>
+                      <For each={selectedGroup().styles}>
                         {(style) => (
                           <ChoiceItem
                             value={style.id}
@@ -163,9 +262,7 @@ export function CapeGallery(props: CapeGalleryProps) {
                     </ChoiceBar>
                   </Show>
                 </div>
-                <Show when={selected()}>
-                  {(style) => <AuthorCredit author={style().author} styleId={style().id} />}
-                </Show>
+                <AuthorCredit author={current().author} styleId={current().id} />
               </>
             )}
           </Show>

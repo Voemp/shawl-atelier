@@ -32,7 +32,7 @@ export async function createTestPage(browser: Browser, devOrigin?: string) {
   })
   await page.route('**/*', (route) => {
     const { origin, pathname } = new URL(route.request().url())
-    if (origin === 'https://textures.minecraft.net') {
+    if (origin === 'https://textures.minecraft.net' || origin === 'https://minecraft.wiki') {
       return route.fulfill({
         contentType: 'image/png',
         body: Buffer.from(cape),

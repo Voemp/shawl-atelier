@@ -54,6 +54,8 @@ it.runIf(chrome)(
         '更换皮肤 PNG',
         '上传自定义披肩图层 PNG',
         '人物模型',
+        '筛选披风',
+        '披风系列，按发行时间排列',
         '披肩款式',
         '试穿版本',
         '背部装备',
@@ -66,6 +68,7 @@ it.runIf(chrome)(
     )
 
     const choices = [
+      ['筛选披风', '全部 30'],
       ['人物模型', '纤细'],
       ['披肩款式', '花瓣款'],
       ['选择要检视的图层', '改动'],
@@ -95,6 +98,18 @@ it.runIf(chrome)(
     )
     expect(upload.ok, upload.error?.message).toBe(true)
     await page.getByText('自定义 PNG', { exact: true }).waitFor()
+    expect(await page.getByLabel('文件名').inputValue()).toBe('Skin_自定义_本地贴图')
+    const switched = await page.evaluate(async () => {
+      const agent = window.atelierTestAgent
+      const ref = '披风系列，按发行时间排列'
+      const found = await agent.query({ within: ref })
+      if ('error' in found) throw new Error(found.error)
+      const item = found[0].items?.find((choice) => choice.label.startsWith('薄煎饼'))
+      if (!item) throw new Error('缺少薄煎饼披风')
+      return agent.act({ steps: [{ ref, action: 'setValue', args: [item.label] }] })
+    })
+    expect(switched.ok, switched.error?.message).toBe(true)
+    await page.locator('canvas[aria-label*="穿戴薄煎饼披风"]').waitFor()
     expect(await page.getByLabel('文件名').inputValue()).toBe('Skin_自定义_本地贴图')
     expect(diagnostics).toEqual([])
   },

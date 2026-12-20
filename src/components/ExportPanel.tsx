@@ -12,7 +12,7 @@ interface ExportPanelProps {
   stats: ComposeStats | null
   outputStem: string
   fallbackStem: string
-  ready: boolean
+  pending: boolean
   showPending: boolean
   feedback: DownloadFeedback
   retained: string | null
@@ -52,8 +52,8 @@ export function ExportPanel(props: ExportPanelProps) {
         导出皮肤
       </h2>
 
-      <p class="mx-auto mb-2 max-w-[380px] text-xs leading-[1.6] text-muted">
-        PNG 只包含皮肤和披肩。披风与鞘翅仅供预览。
+      <p id="export-summary" class="mx-auto mb-2 max-w-[380px] text-xs leading-[1.6] text-muted">
+        {props.stats ? 'PNG 只包含皮肤和披肩。' : '添加披肩后可导出。'}披风与鞘翅仅供预览。
       </p>
 
       <Field name="output-stem" class="mx-auto w-full max-w-[380px]">
@@ -62,9 +62,10 @@ export function ExportPanel(props: ExportPanelProps) {
           <Input
             id="output-stem"
             type="text"
+            disabled={!props.stats}
             value={props.outputStem}
-            title={`${props.outputStem || props.fallbackStem}.png`}
-            placeholder={props.fallbackStem}
+            title={props.stats ? `${props.outputStem || props.fallbackStem}.png` : undefined}
+            placeholder={props.stats ? props.fallbackStem : '尚未添加披肩'}
             onValueChange={(value) => props.onChangeStem(value)}
             onBlur={() => props.onBlurStem()}
             autocomplete="off"
@@ -115,13 +116,13 @@ export function ExportPanel(props: ExportPanelProps) {
 
       <Button
         type="button"
-        aria-describedby={props.retained ? 'export-retained' : undefined}
-        disabled={!props.ready}
-        aria-busy={props.ready ? 'false' : 'true'}
-        data-pending={props.showPending ? '' : undefined}
+        aria-describedby={props.retained ? 'export-retained' : 'export-summary'}
+        disabled={!props.stats || props.pending}
+        aria-busy={props.pending ? 'true' : 'false'}
+        data-dimmed={props.showPending || !props.stats ? '' : undefined}
         data-saved={saved() ? '' : undefined}
         onClick={() => props.onDownload()}
-        class="group motion-interactive motion-lift relative flex h-12 w-full items-center justify-between gap-3 rounded-[13px] bg-ink pr-2.5 pl-[18px] text-[13.5px] font-semibold tracking-[0.02em] text-[#fffaf5] shadow-button enabled:hover:bg-[#35242f] enabled:hover:shadow-button-hover disabled:cursor-default data-[disabled]:cursor-default data-[pending]:opacity-50 data-[pending]:shadow-none data-[saved]:bg-[#2e5a48] data-[saved]:enabled:hover:bg-[#2e5a48] max-[840px]:mx-auto max-[840px]:max-w-[380px] max-[720px]:h-[46px]"
+        class="group motion-interactive motion-lift relative flex h-12 w-full items-center justify-between gap-3 rounded-[13px] bg-ink pr-2.5 pl-[18px] text-[13.5px] font-semibold tracking-[0.02em] text-[#fffaf5] shadow-button enabled:hover:bg-[#35242f] enabled:hover:shadow-button-hover disabled:cursor-default data-[disabled]:cursor-default data-[dimmed]:opacity-50 data-[dimmed]:shadow-none data-[saved]:bg-[#2e5a48] data-[saved]:enabled:hover:bg-[#2e5a48] max-[840px]:mx-auto max-[840px]:max-w-[380px] max-[720px]:h-[46px]"
       >
         <span>{buttonLabel()}</span>
         <span

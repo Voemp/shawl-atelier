@@ -1,13 +1,13 @@
 import { createSignal } from 'solid-js'
 
 import type { AssetKind, PlayerModel } from '../core/contracts'
-import type { BuiltinPreset } from '../core/presets'
+import type { BuiltinPreset, CapeGroup } from '../core/presets'
 import type { RasterImage } from '../core/raster'
 import type { AssetProblem, BuiltinLoader, BuiltinResult } from '../lib/assets'
 
 import { normalizeOutputStem, stripPngExtension, suggestOutputStem } from '../core/filename'
 import { OFFICIAL_CAPES } from '../core/official-capes'
-import { BUILTIN_SKIN, DEFAULT_SHAWL } from '../core/presets'
+import { BUILTIN_SKIN, capeGroup, DEFAULT_SHAWL } from '../core/presets'
 import { createBuiltinLoader, fetchBuiltin, parseAssetFile } from '../lib/assets'
 
 interface NamedImage {
@@ -71,6 +71,7 @@ async function loadUpload(target: AssetKind, file: File): Promise<LoadResult> {
 }
 
 export type SlotState<T = Asset> =
+  | { readonly kind: 'empty'; readonly asset: null }
   | { readonly kind: 'loading'; readonly asset: T | null; readonly requested: BuiltinPreset | null }
   | { readonly kind: 'ready'; readonly asset: T }
   | { readonly kind: 'failed'; readonly asset: T | null; readonly error: AssetProblem }
@@ -93,6 +94,7 @@ function readySlot(current: WorkspaceSlot, next: ModelAssets): WorkspaceSlot {
 }
 
 export function selectModel(slot: SlotState<ModelAssets>, model: PlayerModel): SlotState {
+  if (slot.kind === 'empty') return slot
   if (slot.kind === 'ready') return { kind: 'ready', asset: slot.asset[model] }
   return { ...slot, asset: slot.asset?.[model] ?? null }
 }
@@ -121,6 +123,7 @@ export function createWorkspace() {
     skin: { kind: 'loading', asset: null, requested: BUILTIN_SKIN },
     cape: { kind: 'loading', asset: null, requested: DEFAULT_SHAWL },
   })
+  const [previewCape, setPreviewCape] = createSignal(capeGroup(DEFAULT_SHAWL.capeId))
   const [previewVersion, setPreviewVersion] = createSignal<PreviewVersion>('result')
   const [stemEdit, setStemEdit] = createSignal<string | null>(null)
   const requests = { skin: 0, cape: 0 }
@@ -156,6 +159,10 @@ export function createWorkspace() {
   async function load(source: AssetSource) {
     const kind = source.kind === 'builtin' ? source.preset.kind : source.target
     const requested = source.kind === 'builtin' ? source.preset : null
+    // 上传打断内置款加载时，沿用图库已选中的披风。读取期间再次换披风，以新选择为准。
+    const previous = slots().cape
+    const target = requested ?? (previous.kind === 'loading' ? previous.requested : null)
+    const capeBefore = previewCape()
     const request = ++requests[kind]
     const stemBefore = stemRevision
     const versionBefore = versionRevision
@@ -170,9 +177,40 @@ export function createWorkspace() {
       return
     }
     updateSlot(kind, (current) => readySlot(current, result.assets))
+    if (kind === 'cape' && target?.kind === 'cape' && previewCape() === capeBefore) {
+      setPreviewCape(capeGroup(target.capeId))
+    }
     // 只重置这次请求开始后用户没有改过的选择。
     if (versionRevision === versionBefore) setPreviewVersion('result')
     if (stemRevision === stemBefore) setStemEdit(null)
+  }
+
+  function previewWithoutShawl(group: CapeGroup) {
+    requests.cape++
+    updateSlot('cape', () => ({ kind: 'empty', asset: null }))
+    setPreviewCape(group)
+    changeVersion('result')
+    setStemEdit(null)
+  }
+
+  async function selectCape(group: CapeGroup) {
+    const slot = slots().cape
+    const custom = slot.asset?.default.kind === 'upload' ? slot.asset : null
+    // 换披风会取消尚未到达的内置款。用户正在读取或已载入的图层可以搭配任意披风。
+    if (slot.kind === 'loading' && slot.requested === null) {
+      updateSlot('cape', () => ({ ...slot, asset: custom }))
+    } else if (custom) {
+      requests.cape++
+      updateSlot('cape', (current) => readySlot(current, custom))
+    } else {
+      const first = group.styles.at(0)
+      if (first) await load({ kind: 'builtin', preset: first })
+      else previewWithoutShawl(group)
+      return
+    }
+    setPreviewCape(group)
+    changeVersion('result')
+    if (!custom) setStemEdit(null)
   }
 
   function dispose() {
@@ -180,5 +218,17 @@ export function createWorkspace() {
     requests.cape++
   }
 
-  return { slots, previewVersion, stemEdit, editStem, normalizeStem, changeVersion, load, dispose }
+  return {
+    slots,
+    previewCape,
+    selectCape,
+    removeShawl: () => previewWithoutShawl(previewCape()),
+    previewVersion,
+    stemEdit,
+    editStem,
+    normalizeStem,
+    changeVersion,
+    load,
+    dispose,
+  }
 }

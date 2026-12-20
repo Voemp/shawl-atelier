@@ -1,6 +1,6 @@
 import type { CapeId } from './official-capes'
 
-export type StageTheme = CapeId | 'neutral'
+export type StageTheme = CapeId
 
 interface StagePalette {
   stops: [string, string, string]
@@ -10,12 +10,12 @@ interface StagePalette {
 }
 
 // 纹样使用 16 × 16 的像素格，樱花沿用原有花瓣。
-export const STAGE_THEMES: Record<StageTheme, StagePalette> = {
-  neutral: {
+const palettes = {
+  'minecon-2016': {
     stops: ['#f8f8f7', '#ededef', '#dcdddf'],
     ink: '#5c5e66',
-    accent: '#5c5e66',
-    motif: '',
+    accent: '#8554a7',
+    motif: 'M1 6h6v3H1z M9 6h6v3H9z',
   },
   sakura: {
     stops: ['#fdf7f9', '#f8e9ee', '#efd9df'],
@@ -114,4 +114,46 @@ export const STAGE_THEMES: Record<StageTheme, StagePalette> = {
     motif:
       'M7 0h2v3h2v2H9v2h2V5h2v2h3v2h-3v2h-2V9H9v2h2v2H9v3H7v-3H5v-2h2V9H5v2H3V9H0V7h3V5h2v2h2V5H5V3h2z',
   },
+} satisfies Record<string, StagePalette>
+
+const pickaxe = 'M4 2h8v1h2v2h1v3h-2V6h-2V5H9v10H7V5H5v1H3v2H1V5h1V3h2z'
+const portal = 'M2 1h12v14H2z M4 3v10h8V3z M6 5h4v6H6z'
+
+export const STAGE_THEMES: Record<StageTheme, StagePalette> = {
+  ...palettes,
+  'minecon-2011': { ...palettes.migrator, motif: palettes.creeper.motif },
+  'minecon-2012': { ...palettes['snow-golem'], motif: pickaxe },
+  'minecon-2013': {
+    ...palettes.vanilla,
+    motif: 'M1 1h14v4H9v3h5v7H2V8h5V5H1z M4 10v3h8v-3z',
+  },
+  'minecon-2015': {
+    ...palettes.twisted,
+    motif: 'M1 2h14v12H1z M3 4v2h10V4z M3 8v4h10V8h-3v2H6V8z',
+  },
+  'progress-pride': {
+    ...palettes.sakura,
+    motif: 'M1 2h3v2h2v2h2v2H6v2H4v2H1v-2h2V8h2V6H3V4H1z M9 2h6v2H9z M10 6h5v2h-5z M9 10h6v2H9z',
+  },
+  'villager-rescue': {
+    ...palettes.twitch,
+    motif: 'M2 1h12v12h-4v2H6v-2H2z M4 6v2h2V6z M10 6v2h2V6z M7 8v5h2V8z',
+  },
+  home: { ...palettes.aurora, motif: portal, accent: '#1689ad' },
+  menace: { ...palettes.hero, motif: portal, ink: '#742341' },
+  yearn: { ...palettes.eyeblossom, motif: portal, accent: '#906a36' },
+  common: { ...palettes.vanilla, motif: 'M2 2h12v12H2z M4 4v8h8V4z M5 7h2v2h2V7h2V5H9v2H7V5H5z' },
+  founders: { ...palettes.mcc, motif: palettes.creeper.motif },
+  pan: {
+    ...palettes.aurora,
+    motif: 'M5 2h6v1h2v2h2v2H1V5h2V3h2z M1 8h14v2H1z M2 11h12v2H2z',
+    accent: '#a2681e',
+  },
+  'moonlight-trail': {
+    ...palettes['snow-golem'],
+    motif:
+      'M5 1h6v1h2v2h1v5h-2v2h-2v1H6v-1H4V9H2V4h1V2h2z M7 3v1H5v4h2v1h4V7H8V3z M6 13h4v1h2v1H4v-1h2z',
+    accent: '#287e8c',
+  },
+  crafter: { ...palettes.builder, motif: pickaxe },
 }

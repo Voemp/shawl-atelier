@@ -42,7 +42,7 @@ const CAMERA_VIEWS: ReadonlyArray<{
 
 export interface StageAppearance {
   model: PlayerModel
-  group: CapeGroup | undefined
+  group: CapeGroup
   equipment: BackEquipment
 }
 
@@ -74,7 +74,7 @@ export function DressingStage(props: DressingStageProps) {
     equipment: 'none',
   }
   const equipmentName = () => (props.equipment === 'elytra' ? '鞘翅' : '披风')
-  const equipmentLabel = () => `${props.group?.name ?? ''}${equipmentName()}`
+  const equipmentLabel = () => `${props.group.name}${equipmentName()}`
   const previewPending = () => props.pending || capeStatus() === 'loading'
   const showPending = createDelayedLoading(previewPending)
   const equipmentDescription = () => {
@@ -90,9 +90,9 @@ export function DressingStage(props: DressingStageProps) {
   }
   const [pose, setPose] = createSignal<Pose>('stand')
   const [selectedView, setSelectedView] = createSignal<CameraView | null>('front')
-  let canRevealElytra = true
+  let canRevealEquipment = true
   const setCameraView = (view: CameraView | null) => {
-    canRevealElytra = false
+    canRevealEquipment = false
     setSelectedView(view)
   }
 
@@ -134,8 +134,7 @@ export function DressingStage(props: DressingStageProps) {
         setLoadedCape(null)
         setFailedCape(null)
       } else {
-        // 切到自定义披肩时纹理已被卸载；仅隐藏背部装备时保留已就绪的纹理。
-        if (url === null) setLoadedCape(null)
+        setLoadedCape((current) => (current === url ? current : null))
         setFailedCape(null)
       }
       viewport.refresh()
@@ -211,13 +210,19 @@ export function DressingStage(props: DressingStageProps) {
   }
 
   createEffect(
-    () => ({ active: stage(), url: props.group?.texture ?? null, equipment: props.equipment }),
-    ({ active, url, equipment }) => {
+    () => ({ active: stage(), group: props.group, equipment: props.equipment }),
+    ({ active, group, equipment }) => {
       if (!active) return
+      const url = group.texture
       capeTarget = { url, equipment }
       active.cape.select(url, equipment)
       // 只在初始视角自动转身一次。手动旋转、缩放和重置都保留用户选好的视角。
-      if (canRevealElytra && equipment === 'elytra' && url) rotateTo('back', active)
+      if (
+        canRevealEquipment &&
+        (equipment === 'elytra' || (equipment === 'cape' && !group.styles.length))
+      ) {
+        rotateTo('back', active)
+      }
     },
   )
 
@@ -251,7 +256,7 @@ export function DressingStage(props: DressingStageProps) {
   return (
     <>
       <div class="pointer-events-none absolute inset-0 z-0" aria-hidden="true">
-        <StageBackdrop theme={props.group?.id ?? 'neutral'} />
+        <StageBackdrop theme={props.group.id} />
       </div>
       <div
         ref={(el) => {
@@ -302,7 +307,7 @@ export function DressingStage(props: DressingStageProps) {
               canvasEl?.focus({ preventScroll: true })
               const active = stage()
               if (!active) return
-              const url = props.group?.texture ?? null
+              const url = props.group.texture
               capeTarget = { url, equipment: props.equipment }
               active.cape.select(url, props.equipment)
             }}

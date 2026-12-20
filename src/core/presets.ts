@@ -66,7 +66,7 @@ const STYLES = {
     { id: 'SnowGolem', style: '无围巾', author: '373100342' },
     { id: 'SnowGolemScarf', style: '带围巾', author: '373100342' },
   ],
-} as const satisfies Record<CapeId, readonly [Style, ...Style[]]>
+} as const satisfies Partial<Record<CapeId, readonly [Style, ...Style[]]>>
 
 const files: Partial<Record<string, string>> = import.meta.glob<string>('../assets/shawls/*.png', {
   eager: true,
@@ -74,7 +74,7 @@ const files: Partial<Record<string, string>> = import.meta.glob<string>('../asse
   import: 'default',
 })
 
-type CatalogStyle = Style & (typeof STYLES)[CapeId][number]
+type CatalogStyle = Style & (typeof STYLES)[keyof typeof STYLES][number]
 
 export type ShawlPreset = CatalogStyle &
   ModelSources & {
@@ -104,18 +104,26 @@ function makeGroup(id: CapeId) {
     capeId: id,
     name: `${tileName}披肩`,
   })
-  const [first, ...rest] = STYLES[id]
-  const styles: readonly [ShawlPreset, ...ShawlPreset[]] = [preset(first), ...rest.map(preset)]
-  return { ...cape, id, tileName, styles }
+  const catalog: Partial<Record<CapeId, readonly CatalogStyle[]>> = STYLES
+  const styles = catalog[id]?.map(preset) ?? []
+  const edition = 'bedrockOnly' in cape ? '基岩版' : 'Java 版'
+  return { ...cape, id, tileName, edition, styles }
 }
 
 export type CapeGroup = ReturnType<typeof makeGroup>
 
-const defaultGroup = makeGroup('sakura')
-export const DEFAULT_SHAWL = defaultGroup.styles[0]
 export const CAPE_GROUPS = Object.keys(OFFICIAL_CAPES)
   .filter((id): id is CapeId => Object.hasOwn(OFFICIAL_CAPES, id))
-  .map((id) => (id === defaultGroup.id ? defaultGroup : makeGroup(id)))
+  .map(makeGroup)
   .toSorted((a, b) => a.released.localeCompare(b.released))
 
+export function capeGroup(id: CapeId): CapeGroup {
+  const group = CAPE_GROUPS.find((cape) => cape.id === id)
+  if (!group) throw new Error(`未知披风 ${id}`)
+  return group
+}
+
+const defaultShawl = capeGroup('sakura').styles.at(0)
+if (!defaultShawl) throw new Error('缺少默认樱花披肩')
+export const DEFAULT_SHAWL = defaultShawl
 export const SHAWLS = CAPE_GROUPS.flatMap((group) => group.styles)

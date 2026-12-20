@@ -39,7 +39,7 @@ describe('shawl catalog', () => {
     const sakura = CAPE_GROUPS.find((group) => group.id === 'sakura')
     expect(sakura?.styles.map((item) => item.style)).toEqual(['系带款', '花瓣款', '白边款'])
     for (const cape of CAPE_GROUPS) {
-      expect(cape.styles.length).toBeGreaterThan(0)
+      expect(cape.englishName).toBeTruthy()
       expect(new Set(cape.styles.map((item) => item.style)).size).toBe(cape.styles.length)
       expect(STAGE_THEMES[cape.id].motif).toBeTruthy()
       for (const item of cape.styles) {
@@ -47,7 +47,7 @@ describe('shawl catalog', () => {
         expect(authorCredit(item.author).href).toMatch(/^https:\/\//)
       }
     }
-    expect(STAGE_THEMES.neutral.motif).toBe('')
+    expect(Object.keys(STAGE_THEMES).toSorted()).toEqual(Object.keys(OFFICIAL_CAPES).toSorted())
   })
 
   it('accounts for every source file and keeps the model-specific originals', () => {

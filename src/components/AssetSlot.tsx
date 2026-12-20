@@ -1,5 +1,6 @@
 import type { JSX } from '@solidjs/web'
 
+import { Button } from '@ui-sdk/solid/button'
 import { FileInput, FileInputDropzone, FileInputTrigger } from '@ui-sdk/solid/file-input'
 import { Show, createEffect, createMemo } from 'solid-js'
 
@@ -16,6 +17,8 @@ interface AssetSlotProps {
   title: string
   slot: SlotState
   detail?: string
+  onTrigger?: (element: HTMLButtonElement) => void
+  onRemove?: () => void
   onPickFile: (file: File) => void
   children?: JSX.Element
 }
@@ -97,9 +100,21 @@ export function AssetSlot(props: AssetSlotProps) {
           {props.title}
         </h2>
         {props.children ?? (
-          <span class="font-mono text-xs tracking-[0.02em] whitespace-nowrap text-muted">
-            {badge()}
-          </span>
+          <div class="flex items-center gap-2 text-xs text-muted">
+            <span class="font-mono tracking-[0.02em] whitespace-nowrap">{badge()}</span>
+            <Show when={props.onRemove && props.slot.asset}>
+              <Button
+                type="button"
+                aria-label="移除披肩"
+                title="保留皮肤和披风，移除当前披肩"
+                disabled={props.slot.kind === 'loading'}
+                onClick={() => props.onRemove?.()}
+                class="motion-interactive -my-1 -mr-1.5 min-h-6 rounded-md px-1.5 font-medium hover:bg-sakura-50 hover:text-sakura-700"
+              >
+                移除
+              </Button>
+            </Show>
+          </div>
         )}
       </div>
 
@@ -132,6 +147,7 @@ export function AssetSlot(props: AssetSlotProps) {
           ]}
         >
           <FileInputTrigger
+            ref={(element) => props.onTrigger?.(element)}
             type="button"
             class="group motion-interactive motion-press grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-[11px] gap-y-1.5 rounded-[inherit] bg-transparent p-2.5 text-left text-inherit [--press-scale:0.99] focus-visible:outline-offset-[-3px] max-[1120px]:gap-x-2 max-[1120px]:px-2 max-[720px]:py-2 @max-[16rem]:grid-cols-[auto_minmax(0,1fr)] @max-[12rem]:px-1.5 short-desktop:py-2"
             aria-label={pickerLabel()}

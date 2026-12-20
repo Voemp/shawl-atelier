@@ -13,7 +13,7 @@ import { SiteFooter } from './components/SiteFooter'
 import { SiteHeader } from './components/SiteHeader'
 import { preloadStage, StagePanel } from './components/StagePanel'
 import { composeShawl } from './core/compose'
-import { CAPE_GROUPS, BUILTIN_SKIN, DEFAULT_SHAWL } from './core/presets'
+import { BUILTIN_SKIN, DEFAULT_SHAWL } from './core/presets'
 import { createDelayedLoading } from './hooks/createDelayedLoading'
 import { captureGalleryFocus } from './hooks/galleryFocus'
 import { downloadBlob } from './lib/dom'
@@ -41,7 +41,7 @@ function StagePlaceholder(props: { hasError: boolean; showPending: boolean }) {
             </Show>
           }
         >
-          <strong class="text-base">皮肤或披肩图层未能载入</strong>
+          <strong class="text-base">皮肤未能载入</strong>
           <span class="max-w-[30em] text-[12.5px] leading-[1.7] text-muted">
             点击“恢复示例”重试，或上传自己的 PNG。
           </span>
@@ -56,7 +56,8 @@ export default function App() {
   const [phone, setPhone] = createSignal(narrow.matches)
   const [resizing, setResizing] = createSignal(false)
   const workspace = createWorkspace()
-  const { slots, previewVersion, stemEdit, editStem, changeVersion } = workspace
+  const { slots, previewCape, previewVersion, stemEdit, editStem, changeVersion } = workspace
+  let shawlPicker: HTMLButtonElement | undefined
   const [model, setModel] = createSignal<PlayerModel>('default')
   const [equipment, setEquipment] = createSignal<BackEquipment>('cape')
   const [feedback, setFeedback] = createSignal<DownloadFeedback>({ kind: 'idle' })
@@ -68,12 +69,6 @@ export default function App() {
   const capeSlot = createMemo(() => selectModel(capeSource(), model()))
   const skinAsset = createMemo(() => skinSlot().asset)
   const capeAsset = createMemo(() => capeSlot().asset)
-  const group = createMemo(() => {
-    const preset = capeAsset()?.preset
-    return preset?.kind === 'cape'
-      ? CAPE_GROUPS.find((cape) => cape.id === preset.capeId)
-      : undefined
-  })
   const shawlDetail = createMemo(() => {
     const asset = capeAsset()
     if (asset?.kind !== 'builtin' || asset.preset.kind !== 'cape') return '自定义 PNG'
@@ -84,10 +79,13 @@ export default function App() {
   )
   const showPending = createDelayedLoading(pendingAny)
 
+  // 首屏等示例披肩完成，避免把正在载入误当成空图层。之后更换素材时保留试穿台。
+  const shawlInitialized = createMemo<boolean>((ready) => ready || capeSource().kind !== 'loading')
   const stageData = createMemo(() => {
     const skin = skinAsset()
     const cape = capeAsset()
-    if (!skin || !cape) return null
+    if (!skin || !shawlInitialized()) return null
+    if (!cape) return { skin, cape: null, composition: null, png: null }
     const composition = composeShawl(skin.image, cape.image)
     return { skin, cape, composition, png: createPngExport(composition.image) }
   })
@@ -96,7 +94,6 @@ export default function App() {
 
   const outputStem = createMemo(() => stemEdit() ?? suggestedStem())
 
-  const ready = createMemo(() => Boolean(stageData() && !pendingAny()))
   const isExamplePair = createMemo(() => {
     const current = slots()
     return (
@@ -168,7 +165,7 @@ export default function App() {
 
   const downloadSkin = async () => {
     const current = stageData()
-    if (!current || pendingAny()) return
+    if (!current?.png || pendingAny()) return
 
     const stem = normalizeStem()
     const finish = download.begin()
@@ -190,7 +187,19 @@ export default function App() {
   )
   const gallery = createMemo(() =>
     galleryVisible() ? (
-      <CapeGallery slot={capeSlot()} onSelect={(preset) => load({ kind: 'builtin', preset })} />
+      <CapeGallery
+        slot={capeSlot()}
+        group={previewCape()}
+        onSelectCape={(group) => {
+          if (equipment() === 'none' && (!group.styles.length || capeAsset()?.kind === 'upload')) {
+            setEquipment('cape')
+          }
+          resetExportFeedback()
+          void workspace.selectCape(group)
+        }}
+        onSelect={(preset) => load({ kind: 'builtin', preset })}
+        onUpload={() => shawlPicker?.click()}
+      />
     ) : null,
   )
 
@@ -246,6 +255,15 @@ export default function App() {
                 title="披肩图层"
                 slot={capeSlot()}
                 detail={shawlDetail()}
+                onTrigger={(element) => {
+                  shawlPicker = element
+                }}
+                onRemove={() => {
+                  shawlPicker?.focus({ preventScroll: true })
+                  resetExportFeedback()
+                  if (equipment() === 'none') setEquipment('cape')
+                  workspace.removeShawl()
+                }}
                 onPickFile={(file) => pickFile('cape', file)}
               />
             </div>
@@ -257,7 +275,10 @@ export default function App() {
         <Show
           when={stageData()}
           fallback={
-            <StagePlaceholder hasError={Boolean(failedAsset())} showPending={showPending()} />
+            <StagePlaceholder
+              hasError={skinSource().kind === 'failed'}
+              showPending={showPending()}
+            />
           }
         >
           {(data) => (
@@ -266,7 +287,7 @@ export default function App() {
               cape={data().cape}
               composition={data().composition}
               model={model()}
-              group={group()}
+              group={previewCape()}
               equipment={equipment()}
               onEquipmentChange={setEquipment}
               mobileGallery={galleryInStage() ? gallery() : null}
@@ -275,13 +296,13 @@ export default function App() {
               pending={pendingAny()}
             >
               <ExportPanel
-                stats={data().composition.stats}
+                stats={data().composition?.stats ?? null}
                 outputStem={outputStem()}
                 fallbackStem={suggestedStem()}
-                ready={ready()}
+                pending={pendingAny()}
                 showPending={showPending()}
                 feedback={feedback()}
-                retained={failedAsset()}
+                retained={data().composition ? failedAsset() : null}
                 onChangeStem={changeOutputStem}
                 onBlurStem={normalizeStem}
                 onDownload={() => void downloadSkin()}

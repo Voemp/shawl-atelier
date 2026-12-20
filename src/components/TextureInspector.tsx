@@ -24,23 +24,26 @@ interface LayerMeta {
   readonly caption: string
 }
 
+const SKIN_LAYER: LayerMeta = { id: 'skin', label: '原皮肤', caption: '未加披肩时的皮肤底图。' }
 const INSPECT_LAYERS: readonly LayerMeta[] = [
   { id: 'result', label: '成品', caption: '逐像素叠加后的完整皮肤。' },
-  { id: 'skin', label: '原皮肤', caption: '未加披肩时的皮肤底图。' },
+  SKIN_LAYER,
   { id: 'cape', label: '披肩', caption: '按皮肤尺寸对齐的披肩图层。' },
   { id: 'diff', label: '改动', caption: '高亮改动，色值取自成品。' },
 ]
 
 const PROBE_HINT = '指向或点按取色 · 方向键移动 · Esc 清除'
 
-interface InspectorPanelViewProps extends InspectorSources {
+interface InspectorPanelViewProps {
   readonly layer: LayerMeta
-  readonly cache: InspectorImageCache
+  readonly skin: RasterImage
+  readonly result: RasterImage
+  readonly image: RasterImage
 }
 
 function InspectorPanelView(props: InspectorPanelViewProps) {
   let canvasEl: HTMLCanvasElement | undefined
-  const image = createMemo(() => inspectorImage(props.layer.id, props, props.cache))
+  const image = createMemo(() => props.image)
   const result = createMemo(() => props.result)
   const [cursor, setCursor] = createSignal<InspectorCursor | null>(
     () => {
@@ -155,7 +158,7 @@ function InspectorPanelView(props: InspectorPanelViewProps) {
         class="hidden rounded-[9px] bg-[#f4eee8] px-2 py-1.5 text-center text-xs leading-6 text-ink-soft peer-has-[canvas[hidden]]:block"
         aria-label="贴图检视提示"
       >
-        暂时无法显示贴图，仍可下载皮肤 PNG。
+        暂时无法显示贴图。
       </output>
       <output
         class="flex min-h-9 flex-wrap items-center justify-between gap-x-1.5 gap-y-1 rounded-[9px] border border-ink/5 bg-[#f4eee8] px-2 py-1.5 font-mono text-xs text-ink-soft peer-has-[canvas[hidden]]:hidden"
@@ -201,18 +204,19 @@ function InspectorPanelView(props: InspectorPanelViewProps) {
 
 interface TextureInspectorProps {
   readonly skin: RasterImage
-  readonly cape: RasterImage
-  readonly composition: Composition
+  readonly cape: RasterImage | null
+  readonly composition: Composition | null
   readonly expanded: boolean
 }
 
 export function TextureInspector(props: TextureInspectorProps) {
-  // 图层面板会卸载。由检视器跟踪素材，切回时能复用预览，换图时也能及时释放旧像素。
-  const cache = createMemo<InspectorImageCache>((previous) =>
-    retainInspectorImages(
-      { skin: props.skin, cape: props.cape, result: props.composition.image },
-      previous,
-    ),
+  // 检视器持有可复用的预览。移除披肩时连同旧图层缓存一起释放。
+  const sources = createMemo<(InspectorSources & { cache: InspectorImageCache }) | null>(
+    (previous) => {
+      if (!props.cape || !props.composition) return null
+      const current = { skin: props.skin, cape: props.cape, result: props.composition.image }
+      return { ...current, cache: retainInspectorImages(current, previous?.cache) }
+    },
   )
 
   return (
@@ -232,30 +236,48 @@ export function TextureInspector(props: TextureInspectorProps) {
         </span>
       </div>
 
-      <Tabs
-        defaultValue="result"
-        class="flex flex-col gap-[9px] max-[840px]:mx-auto max-[840px]:w-full max-[840px]:max-w-[380px] short-desktop:gap-1.5"
+      <Show
+        when={sources()}
+        fallback={
+          <div class="flex flex-col gap-[9px] max-[840px]:mx-auto max-[840px]:w-full max-[840px]:max-w-[380px] short-desktop:gap-1.5">
+            <span class="flex h-[37px] items-center text-xs font-semibold text-ink-soft max-[840px]:h-12">
+              原皮肤
+            </span>
+            <InspectorPanelView
+              layer={SKIN_LAYER}
+              skin={props.skin}
+              result={props.skin}
+              image={props.skin}
+            />
+          </div>
+        }
       >
-        <ChoiceTabs label="选择要检视的图层" items={INSPECT_LAYERS} />
+        {(current) => (
+          <Tabs
+            defaultValue="result"
+            class="flex flex-col gap-[9px] max-[840px]:mx-auto max-[840px]:w-full max-[840px]:max-w-[380px] short-desktop:gap-1.5"
+          >
+            <ChoiceTabs label="选择要检视的图层" items={INSPECT_LAYERS} />
 
-        <For each={INSPECT_LAYERS}>
-          {(layer) => (
-            <TabsPanel value={layer.id}>
-              {(state) => (
-                <Show when={state.selected}>
-                  <InspectorPanelView
-                    layer={layer}
-                    cache={cache()}
-                    skin={props.skin}
-                    cape={props.cape}
-                    result={props.composition.image}
-                  />
-                </Show>
+            <For each={INSPECT_LAYERS}>
+              {(layer) => (
+                <TabsPanel value={layer.id}>
+                  {(state) => (
+                    <Show when={state.selected}>
+                      <InspectorPanelView
+                        layer={layer}
+                        image={inspectorImage(layer.id, current(), current().cache)}
+                        skin={props.skin}
+                        result={current().result}
+                      />
+                    </Show>
+                  )}
+                </TabsPanel>
               )}
-            </TabsPanel>
-          )}
-        </For>
-      </Tabs>
+            </For>
+          </Tabs>
+        )}
+      </Show>
     </aside>
   )
 }
