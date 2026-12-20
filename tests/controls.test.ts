@@ -272,4 +272,43 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
     await page.mouse.up()
     expect(pressed).toBe(true)
   })
+
+  it('切换披肩立即标记忙碌，等待满 300 毫秒才显示提示，取消后不再闪现', async () => {
+    const ready = page.locator('canvas[aria-keyshortcuts*=Home][aria-busy=false]')
+    const notice = page.locator('[data-name=stage-pending]')
+    await ready.waitFor()
+    await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') })
+    await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'))
+    try {
+      await page.evaluate(() => {
+        const load = window.fetch
+        window.fetch = async (...args) => {
+          await new Promise((resolve) => setTimeout(resolve, 500))
+          return load(...args)
+        }
+      })
+      const select = (name: string) =>
+        page.getByRole('radio', { name, exact: true }).dispatchEvent('click')
+      await select('花瓣款')
+      expect(await page.locator('canvas[aria-busy=true]').count()).toBe(1)
+      await page.clock.runFor(299)
+      expect(await notice.count()).toBe(0)
+
+      await select('原皮肤')
+      await page.clock.runFor(100)
+      expect(await notice.count()).toBe(0)
+
+      await select('成品')
+      await page.clock.runFor(100)
+      expect(await notice.count()).toBe(0)
+      await select('白边款')
+      await page.clock.runFor(200)
+      expect(await notice.allTextContents()).toEqual(['正在更新预览'])
+      await page.clock.runFor(300)
+      await ready.waitFor()
+      expect(await notice.count()).toBe(0)
+    } finally {
+      await page.clock.resume()
+    }
+  })
 })

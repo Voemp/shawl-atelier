@@ -51,6 +51,29 @@ interface DressingStageProps extends StageAppearance {
   onUnavailable: () => void
 }
 
+function PreviewNotice(props: { label: string }) {
+  const [visible, setVisible] = createSignal(false)
+  onSettled(() => {
+    const timer = setTimeout(() => setVisible(true), 300)
+    return () => clearTimeout(timer)
+  })
+
+  return (
+    <Show when={visible()}>
+      <output
+        data-name="stage-pending"
+        class="pointer-events-none absolute top-4 left-1/2 z-[3] inline-flex h-[30px] -translate-x-1/2 items-center gap-[7px] rounded-full bg-ink/80 px-3 text-xs font-semibold whitespace-nowrap text-[#fffaf5] backdrop-blur-[6px]"
+      >
+        <span
+          class="size-3 rounded-full border-[1.6px] border-white/30 border-t-white motion-safe:animate-spin"
+          aria-hidden="true"
+        />
+        {props.label}
+      </output>
+    </Show>
+  )
+}
+
 export function DressingStage(props: DressingStageProps) {
   let mountEl: HTMLDivElement | undefined
   let canvasEl: HTMLCanvasElement | undefined
@@ -248,16 +271,7 @@ export function DressingStage(props: DressingStageProps) {
       </div>
 
       <Show when={previewPending()}>
-        <output
-          data-name="stage-pending"
-          class="pointer-events-none absolute top-4 left-1/2 z-[3] inline-flex h-[30px] -translate-x-1/2 items-center gap-[7px] rounded-full bg-ink/80 px-3 text-xs font-semibold whitespace-nowrap text-[#fffaf5] backdrop-blur-[6px]"
-        >
-          <span
-            class="size-3 rounded-full border-[1.6px] border-white/30 border-t-white motion-safe:animate-spin"
-            aria-hidden="true"
-          />
-          {props.pending ? '正在更新预览' : `正在加载${equipmentName()}`}
-        </output>
+        <PreviewNotice label={props.pending ? '正在更新预览' : `正在加载${equipmentName()}`} />
       </Show>
 
       <Show when={!props.pending && capeStatus() === 'failed'}>

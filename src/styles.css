@@ -213,6 +213,14 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
+    [data-name='stage-pending'] {
+      transition: opacity 120ms ease-in;
+
+      @starting-style {
+        opacity: 0;
+      }
+    }
+
     /* 保持选项本身的测量尺寸和点击范围不变。 */
     .choice-item:active:not([data-disabled]) .choice-label,
     .choice-track:has(.choice-item:is([data-checked], [data-pressed], [data-selected]):active)
