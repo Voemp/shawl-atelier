@@ -249,7 +249,7 @@ export function DressingStage(props: DressingStageProps) {
   }
 
   return (
-    <div class="relative isolate @container min-w-0 overflow-hidden max-[840px]:h-[480px] max-[720px]:h-[400px] max-[420px]:h-[440px]">
+    <>
       <div class="pointer-events-none absolute inset-0 z-0" aria-hidden="true">
         <StageBackdrop theme={props.group?.id ?? 'neutral'} />
       </div>
@@ -339,6 +339,6 @@ export function DressingStage(props: DressingStageProps) {
           </Button>
         </div>
       </div>
-    </div>
+    </>
   )
 }

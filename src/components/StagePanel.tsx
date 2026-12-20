@@ -1,13 +1,14 @@
 import type { JSX } from '@solidjs/web'
 
-import { For, Show, createSignal, onSettled } from 'solid-js'
+import { For, Loading, Show, createSignal, lazy, onSettled } from 'solid-js'
 
 import type { Composition } from '../core/compose'
 import type { Asset, PreviewVersion } from '../model/workspace'
+import type { StageAppearance } from './DressingStage'
 import type { BackEquipment } from './stage-cape'
 
+import { createDelayedLoading } from '../hooks/createDelayedLoading'
 import { ChoiceBar, ChoiceItem } from './ChoiceBar'
-import { DressingStage, type StageAppearance } from './DressingStage'
 import { TextureInspector } from './TextureInspector'
 
 interface StagePanelProps extends StageAppearance {
@@ -26,6 +27,29 @@ const equipmentDescription = '背部装备仅用于 3D 预览，切换到「背�
 const controlClass = 'max-w-full rounded-full border border-ink/5 bg-[#f0e9e2] p-[3px]'
 const segmentClass =
   'min-h-7 px-3 max-[840px]:min-h-9 @max-[27rem]:px-2 @min-[16.5rem]:@max-[18.5rem]:px-1 @max-[10rem]:px-1'
+
+function StageLoadFailure(props: { onUnavailable: () => void }) {
+  onSettled(() => props.onUnavailable())
+  return null
+}
+
+const DressingStage = lazy(
+  () => import('./DressingStage').catch(() => ({ DressingStage: StageLoadFailure })),
+  { export: 'DressingStage' },
+)
+
+export const preloadStage = DressingStage.preload
+
+function StageLoading() {
+  const visible = createDelayedLoading(() => true)
+  return (
+    <div class="grid size-full place-items-center" aria-busy="true">
+      <Show when={visible()}>
+        <output class="loading-feedback text-sm text-muted">正在准备 3D 试穿</output>
+      </Show>
+    </div>
+  )
+}
 
 export function StagePanel(props: StagePanelProps) {
   const viewingSkin = () => props.previewVersion === 'skin'
@@ -56,7 +80,7 @@ export function StagePanel(props: StagePanelProps) {
             data-name="stage-fallback"
             class="border-b border-line bg-sakura-50 px-5 py-4 text-[13px] leading-relaxed text-ink-soft"
           >
-            这台设备暂时无法启动 3D 预览。你仍可下载合成的皮肤。
+            暂时无法启动 3D 预览。你仍可检视贴图并下载合成的皮肤。
           </output>
         }
       >
@@ -117,15 +141,19 @@ export function StagePanel(props: StagePanelProps) {
 
       <div class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_304px] max-[1260px]:grid-cols-[minmax(0,1fr)_296px] max-[840px]:grid-cols-1">
         <Show when={!unavailable()}>
-          <DressingStage
-            image={previewImage()}
-            model={props.model}
-            group={props.group}
-            equipment={canEquip() ? props.equipment : 'none'}
-            subject={viewingSkin() ? `${props.skin.label}原皮肤` : '叠加披肩后的成品皮肤'}
-            pending={props.pending && !viewingSkin()}
-            onUnavailable={() => setUnavailable(true)}
-          />
+          <div class="relative isolate @container min-w-0 overflow-hidden max-[840px]:h-[480px] max-[720px]:h-[400px] max-[420px]:h-[440px]">
+            <Loading fallback={<StageLoading />}>
+              <DressingStage
+                image={previewImage()}
+                model={props.model}
+                group={props.group}
+                equipment={canEquip() ? props.equipment : 'none'}
+                subject={viewingSkin() ? `${props.skin.label}原皮肤` : '叠加披肩后的成品皮肤'}
+                pending={props.pending && !viewingSkin()}
+                onUnavailable={() => setUnavailable(true)}
+              />
+            </Loading>
+          </div>
         </Show>
 
         {props.mobileGallery}

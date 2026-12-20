@@ -31,6 +31,13 @@ export default defineConfig({
     exclude: ['@ui-sdk/core'],
   },
   build: {
-    chunkSizeWarningLimit: 1000,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          // 3D 库单独按内容缓存，调整界面、目录和贴图时无需重新下载渲染引擎。
+          groups: [{ name: 'three', test: /\/node_modules\/three\// }],
+        },
+      },
+    },
   },
 })

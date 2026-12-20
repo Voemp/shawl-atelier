@@ -11,7 +11,7 @@ import { ExportPanel } from './components/ExportPanel'
 import { ModelPicker } from './components/ModelPicker'
 import { SiteFooter } from './components/SiteFooter'
 import { SiteHeader } from './components/SiteHeader'
-import { StagePanel } from './components/StagePanel'
+import { preloadStage, StagePanel } from './components/StagePanel'
 import { composeShawl } from './core/compose'
 import { CAPE_GROUPS, BUILTIN_SKIN, DEFAULT_SHAWL } from './core/presets'
 import { createDelayedLoading } from './hooks/createDelayedLoading'
@@ -141,6 +141,7 @@ export default function App() {
     const updateLayout = () => setPhone(narrow.matches)
     window.addEventListener('resize', alignChoices)
     narrow.addEventListener('change', updateLayout)
+    void preloadStage()
     load({ kind: 'builtin', preset: BUILTIN_SKIN })
     load({ kind: 'builtin', preset: DEFAULT_SHAWL })
     return () => {

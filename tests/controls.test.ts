@@ -805,6 +805,41 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
     expect(await labels.count()).toBe(0)
   })
 
+  it('3D 模块加载期间可切换款式并导出，加载完成后预览最新选择', async () => {
+    const gate = deferred()
+    await page.route('**/assets/three-*.js', async (route) => {
+      await gate.promise
+      await route.fallback()
+    })
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    const stage = page.locator('canvas[aria-keyshortcuts*=Home]')
+    try {
+      await page.getByText('正在准备 3D 试穿').waitFor()
+      expect(await stage.count()).toBe(0)
+      await select('花瓣款')
+      await select('纤细')
+      await page.locator('[data-name=asset-cape]').getByText('花瓣款 · 纤细版').waitFor()
+      await page.getByRole('tab', { name: '改动' }).click()
+      await page.locator('canvas[aria-label^=改动]').waitFor()
+      const download = page.waitForEvent('download')
+      await page.getByRole('button', { name: '下载皮肤 PNG' }).click()
+      expect((await download).suggestedFilename()).toBe('Skin_樱花_花瓣款.png')
+    } finally {
+      gate.resolve()
+    }
+    await stage.waitFor()
+    expect(await stage.getAttribute('aria-label')).toContain('纤细手臂')
+    expect(await page.getByRole('tab', { name: '改动' }).getAttribute('aria-selected')).toBe('true')
+  })
+
+  it('3D 模块下载失败时保留贴图检视和导出', async () => {
+    await page.route('**/assets/DressingStage-*.js', (route) => route.abort())
+    await page.reload()
+    await page.locator('[data-name=stage-fallback]').waitFor()
+    await page.locator('canvas[aria-label^=成品]').waitFor()
+    expect(await page.getByRole('button', { name: '下载皮肤 PNG' }).isEnabled()).toBe(true)
+  })
+
   it('切换披肩立即阻止误下载，短等待不遮盖素材或改变导出样式', async () => {
     await slowRequests()
     const exportButton = page.locator('section[aria-labelledby=export-title] button')
