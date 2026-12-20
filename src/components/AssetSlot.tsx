@@ -148,7 +148,7 @@ export function AssetSlot(props: AssetSlotProps) {
             </Show>
           </span>
 
-          <span class="flex min-w-0 flex-col gap-[3px]">
+          <span class="@container flex min-w-0 flex-col gap-[3px]">
             <span
               data-name="asset-name"
               id={`${props.kind}-name`}
@@ -161,6 +161,8 @@ export function AssetSlot(props: AssetSlotProps) {
               class={[
                 'text-xs tracking-[-0.01em] text-balance text-muted',
                 props.kind === 'skin' && 'font-mono',
+                props.slot.asset?.preset?.kind === 'cape' &&
+                  '@max-[6.5rem]:min-h-[2lh] @max-[3.5rem]:min-h-[3lh]',
               ]}
             >
               {subtitle()}

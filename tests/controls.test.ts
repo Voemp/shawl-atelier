@@ -191,6 +191,27 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
     expect(await measure(/^迁徙者披风/)).toEqual(single)
   })
 
+  it('窄屏放大字号后，披肩说明长短变化不会推移下方图库', async () => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width: 320, height: 900 })
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '24px'
+    })
+    const galleryTop = () =>
+      page.locator('#cape-gallery-title').evaluate((el) => el.getBoundingClientRect().top + scrollY)
+    await page
+      .locator('[data-name=asset-cape]')
+      .getByText(/系带款 · 粗壮版/)
+      .waitFor()
+    const top = await galleryTop()
+    await select('花瓣款')
+    await page
+      .locator('[data-name=asset-cape]')
+      .getByText(/花瓣款 · 粗壮适配/)
+      .waitFor()
+    expect(await galleryTop()).toBe(top)
+  })
+
   it('披风图库只有一个随选框移动的对勾，跨在右上角且不遮挡点击', async () => {
     const gallery = page.getByRole('radiogroup', { name: /^披风系列/ })
     const badge = gallery.locator('[data-name=cape-badge]')
