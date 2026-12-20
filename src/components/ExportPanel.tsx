@@ -6,7 +6,7 @@ import { Show, createMemo } from 'solid-js'
 import type { ComposeStats } from '../core/compose'
 import type { DownloadFeedback } from '../model/download'
 
-import { IconCheck, IconDownload, IconLockKeyhole } from './icons'
+import { IconCheck, IconDownload } from './icons'
 
 interface ExportPanelProps {
   stats: ComposeStats | null
@@ -139,15 +139,7 @@ export function ExportPanel(props: ExportPanelProps) {
         </span>
       </Button>
 
-      <Show
-        when={errorMessage()}
-        fallback={
-          <p class="mt-2 hidden items-center justify-center gap-1.5 text-center text-xs leading-[1.5] text-muted max-[380px]:flex">
-            <IconLockKeyhole class="size-[13px]" />
-            文件只在本机处理，不会上传。
-          </p>
-        }
-      >
+      <Show when={errorMessage()}>
         {(error) => (
           <p class="mt-2 text-center text-xs leading-[1.5] text-[#a43a50]" role="alert">
             {error()}

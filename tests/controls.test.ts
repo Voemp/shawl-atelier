@@ -426,6 +426,32 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
     }
   })
 
+  it('各屏宽的下载区均移除本机处理提示，窄屏导出失败时仍可重试', async () => {
+    const panel = page.locator('section[aria-labelledby=export-title]')
+    const check = async (width: number) => {
+      await page.setViewportSize({ width, height: 800 })
+      await panel.getByRole('button', { name: '下载皮肤 PNG' }).waitFor()
+      expect(await panel.textContent(), `${width}px`).not.toContain('文件只在本机处理，不会上传。')
+    }
+    await check(1440)
+    await check(380)
+    await check(320)
+
+    await page.evaluate(() => {
+      const create = URL.createObjectURL.bind(URL)
+      URL.createObjectURL = () => {
+        URL.createObjectURL = create
+        throw new Error('模拟下载失败')
+      }
+    })
+    await panel.getByRole('button', { name: '下载皮肤 PNG' }).click()
+    await panel.getByRole('alert').waitFor()
+    const download = page.waitForEvent('download')
+    await panel.getByRole('button', { name: '重新下载 PNG' }).click()
+    await download
+    await panel.getByRole('alert').waitFor({ state: 'detached' })
+  })
+
   it('下载图标在按钮上浮、按下和成功后始终垂直居中', async () => {
     const button = page.locator('section[aria-labelledby="export-title"] button')
     const position = async () => {
