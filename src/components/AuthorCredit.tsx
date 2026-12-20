@@ -3,62 +3,90 @@ import { Show, createEffect, createMemo, createSignal } from 'solid-js'
 
 import {
   authorCredit,
-  parseAuthorProfile,
   selectAuthorState,
   type AuthorId,
+  type AuthorProfile,
   type AuthorState,
-  type AuthorUid,
 } from '../core/authors'
 import { createDelayedLoading } from '../hooks/createDelayedLoading'
+import { authorProfileLoader } from '../lib/author-profile'
 import { IconRotateCcw } from './icons'
 
-async function fetchProfile(uid: AuthorUid, signal: AbortSignal) {
-  try {
-    const response = await fetch(`/api/author?uid=${uid}`, {
-      signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
-      cache: 'no-store',
-    })
-    if (!response.ok) return null
-    return parseAuthorProfile(uid, await response.json())
-  } catch {
-    return null
-  }
+interface AuthorView {
+  readonly id: AuthorId
+  readonly profile: AuthorProfile | null
 }
 
 export function AuthorCredit(props: { author: AuthorId; styleId: string }) {
   let link: HTMLAnchorElement | undefined
-  const credit = createMemo(() => authorCredit(props.author))
-  const uid = createMemo(() => credit().uid)
-  const styleId = createMemo(() => props.styleId)
-  const [state, setState] = createSignal<AuthorState>((previous) => {
-    // 同作者切款只重试失败的请求，换作者则在本次渲染中清空旧资料。
-    styleId()
-    return selectAuthorState(uid(), previous)
-  })
-  const profile = createMemo(() => {
-    const current = state()
-    return current.kind === 'success' ? current.profile : null
-  })
-  const authorName = createMemo(() => profile()?.name ?? (uid() ? '查看作者主页' : credit().name))
-  const authorPlatform = createMemo(() => (uid() ? 'B 站' : credit().platform))
+  const [state, setState] = createSignal<AuthorState>({ kind: 'external', uid: null })
+  const [view, setView] = createSignal<AuthorView | null>(null)
+  const visibleCredit = createMemo(() => authorCredit(view()?.id ?? props.author))
+  const visibleUid = createMemo(() => visibleCredit().uid)
+  const profile = createMemo(() => view()?.profile ?? null)
+  const authorName = createMemo(() => profile()?.name ?? (visibleUid() ? '' : visibleCredit().name))
+  const authorPlatform = createMemo(() => (visibleUid() ? 'B 站' : visibleCredit().platform))
   const showPending = createDelayedLoading(() => {
     const current = state()
     return current.kind === 'loading' ? current.uid : null
   })
 
-  function startRequest(id: AuthorUid) {
-    const request = new AbortController()
-    const load = async () => {
-      const data = await fetchProfile(id, request.signal)
-      if (request.signal.aborted) return
-      setState(data ? { kind: 'success', uid: id, profile: data } : { kind: 'failed', uid: id })
-    }
-    void load()
-    return () => request.abort()
-  }
+  createEffect(
+    () => ({
+      id: props.author,
+      styleId: props.styleId,
+      uid: authorCredit(props.author).uid,
+    }),
+    ({ id, uid: nextUid }) => {
+      if (!nextUid) {
+        setState((previous) =>
+          previous.kind === 'external' ? previous : { kind: 'external', uid: null },
+        )
+        setView((previous) =>
+          previous?.id === id && previous.profile === null ? previous : { id, profile: null },
+        )
+        return
+      }
 
-  createEffect(state, (current) =>
-    current.kind === 'loading' ? startRequest(current.uid) : undefined,
+      const cached = authorProfileLoader.peek(nextUid)
+      if (cached) {
+        setState((previous) =>
+          previous.kind === 'success' && previous.uid === nextUid && previous.profile === cached
+            ? previous
+            : { kind: 'success', uid: nextUid, profile: cached },
+        )
+        setView((previous) =>
+          previous?.id === id && previous.profile === cached ? previous : { id, profile: cached },
+        )
+        return
+      }
+
+      setState((previous) => selectAuthorState(nextUid, previous))
+    },
+  )
+
+  createEffect(
+    () => {
+      const current = state()
+      return current.kind === 'loading' ? { uid: current.uid } : null
+    },
+    (request) => {
+      if (!request) return () => {}
+      let active = true
+      void authorProfileLoader.load(request.uid).then((data) => {
+        if (!active) return null
+        setView({ id: request.uid, profile: data })
+        setState(
+          data
+            ? { kind: 'success', uid: request.uid, profile: data }
+            : { kind: 'failed', uid: request.uid },
+        )
+        return data
+      })
+      return () => {
+        active = false
+      }
+    },
   )
 
   function retry() {
@@ -101,37 +129,35 @@ export function AuthorCredit(props: { author: AuthorId; styleId: string }) {
         }}
         data-name="shawl-author"
         aria-busy={state().kind === 'loading' ? 'true' : 'false'}
-        href={credit().href}
+        href={visibleCredit().href}
         target="_blank"
         rel="noopener noreferrer"
-        title={`在${credit().platform}查看作者主页`}
+        title={`在${visibleCredit().platform}查看作者主页`}
         class="group motion-interactive motion-press ml-auto inline-flex min-h-8 min-w-0 items-center gap-[6px] rounded text-[13px] font-semibold text-ink-soft hover:text-sakura-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sakura-700"
       >
-        <Show when={uid()}>
-          <span class="size-6 shrink-0" aria-hidden="true">
-            <Show when={profile()?.avatar} keyed>
-              {(avatar) => (
-                <img
-                  referrerpolicy="no-referrer"
-                  src={avatar}
-                  onError={(event) => {
-                    event.currentTarget.hidden = true
-                  }}
-                  class="size-6 rounded-full border border-line object-cover"
-                  alt=""
-                />
-              )}
-            </Show>
-          </span>
+        <Show when={profile()?.avatar} keyed>
+          {(avatar) => (
+            <img
+              referrerpolicy="no-referrer"
+              src={avatar}
+              onError={(event) => {
+                event.currentTarget.hidden = true
+              }}
+              class="size-6 shrink-0 rounded-full border border-line object-cover"
+              alt=""
+            />
+          )}
         </Show>
-        <span
-          data-name="author-name"
-          class={[
-            'motion-interactive min-w-0 max-w-[min(10em,32vw)] shrink truncate underline decoration-current/30 underline-offset-4 group-hover:decoration-current',
-          ]}
-        >
-          {authorName()}
-        </span>
+        <Show when={authorName()}>
+          {(name) => (
+            <span
+              data-name="author-name"
+              class="motion-interactive min-w-0 max-w-[min(10em,32vw)] shrink truncate underline decoration-current/30 underline-offset-4 group-hover:decoration-current"
+            >
+              {name()}
+            </span>
+          )}
+        </Show>
         <span
           data-name="author-platform"
           class="shrink-0 text-xs font-normal text-muted"
@@ -143,7 +169,10 @@ export function AuthorCredit(props: { author: AuthorId; styleId: string }) {
           <path d="M2.5 9.5 9.5 2.5m-6 0h6v6" stroke="currentColor" stroke-width="1.4" />
         </svg>
         <span class="sr-only">
-          {!uid() || profile() ? `的${credit().platform}主页` : ''}（在新标签页打开）
+          {profile() || !visibleUid()
+            ? `的${visibleCredit().platform}主页`
+            : `${visibleCredit().platform}主页`}
+          （在新标签页打开）
         </span>
       </a>
     </div>

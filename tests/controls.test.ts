@@ -25,6 +25,20 @@ function delayFetch() {
   }
 }
 
+function deferred() {
+  let settle: (() => void) | undefined
+  const promise = new Promise<void>((resolve) => {
+    settle = resolve
+  })
+  return {
+    promise,
+    resolve() {
+      if (!settle) throw new Error('Deferred is not ready')
+      settle()
+    },
+  }
+}
+
 async function settled(control: Locator) {
   await control.evaluate(async (element) => {
     await Promise.all(
@@ -132,6 +146,82 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
       expect(Math.abs(target[key] - actual[key]), group + ' ' + key).toBeLessThan(0.5)
     }
     return marker.evaluate((node) => getComputedStyle(node).backgroundColor)
+  }
+
+  async function authorView() {
+    return page.locator('[data-name=shawl-author]').evaluate((link) => {
+      const texts = new Map<string, string>()
+      for (const element of link.querySelectorAll('[data-name]')) {
+        const name = element.getAttribute('data-name')
+        if (name) texts.set(name, element.textContent.trim())
+      }
+      return {
+        text: link.textContent.trim(),
+        name: texts.get('author-name') ?? '',
+        platform: texts.get('author-platform') ?? '',
+        href: link.getAttribute('href') ?? '',
+        busy: link.getAttribute('aria-busy') ?? '',
+        spinner: Boolean(document.querySelector('[data-name=author-pending]')),
+        retry: Boolean(document.querySelector('button[aria-label="重试加载作者资料"]')),
+      }
+    })
+  }
+
+  function holdAuthorRoutes(names: Record<string, string>) {
+    const requests: string[] = []
+    const pending: Array<{
+      uid: string
+      released: boolean
+      release: () => void
+      settled: Promise<void>
+    }> = []
+    const arrivals: Array<() => void> = []
+
+    void page.route('https://atelier.test/api/author*', async (route) => {
+      const uid = new URL(route.request().url()).searchParams.get('uid') ?? ''
+      requests.push(uid)
+      for (const wake of arrivals.splice(0)) wake()
+      const gate = deferred()
+      const handled = deferred()
+      pending.push({
+        uid,
+        released: false,
+        release: () => gate.resolve(),
+        settled: handled.promise,
+      })
+      await gate.promise
+      await route.fulfill({
+        json: {
+          name: names[uid] ?? '作者',
+          avatar: `https://i0.hdslb.com/bfs/face/${uid}.jpg`,
+        },
+      })
+      handled.resolve()
+    })
+
+    return {
+      requests,
+      async waitFor(count: number) {
+        if (requests.length >= count) return
+        await new Promise<void>((resolve) => {
+          const check = () => {
+            if (requests.length >= count) resolve()
+            else arrivals.push(check)
+          }
+          check()
+        })
+      },
+      async release(uid: string) {
+        const request = pending.find((item) => item.uid === uid && !item.released)
+        if (!request) throw new Error('没有待释放的作者请求：' + uid)
+        request.released = true
+        request.release()
+        await request.settled
+        await page.evaluate(
+          () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())),
+        )
+      },
+    }
   }
 
   it('各组选中块随操作滑动，停在选中项上，装备与动作使用同一种墨黑色', async () => {
@@ -442,36 +532,237 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
     expect(await page.locator('[data-name=shawl-author]').textContent()).toContain('TornPaint')
   })
 
-  it('作者链接在资料响应前保留平台标识和占位宽度', async () => {
-    await page.route('https://atelier.test/api/author*', (route) =>
-      route.fulfill({
-        json: {
-          name: '新作者很长名字',
-          avatar: 'https://i0.hdslb.com/bfs/face/example.jpg',
-        },
-      }),
-    )
-    await slowRequests()
-    const link = page.locator('[data-name=shawl-author]')
+  it('切换披肩时保留上一位作者，资料就绪后再整体替换并复用缓存', async () => {
+    const authors = holdAuthorRoutes({
+      '1752638200': '作者丙',
+      '170651403': '作者乙',
+      '373100342': '作者甲',
+    })
     await select('白边款')
-    const before = await link.boundingBox()
-    expect(await link.locator('[data-name=author-platform]').textContent()).toBe('B 站')
-    expect(await link.locator('[data-name=author-name]').textContent()).toBe('查看作者主页')
-    await page.clock.runFor(299)
-    expect(await link.locator('[data-name=author-platform]').textContent()).toBe('B 站')
-    expect(await link.locator('[data-name=author-name]').textContent()).toBe('查看作者主页')
-    await page.clock.runFor(201)
+    await authors.waitFor(1)
+    expect((await authorView()).name).toBe('')
+    await authors.release('373100342')
     await page.waitForFunction(
-      () => document.querySelector('[data-name=author-name]')?.textContent === '新作者很长名字',
+      () => document.querySelector('[data-name=author-name]')?.textContent === '作者甲',
     )
-    expect(await link.locator('[data-name=author-platform]').textContent()).toBe('B 站')
-    expect(
-      await link.locator('[data-name=author-name]').evaluate((element) => {
-        const style = getComputedStyle(element)
-        return { minWidth: style.minWidth, maxWidth: style.maxWidth }
-      }),
-    ).toEqual({ minWidth: '0px', maxWidth: '130px' })
-    if (!before || !(await link.boundingBox())) throw new Error('作者链接不可见')
+    expect((await authorView()).busy).toBe('false')
+
+    await select(/^香草披风/)
+    await authors.waitFor(2)
+    const pending = await authorView()
+    expect(pending).toMatchObject({
+      name: '作者甲',
+      platform: 'B 站',
+      href: 'https://space.bilibili.com/373100342',
+      busy: 'true',
+      spinner: false,
+      retry: false,
+    })
+    expect(pending.text).not.toMatch(/查看作者主页|作者资料/)
+
+    await authors.release('170651403')
+    await page.waitForFunction(
+      () => document.querySelector('[data-name=author-name]')?.textContent === '作者乙',
+    )
+    expect(await authorView()).toMatchObject({
+      name: '作者乙',
+      platform: 'B 站',
+      href: 'https://space.bilibili.com/170651403',
+      busy: 'false',
+      spinner: false,
+    })
+
+    await select(/^15周年披风/)
+    await page.waitForFunction(() =>
+      document
+        .querySelector('[data-name=shawl-author]')
+        ?.getAttribute('href')
+        ?.endsWith('/373100342'),
+    )
+    expect((await authorView()).name).toBe('作者甲')
+    expect(authors.requests).toEqual(['373100342', '170651403'])
+
+    await select(/^香草披风/)
+    await page.waitForFunction(() =>
+      document
+        .querySelector('[data-name=shawl-author]')
+        ?.getAttribute('href')
+        ?.endsWith('/170651403'),
+    )
+    expect((await authorView()).name).toBe('作者乙')
+    expect(authors.requests).toEqual(['373100342', '170651403'])
+  })
+
+  it('同一作者切款复用进行中的请求和已完成资料', async () => {
+    const authors = holdAuthorRoutes({
+      '373100342': '作者甲',
+      '170651403': '作者乙',
+    })
+    await select(/^15周年披风/)
+    await authors.waitFor(1)
+    await authors.release('373100342')
+    await page.waitForFunction(
+      () => document.querySelector('[data-name=author-name]')?.textContent === '作者甲',
+    )
+
+    await select('长款')
+    await authors.waitFor(2)
+    expect(await authorView()).toMatchObject({ name: '作者甲', busy: 'true' })
+    expect(authors.requests).toEqual(['373100342', '170651403'])
+
+    await select('外套')
+    expect(await authorView()).toMatchObject({ name: '作者甲', busy: 'true' })
+    expect(authors.requests).toEqual(['373100342', '170651403'])
+
+    await authors.release('170651403')
+    await page.waitForFunction(
+      () => document.querySelector('[data-name=author-name]')?.textContent === '作者乙',
+    )
+    expect(await authorView()).toMatchObject({ name: '作者乙', busy: 'false', spinner: false })
+    expect(authors.requests).toEqual(['373100342', '170651403'])
+
+    await select('长款')
+    expect(await authorView()).toMatchObject({
+      name: '作者乙',
+      href: 'https://space.bilibili.com/170651403',
+      busy: 'false',
+    })
+    expect(authors.requests).toEqual(['373100342', '170651403'])
+  })
+
+  it('快速切回已缓存作者时忽略迟到资料，并把已完成资料留在缓存', async () => {
+    const authors = holdAuthorRoutes({
+      '373100342': '作者甲',
+      '170651403': '作者乙',
+    })
+    await select('白边款')
+    await authors.waitFor(1)
+    await authors.release('373100342')
+    await page.waitForFunction(
+      () => document.querySelector('[data-name=author-name]')?.textContent === '作者甲',
+    )
+
+    await select(/^香草披风/)
+    await authors.waitFor(2)
+    expect((await authorView()).name).toBe('作者甲')
+
+    await select(/^MCC披风/)
+    await page.waitForFunction(
+      () =>
+        document
+          .querySelector('[data-name=shawl-author]')
+          ?.getAttribute('href')
+          ?.endsWith('/373100342') &&
+        document.querySelector('[data-name=shawl-author]')?.getAttribute('aria-busy') === 'false',
+    )
+    expect((await authorView()).name).toBe('作者甲')
+
+    await authors.release('170651403')
+    expect(await authorView()).toMatchObject({
+      name: '作者甲',
+      href: 'https://space.bilibili.com/373100342',
+      busy: 'false',
+    })
+    expect(authors.requests).toEqual(['373100342', '170651403'])
+
+    await select(/^香草披风/)
+    await page.waitForFunction(
+      () => document.querySelector('[data-name=author-name]')?.textContent === '作者乙',
+    )
+    expect(authors.requests).toEqual(['373100342', '170651403'])
+  })
+
+  it('作者资料失败后保留主页链接，可手动重试，同作者切款也会自动重试', async () => {
+    const names: Record<string, string> = {
+      '373100342': '作者甲',
+      '170651403': '作者乙',
+      '1752638200': '作者丙',
+    }
+    const attempts = new Map<string, number>()
+    const failedOnce = new Set(['170651403', '1752638200'])
+    await page.route('https://atelier.test/api/author*', (route) => {
+      const uid = new URL(route.request().url()).searchParams.get('uid') ?? ''
+      const attempt = (attempts.get(uid) ?? 0) + 1
+      attempts.set(uid, attempt)
+      if (failedOnce.has(uid) && attempt === 1) {
+        return route.fulfill({ status: 502, json: { error: 'upstream_failed' } })
+      }
+      return route.fulfill({
+        json: {
+          name: names[uid] ?? '作者',
+          avatar: `https://i0.hdslb.com/bfs/face/${uid}.jpg`,
+        },
+      })
+    })
+    const retry = page.getByRole('button', { name: '重试加载作者资料' })
+
+    await select(/^15周年披风/)
+    await select('长款')
+    await retry.waitFor()
+    const failed = await authorView()
+    expect(failed).toMatchObject({
+      name: '',
+      platform: 'B 站',
+      href: 'https://space.bilibili.com/170651403',
+      busy: 'false',
+      retry: true,
+    })
+    expect(failed.text).not.toMatch(/查看作者主页|作者资料/)
+    expect(attempts.get('170651403')).toBe(1)
+
+    await select('外套')
+    await page.waitForFunction(
+      () => document.querySelector('[data-name=author-name]')?.textContent === '作者乙',
+    )
+    expect(attempts.get('170651403')).toBe(2)
+    expect(await retry.count()).toBe(0)
+    expect(await authorView()).toMatchObject({ busy: 'false', retry: false })
+
+    await select(/^樱花披风/)
+    await retry.waitFor()
+    expect(await authorView()).toMatchObject({
+      name: '',
+      platform: 'B 站',
+      href: 'https://space.bilibili.com/1752638200',
+      busy: 'false',
+      retry: true,
+    })
+    expect(attempts.get('1752638200')).toBe(1)
+
+    await retry.click()
+    await page.waitForFunction(
+      () => document.querySelector('[data-name=author-name]')?.textContent === '作者丙',
+    )
+    expect(attempts.get('1752638200')).toBe(2)
+    expect(await retry.count()).toBe(0)
+    expect(await authorView()).toMatchObject({ name: '作者丙', busy: 'false' })
+  })
+
+  it('首屏作者资料就绪前不闪现占位文案，加载完成后直接显示昵称', async () => {
+    const authors = holdAuthorRoutes({ '1752638200': '作者甲' })
+    await page.reload()
+    await page.locator('[data-name=shawl-author][aria-busy=true]').waitFor()
+    await authors.waitFor(1)
+    const pending = await authorView()
+    expect(pending).toMatchObject({
+      name: '',
+      platform: 'B 站',
+      href: 'https://space.bilibili.com/1752638200',
+      busy: 'true',
+    })
+    expect(pending.text).not.toMatch(/查看作者主页|作者资料/)
+    expect(await page.locator('[data-name=author-name]').count()).toBe(0)
+
+    await authors.release('1752638200')
+    await page.waitForFunction(
+      () => document.querySelector('[data-name=author-name]')?.textContent === '作者甲',
+    )
+    expect(await authorView()).toMatchObject({
+      name: '作者甲',
+      platform: 'B 站',
+      busy: 'false',
+      spinner: false,
+    })
   })
 
   it('首屏准备试穿台和素材载入提示共用 300 毫秒延迟', async () => {

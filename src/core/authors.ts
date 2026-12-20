@@ -34,7 +34,7 @@ export function parseAuthorProfile(uid: AuthorUid, data: unknown) {
   return { name: name.trim(), avatar: `https://${path}` }
 }
 
-type AuthorProfile = NonNullable<ReturnType<typeof parseAuthorProfile>>
+export type AuthorProfile = NonNullable<ReturnType<typeof parseAuthorProfile>>
 
 export type AuthorState =
   | { kind: 'external'; uid: null }

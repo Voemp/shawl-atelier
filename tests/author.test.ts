@@ -8,8 +8,10 @@ import {
   authorCredit,
   parseAuthorProfile,
   selectAuthorState,
+  type AuthorProfile,
   type AuthorState,
 } from '../src/core/authors.ts'
+import { createAuthorProfileLoader, type AuthorProfileFetcher } from '../src/lib/author-profile.ts'
 
 // 客户端只访问本机临时端口，服务端的 fetch 始终由测试替代。
 const localFetch = globalThis.fetch
@@ -20,6 +22,20 @@ const card = { mid: uid, name: 'Test', face }
 const profile = { name: card.name, avatar: face }
 const success = { kind: 'success', uid, profile } satisfies AuthorState
 let endpoint: string
+
+function deferredProfile() {
+  let resolve: ((value: AuthorProfile | null) => void) | undefined
+  const promise = new Promise<AuthorProfile | null>((settle) => {
+    resolve = settle
+  })
+  return {
+    promise,
+    resolve(value: AuthorProfile | null) {
+      if (!resolve) throw new Error('Profile request is not ready')
+      resolve(value)
+    },
+  }
+}
 
 beforeAll(async () => {
   const server = createServer((req, res) => {
@@ -70,6 +86,75 @@ it('drops old data when switching back before the next author responds', () => {
   const external = selectAuthorState(null, success)
   expect(external).toEqual({ kind: 'external', uid: null })
   expect(selectAuthorState(uid, external)).toEqual({ kind: 'loading', uid })
+})
+
+it('shares an in-flight request and reuses the cached profile for the same author', async () => {
+  const pending = deferredProfile()
+  const fetchProfile = vi.fn<AuthorProfileFetcher>(() => pending.promise)
+  const loader = createAuthorProfileLoader(fetchProfile)
+
+  expect(loader.peek(uid)).toBeUndefined()
+  const first = loader.load(uid)
+  const second = loader.load(uid)
+  expect(second).toBe(first)
+  expect(fetchProfile).toHaveBeenCalledExactlyOnceWith(uid)
+
+  pending.resolve(profile)
+  expect(await first).toEqual(profile)
+  expect(await second).toEqual(profile)
+  expect(loader.peek(uid)).toEqual(profile)
+  expect(await loader.load(uid)).toEqual(profile)
+  expect(fetchProfile).toHaveBeenCalledTimes(1)
+})
+
+it('does not cache failures and allows a later retry for the same author', async () => {
+  const failed = deferredProfile()
+  const fetchProfile = vi
+    .fn<AuthorProfileFetcher>()
+    .mockImplementationOnce(() => failed.promise)
+    .mockResolvedValueOnce(profile)
+  const loader = createAuthorProfileLoader(fetchProfile)
+
+  const first = loader.load(uid)
+  const concurrent = loader.load(uid)
+  expect(concurrent).toBe(first)
+  failed.resolve(null)
+  expect(await first).toBeNull()
+  expect(await concurrent).toBeNull()
+  expect(loader.peek(uid)).toBeUndefined()
+
+  expect(await loader.load(uid)).toEqual(profile)
+  expect(await loader.load(uid)).toEqual(profile)
+  expect(fetchProfile).toHaveBeenCalledTimes(2)
+})
+
+it('turns a rejected profile request into a retryable failure', async () => {
+  const fetchProfile = vi
+    .fn<AuthorProfileFetcher>()
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(profile)
+  const loader = createAuthorProfileLoader(fetchProfile)
+
+  expect(await loader.load(uid)).toBeNull()
+  expect(loader.peek(uid)).toBeUndefined()
+  expect(await loader.load(uid)).toEqual(profile)
+  expect(await loader.load(uid)).toEqual(profile)
+  expect(fetchProfile).toHaveBeenCalledTimes(2)
+})
+
+it('clears a synchronously throwing request so the author can be retried', async () => {
+  const fetchProfile = vi
+    .fn<AuthorProfileFetcher>()
+    .mockImplementationOnce(() => {
+      throw new Error('sync failure')
+    })
+    .mockResolvedValueOnce(profile)
+  const loader = createAuthorProfileLoader(fetchProfile)
+
+  expect(await loader.load(uid)).toBeNull()
+  expect(loader.peek(uid)).toBeUndefined()
+  expect(await loader.load(uid)).toEqual(profile)
+  expect(fetchProfile).toHaveBeenCalledTimes(2)
 })
 
 it.each([
