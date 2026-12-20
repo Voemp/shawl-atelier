@@ -37,7 +37,7 @@ pnpm dev
 
 打开终端显示的本地地址，默认是 `http://localhost:5173/`。提交前运行 `pnpm verify`，检查代码、类型和格式，构建网站并运行测试。运行 `pnpm preview` 可以预览构建结果。
 
-单独运行 `pnpm test` 也会先构建网站，确保测试使用最新代码。检测到本机的 Chrome 或 Chromium 时，Vitest 会离线打开构建产物，检查控件的交互和动效。浏览器安装在其他位置时，可将环境变量 `CHROME_PATH` 设为可执行文件的完整路径。未检测到浏览器时，只跳过这组测试。
+单独运行 `pnpm test` 也会先构建网站，确保测试使用最新代码。检测到本机的 Chrome 或 Chromium 时，Vitest 会离线打开构建产物，检查控件交互、贴图和导出。测试还会临时启动本机 Vite 服务，在开发模式下检查 Solid 响应式诊断和 UI SDK 控件操作。外部请求均由测试替代。浏览器安装在其他位置时，可将环境变量 `CHROME_PATH` 设为可执行文件的完整路径。未检测到浏览器时，只跳过浏览器测试。
 
 PNG 读写放在 `src/lib/png.ts`，使用浏览器原生的 `CompressionStream` 和 `DecompressionStream`，支持项目需要的低位深、透明色、行过滤和 Adam7 交错图片。像素处理始终在浏览器本地完成，测试覆盖正常图片、异常输入和交错图。
 

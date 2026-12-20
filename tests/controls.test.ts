@@ -1,21 +1,13 @@
 /// <reference lib="dom" />
 
-import { existsSync, readFileSync } from 'node:fs'
+import type { Browser, Locator, Page } from 'playwright-core'
+
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { chromium, type Browser, type Locator, type Page } from 'playwright-core'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { decodePngRaster, encodePngRaster } from '../src/lib/png'
-
-const chrome =
-  process.env.CHROME_PATH ??
-  [
-    chromium.executablePath(),
-    '/usr/bin/google-chrome',
-    '/usr/bin/chromium',
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-    join(process.env.ProgramFiles ?? 'C:/Program Files', 'Google/Chrome/Application/chrome.exe'),
-  ].find(existsSync)
+import { chrome, createTestPage, launchBrowser } from './browser'
 
 function delayFetch() {
   const load = window.fetch
@@ -77,11 +69,7 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
   let page: Page
 
   beforeAll(async () => {
-    if (!chrome) return
-    browser = await chromium.launch({
-      executablePath: chrome,
-      args: ['--enable-unsafe-swiftshader'],
-    })
+    browser = await launchBrowser()
   })
 
   afterAll(async () => {
@@ -89,31 +77,7 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
   })
 
   beforeEach(async () => {
-    page = await browser.newPage({
-      viewport: { width: 1440, height: 900 },
-      offline: true,
-      reducedMotion: 'no-preference',
-    })
-    const cape = await encodePngRaster({
-      width: 64,
-      height: 32,
-      data: new Uint8ClampedArray(64 * 32 * 4),
-    })
-    await page.route('**/*', (route) => {
-      const { origin, pathname } = new URL(route.request().url())
-      if (origin === 'https://textures.minecraft.net') {
-        return route.fulfill({
-          contentType: 'image/png',
-          body: Buffer.from(cape),
-          headers: { 'Access-Control-Allow-Origin': '*' },
-        })
-      }
-      if (origin !== 'https://atelier.test') return route.abort()
-      if (pathname === '/api/author') return route.fulfill({ json: {} })
-      if (pathname.startsWith('/_vercel/'))
-        return route.fulfill({ body: '', contentType: 'text/javascript' })
-      return route.fulfill({ path: join('dist', pathname === '/' ? 'index.html' : pathname) })
-    })
+    page = await createTestPage(browser)
     await page.goto('https://atelier.test')
     await page.getByRole('button', { name: '下载皮肤 PNG' }).waitFor()
     await page.evaluate(async () => {

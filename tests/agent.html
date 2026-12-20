@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>披肩铺控件测试</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module">
+      import { createAgent } from '@ui-sdk/solid/agent'
+
+      window.__UI_SDK_STRICT__ = true
+      window.atelierTestAgent = createAgent()
+      await import('/src/main.tsx')
+    </script>
+  </body>
+</html>
