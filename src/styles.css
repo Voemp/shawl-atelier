@@ -137,7 +137,8 @@
     visibility: hidden;
   }
 
-  .choice-indicator[data-activation-direction='none'] {
+  .choice-indicator[data-activation-direction='none'],
+  [data-resizing] .choice-indicator {
     transition-property: scale;
   }
 

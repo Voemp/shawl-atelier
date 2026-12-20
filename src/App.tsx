@@ -51,6 +51,7 @@ function StagePlaceholder(props: { hasError: boolean }) {
 export default function App() {
   const narrow = window.matchMedia('(width < 720px)')
   const [phone, setPhone] = createSignal(narrow.matches)
+  const [resizing, setResizing] = createSignal(false)
   const workspace = createWorkspace()
   const { slots, previewVersion, stemEdit, editStem, changeVersion } = workspace
   const [model, setModel] = createSignal<PlayerModel>('default')
@@ -124,11 +125,23 @@ export default function App() {
   }
 
   onSettled(() => {
+    let frame = 0
+    const alignChoices = () => {
+      setResizing(true)
+      cancelAnimationFrame(frame)
+      // 保留一帧给控件的 ResizeObserver 重新定位，避免把换行和改宽当成切换。
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => setResizing(false))
+      })
+    }
     const updateLayout = () => setPhone(narrow.matches)
+    window.addEventListener('resize', alignChoices)
     narrow.addEventListener('change', updateLayout)
     load({ kind: 'builtin', preset: BUILTIN_SKIN })
     load({ kind: 'builtin', preset: DEFAULT_SHAWL })
     return () => {
+      window.removeEventListener('resize', alignChoices)
+      cancelAnimationFrame(frame)
       narrow.removeEventListener('change', updateLayout)
       workspace.dispose()
       download.dispose()
@@ -189,7 +202,10 @@ export default function App() {
   )
 
   return (
-    <div class="mx-auto flex min-h-screen w-full max-w-[1520px] flex-col px-7 max-[1260px]:px-[22px] stacked:max-w-[980px] max-[720px]:px-3.5">
+    <div
+      data-resizing={resizing() ? '' : undefined}
+      class="mx-auto flex min-h-screen w-full max-w-[1520px] flex-col px-7 max-[1260px]:px-[22px] stacked:max-w-[980px] max-[720px]:px-3.5"
+    >
       <SiteHeader canReset={!isExamplePair()} onReset={resetExamples} />
 
       <main class="grid flex-1 grid-cols-[356px_minmax(0,1fr)] items-start gap-x-[18px] gap-y-4 max-[1260px]:grid-cols-[326px_minmax(0,1fr)] max-[1120px]:grid-cols-[302px_minmax(0,1fr)] max-[1260px]:gap-x-4 max-[1260px]:gap-y-3.5 stacked:grid-cols-1 max-[720px]:gap-3">

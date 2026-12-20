@@ -145,6 +145,30 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
     expect(await geometry()).toEqual(before)
   })
 
+  it('窗口改变尺寸时选中块直接对齐，下一次手动切换仍能滑动', async () => {
+    await choose('选择要检视的图层', '改动')
+    const shifts = await page.evaluateHandle(() => {
+      const events: string[] = []
+      document.addEventListener('transitionrun', (event) => {
+        if (event.target instanceof Element && event.target.matches('.choice-indicator')) {
+          events.push(event.propertyName)
+        }
+      })
+      return events
+    })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    )
+    await settled(page.getByRole('tablist'))
+    expect(await shifts.jsonValue()).toEqual([])
+    await shifts.dispose()
+    await choose('选择要检视的图层', '成品')
+  })
+
   it('减少动态效果时键盘切换直接就位，自由旋转时取消视角选中', async () => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.getByRole('radio', { name: '披风', exact: true }).press('ArrowRight')
