@@ -48,5 +48,6 @@ it('无法取得 2D 上下文时仍能独立导出原始像素', async () => {
   const image = { width: 1, height: 1, data: new Uint8ClampedArray([44, 55, 66, 0]) }
   expect(() => rasterToCanvas(image)).toThrow('无法创建 2D 画布')
   const blob = await rasterToPngBlob(image)
+  expect(blob.type).toBe('image/png')
   expect(await decodePngRaster(new Uint8Array(await blob.arrayBuffer()))).toEqual(image)
 })

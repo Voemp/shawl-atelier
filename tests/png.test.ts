@@ -112,6 +112,19 @@ function packedAdam7({ depth, colorType, size = 64 }: Adam7Fixture) {
 }
 
 describe('PNG 像素格式', () => {
+  it.each([ArrayBuffer, SharedArrayBuffer])(
+    '正确读取带偏移的 %s 视图且不改写输入',
+    async (BufferType) => {
+      const bytes = readFileSync(new URL('../src/assets/shawls/SakuraCape.png', import.meta.url))
+      const padded = new Uint8Array(new BufferType(bytes.length + 8))
+      padded.set(bytes, 3)
+      const input = padded.subarray(3, 3 + bytes.length)
+      const result = await decodePngRaster(input)
+      expect(result).toEqual(await decodePngRaster(bytes))
+      expect(Buffer.from(input)).toEqual(bytes)
+    },
+  )
+
   it('保留附带建议调色板的 RGBA 樱花披肩的所有像素', async () => {
     const source = await decodePngRaster(
       readFileSync(new URL('../src/assets/shawls/SakuraCape.png', import.meta.url)),

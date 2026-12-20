@@ -223,7 +223,7 @@ function getLayouts(png: ParsedPng): readonly ScanlineLayout[] {
 }
 
 async function inflate(parts: readonly Uint8Array[], expectedLength: number): Promise<Uint8Array> {
-  const stream = new Blob(parts.map(toArrayBuffer))
+  const stream = new Blob(parts.map(blobPart))
     .stream()
     .pipeThrough(new DecompressionStream('deflate'))
   const output = new Uint8Array(expectedLength)
@@ -295,14 +295,14 @@ function decodePixels(
   let offset = 0
 
   for (const layout of layouts) {
-    let previous = new Uint8Array(layout.rowLength)
+    let previous: Uint8Array = new Uint8Array(layout.rowLength)
     for (let rowIndex = 0; rowIndex < layout.rows; rowIndex += 1) {
       const filter = raw[offset]
       offset += 1
       const row = raw.subarray(offset, offset + layout.rowLength)
       offset += layout.rowLength
       restoreFilter(row, previous, bytesPerPixel, filter)
-      previous = new Uint8Array(row)
+      previous = row
 
       const start = ((layout.y + rowIndex * layout.dy) * png.width + layout.x) * 4
       if (png.colorType === 6 && png.depth === 8 && layout.dx === 1) {
@@ -373,7 +373,7 @@ export async function decodePngRaster(bytes: Uint8Array): Promise<RasterImage> {
   }
 }
 
-function createChunk(type: string, data: Uint8Array): Uint8Array {
+function createChunk(type: string, data: Uint8Array): Uint8Array<ArrayBuffer> {
   const output = new Uint8Array(data.length + 12)
   const outputView = viewOf(output)
   outputView.setUint32(0, data.length)
@@ -383,13 +383,14 @@ function createChunk(type: string, data: Uint8Array): Uint8Array {
   return output
 }
 
-function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
-  const copy = new Uint8Array(bytes.byteLength)
-  copy.set(bytes)
-  return copy.buffer
+function blobPart(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
+  // Blob 会复制传入的视图，但不能直接接收共享缓冲区。
+  return bytes.buffer instanceof ArrayBuffer
+    ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+    : new Uint8Array(bytes)
 }
 
-export async function encodePngRaster(image: RasterImage): Promise<Uint8Array<ArrayBuffer>> {
+export async function encodePngBlob(image: RasterImage): Promise<Blob> {
   failIf(
     !Number.isInteger(image.width) ||
       !Number.isInteger(image.height) ||
@@ -413,15 +414,22 @@ export async function encodePngRaster(image: RasterImage): Promise<Uint8Array<Ar
   }
   const compressed = new Uint8Array(
     await new Response(
-      new Blob([toArrayBuffer(rows)]).stream().pipeThrough(new CompressionStream('deflate')),
+      new Blob([rows]).stream().pipeThrough(new CompressionStream('deflate')),
     ).arrayBuffer(),
   )
 
-  const output = new Blob([
-    toArrayBuffer(PNG_SIGNATURE),
-    toArrayBuffer(createChunk('IHDR', header)),
-    toArrayBuffer(createChunk('IDAT', compressed)),
-    toArrayBuffer(createChunk('IEND', new Uint8Array())),
-  ])
-  return new Uint8Array(await output.arrayBuffer())
+  return new Blob(
+    [
+      PNG_SIGNATURE,
+      createChunk('IHDR', header),
+      createChunk('IDAT', compressed),
+      createChunk('IEND', new Uint8Array()),
+    ],
+    { type: 'image/png' },
+  )
+}
+
+export async function encodePngRaster(image: RasterImage): Promise<Uint8Array<ArrayBuffer>> {
+  const blob = await encodePngBlob(image)
+  return new Uint8Array(await blob.arrayBuffer())
 }

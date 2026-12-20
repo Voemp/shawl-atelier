@@ -1,6 +1,6 @@
 import type { RasterImage } from '../core/raster'
 
-import { encodePngRaster } from './png'
+export { encodePngBlob as rasterToPngBlob } from './png'
 
 export function rasterToCanvas(
   image: RasterImage,
@@ -18,11 +18,6 @@ export function rasterToCanvas(
       : new Uint8ClampedArray(data)
   context.putImageData(new ImageData(pixels, image.width, image.height), 0, 0)
   return canvas
-}
-
-export async function rasterToPngBlob(image: RasterImage): Promise<Blob> {
-  const bytes = await encodePngRaster(image)
-  return new Blob([new Uint8Array(bytes)], { type: 'image/png' })
 }
 
 export function downloadBlob(blob: Blob, fileName: string): void {
