@@ -868,12 +868,27 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
     await page.locator('[data-name=asset-cape]').getByText('花瓣款 · 粗壮适配').waitFor()
     expect(await page.evaluate(readAssetFetches)).toBe(1)
 
+    const busy = await page
+      .locator('section[aria-labelledby=export-title] button')
+      .evaluateHandle((button) => {
+        const changes: string[] = []
+        const observer = new MutationObserver((records) => {
+          for (const record of records) {
+            if (record.oldValue === 'true' || button.getAttribute('aria-busy') === 'true')
+              changes.push('busy')
+          }
+        })
+        observer.observe(button, { attributeFilter: ['aria-busy'], attributeOldValue: true })
+        return changes
+      })
     await page.evaluate(clearAssetFetches)
     await select('系带款')
     await page.locator('[data-name=asset-cape]').getByText('系带款 · 粗壮版').waitFor()
     await select('花瓣款')
     await page.locator('[data-name=asset-cape]').getByText('花瓣款 · 粗壮适配').waitFor()
     expect(await page.evaluate(readAssetFetches)).toBe(0)
+    expect(await busy.jsonValue()).toEqual([])
+    await busy.dispose()
 
     await page.evaluate(clearAssetFetches)
     await select(/^香草披风/)

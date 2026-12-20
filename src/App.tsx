@@ -62,8 +62,10 @@ export default function App() {
   const [feedback, setFeedback] = createSignal<DownloadFeedback>({ kind: 'idle' })
   const download = createDownloadFeedback(setFeedback)
 
-  const skinSlot = createMemo(() => selectModel(slots().skin, model()))
-  const capeSlot = createMemo(() => selectModel(slots().cape, model()))
+  const skinSource = createMemo(() => slots().skin)
+  const capeSource = createMemo(() => slots().cape)
+  const skinSlot = createMemo(() => selectModel(skinSource(), model()))
+  const capeSlot = createMemo(() => selectModel(capeSource(), model()))
   const skinAsset = createMemo(() => skinSlot().asset)
   const capeAsset = createMemo(() => capeSlot().asset)
   const group = createMemo(() => {

@@ -38,7 +38,7 @@ export type BuiltinSource = ModelSources & {
   readonly armLayout?: ArmLayout
 }
 
-export type BuiltinLoader = (preset: BuiltinSource) => Promise<BuiltinResult>
+export type BuiltinLoader = (preset: BuiltinSource) => BuiltinResult | Promise<BuiltinResult>
 
 export async function parseAssetBytes(
   kind: AssetKind,
@@ -134,7 +134,7 @@ function builtinKey(preset: BuiltinSource) {
 // 一次页面使用中，每个内置文件只请求和解码一次；临时失败不进入缓存，可以重试。
 export function createBuiltinLoader(loadAsset: AssetLoader = fetchAsset): BuiltinLoader {
   const assets = new Map<string, Promise<AssetParseResult>>()
-  const results = new Map<string, Promise<BuiltinResult>>()
+  const results = new Map<string, ReturnType<BuiltinLoader>>()
 
   const readAsset = (kind: AssetKind, url: string): Promise<AssetParseResult> => {
     const key = `${kind}\0${url}`
@@ -159,7 +159,8 @@ export function createBuiltinLoader(loadAsset: AssetLoader = fetchAsset): Builti
     const cached = results.get(key)
     if (cached) return cached
     const request = resolveBuiltin(preset, readAsset).then((result) => {
-      if (!result.ok || result.adapted !== expectedAdaptation(preset)) results.delete(key)
+      if (result.ok && result.adapted === expectedAdaptation(preset)) results.set(key, result)
+      else results.delete(key)
       return result
     })
     results.set(key, request)

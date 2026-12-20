@@ -32,10 +32,8 @@ export type LoadResult =
   | { readonly ok: true; readonly assets: ModelAssets }
   | { readonly ok: false; readonly error: AssetProblem }
 
-function builtinAssets(
-  preset: BuiltinPreset,
-  result: Extract<BuiltinResult, { ok: true }>,
-): ModelAssets {
+function builtinAssets(preset: BuiltinPreset, result: BuiltinResult): LoadResult {
+  if (!result.ok) return result
   const variant = (model: PlayerModel): Asset => ({
     kind: 'builtin',
     preset,
@@ -44,20 +42,21 @@ function builtinAssets(
     label: preset.name,
     fileName: preset.id + (model === 'slim' ? '.slim.png' : '.png'),
   })
-  return { default: variant('default'), slim: variant('slim') }
+  return { ok: true, assets: { default: variant('default'), slim: variant('slim') } }
 }
 
-export async function loadAssets(
+export function loadAssets(
   source: AssetSource,
   loadBuiltin: BuiltinLoader = fetchBuiltin,
-): Promise<LoadResult> {
-  if (source.kind === 'builtin') {
-    const result = await loadBuiltin(source.preset)
-    if (!result.ok) return result
-    return { ok: true, assets: builtinAssets(source.preset, result) }
-  }
+): LoadResult | Promise<LoadResult> {
+  if (source.kind === 'upload') return loadUpload(source.target, source.file)
+  const result = loadBuiltin(source.preset)
+  return result instanceof Promise
+    ? result.then((data) => builtinAssets(source.preset, data))
+    : builtinAssets(source.preset, result)
+}
 
-  const { target, file } = source
+async function loadUpload(target: AssetKind, file: File): Promise<LoadResult> {
   const result = await parseAssetFile(target, file)
   if (!result.ok) return result
   // 自定义 PNG 始终沿用原图，切换模型只改变试穿时的手臂宽度。
@@ -76,7 +75,22 @@ export type SlotState<T = Asset> =
   | { readonly kind: 'ready'; readonly asset: T }
   | { readonly kind: 'failed'; readonly asset: T | null; readonly error: AssetProblem }
 
-type WorkspaceSlots = Readonly<Record<AssetKind, SlotState<ModelAssets>>>
+type WorkspaceSlot = SlotState<ModelAssets>
+type WorkspaceSlots = Readonly<Record<AssetKind, WorkspaceSlot>>
+
+function readySlot(current: WorkspaceSlot, next: ModelAssets): WorkspaceSlot {
+  const { asset } = current
+  // 取消慢请求或恢复示例时保留对象标识，避免相同图层再次合成并上传到 GPU。
+  if (
+    asset &&
+    asset.default.preset === next.default.preset &&
+    asset.default.image === next.default.image &&
+    asset.slim.image === next.slim.image
+  ) {
+    return current.kind === 'ready' ? current : { kind: 'ready', asset }
+  }
+  return { kind: 'ready', asset: next }
+}
 
 export function selectModel(slot: SlotState<ModelAssets>, model: PlayerModel): SlotState {
   if (slot.kind === 'ready') return { kind: 'ready', asset: slot.asset[model] }
@@ -132,11 +146,11 @@ export function createWorkspace() {
     setPreviewVersion(version)
   }
 
-  function updateSlot(
-    kind: AssetKind,
-    next: (asset: ModelAssets | null) => SlotState<ModelAssets>,
-  ) {
-    setSlots((previous) => ({ ...previous, [kind]: next(previous[kind].asset) }))
+  function updateSlot(kind: AssetKind, next: (current: WorkspaceSlot) => WorkspaceSlot) {
+    setSlots((previous) => {
+      const slot = next(previous[kind])
+      return slot === previous[kind] ? previous : { ...previous, [kind]: slot }
+    })
   }
 
   async function load(source: AssetSource) {
@@ -145,15 +159,17 @@ export function createWorkspace() {
     const request = ++requests[kind]
     const stemBefore = stemRevision
     const versionBefore = versionRevision
-    updateSlot(kind, (asset) => ({ kind: 'loading', asset, requested }))
-
-    const result = await loadAssets(source, loadBuiltin)
+    let result = loadAssets(source, loadBuiltin)
+    if (result instanceof Promise) {
+      updateSlot(kind, ({ asset }) => ({ kind: 'loading', asset, requested }))
+      result = await result
+    }
     if (request !== requests[kind]) return
     if (!result.ok) {
-      updateSlot(kind, (asset) => ({ kind: 'failed', asset, error: result.error }))
+      updateSlot(kind, ({ asset }) => ({ kind: 'failed', asset, error: result.error }))
       return
     }
-    updateSlot(kind, () => ({ kind: 'ready', asset: result.assets }))
+    updateSlot(kind, (current) => readySlot(current, result.assets))
     // 只重置这次请求开始后用户没有改过的选择。
     if (versionRevision === versionBefore) setPreviewVersion('result')
     if (stemRevision === stemBefore) setStemEdit(null)

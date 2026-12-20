@@ -149,6 +149,44 @@ describe('workspace requests', () => {
     expect(cape().asset?.preset).toBe(petals)
   })
 
+  it('命中缓存时一次更新切换款式和下载名，不产生加载状态', async () => {
+    const { workspace, choose, cape } = setup()
+    await choose()
+    await choose(CAPE_GROUPS[0].styles[0])
+    workspace.changeVersion('skin')
+    workspace.editStem('手动名')
+    flush()
+    const changed = choose()
+    expect(cape().kind).toBe('ready')
+    expect(cape().asset?.preset).toBe(DEFAULT_SHAWL)
+    expect(workspace.previewVersion()).toBe('result')
+    expect(workspace.stemEdit()).toBeNull()
+    workspace.editStem('缓存命中后修改')
+    await changed
+    flush()
+    expect(workspace.stemEdit()).toBe('缓存命中后修改')
+  })
+
+  it('重选当前款或取消慢请求时保留同一份贴图对象', async () => {
+    const { workspace, fetchImage, choose, cape } = setup()
+    await choose()
+    const asset = cape().asset
+    const before = workspace.slots().cape
+    await choose()
+    flush()
+    expect(workspace.slots().cape).toBe(before)
+    const slow = delayedResponse()
+    fetchImage.mockReturnValueOnce(slow.pending)
+    const loading = choose(CAPE_GROUPS[0].styles[0])
+    expect(cape().kind).toBe('loading')
+    const restored = choose()
+    expect(cape().kind).toBe('ready')
+    expect(cape().asset).toBe(asset)
+    slow.respond()
+    await Promise.all([loading, restored])
+    expect(cape().asset).toBe(asset)
+  })
+
   it('respects edits made while both slots are loading independently', async () => {
     const { workspace, fetchImage, choose, cape } = setup()
     const slow = delayedResponse()
