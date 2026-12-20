@@ -30,7 +30,7 @@ export function SiteHeader(props: SiteHeaderProps) {
           disabled={!props.canReset}
           title={props.canReset ? '回到示例皮肤与樱花披肩' : '当前已是示例搭配'}
           onClick={() => props.onReset()}
-          class="h-8 rounded-full bg-transparent px-2.5 text-[12.5px] font-semibold whitespace-nowrap text-ink-soft transition-colors duration-200 hover:bg-ink/5 hover:text-ink disabled:cursor-default disabled:opacity-[0.38] data-[disabled]:cursor-default data-[disabled]:opacity-[0.38] max-[840px]:h-11 max-[720px]:px-2 max-[720px]:text-xs"
+          class="motion-interactive motion-press h-8 rounded-full bg-transparent px-2.5 text-[12.5px] font-semibold whitespace-nowrap text-ink-soft enabled:hover:bg-ink/5 enabled:hover:text-ink disabled:cursor-default disabled:opacity-[0.38] data-[disabled]:cursor-default data-[disabled]:opacity-[0.38] max-[840px]:h-11 max-[720px]:px-2 max-[720px]:text-xs"
         >
           恢复示例
         </Button>

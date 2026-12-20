@@ -52,7 +52,8 @@
   --shadow-button-hover:
     0 18px 28px -16px rgba(36, 27, 34, 0.7), 0 1px 0 rgba(255, 255, 255, 0.14) inset;
 
-  --animate-card-in: card-in 180ms ease-out both;
+  --ease-ui: cubic-bezier(0.2, 0, 0, 1);
+  --animate-card-in: card-in 180ms var(--ease-ui) both;
 
   @keyframes card-in {
     from {
@@ -62,6 +63,36 @@
     to {
       opacity: 1;
       transform: translateY(0);
+    }
+  }
+}
+
+@layer components {
+  .motion-interactive {
+    transition-property:
+      color, background-color, border-color, text-decoration-color, box-shadow, opacity, translate,
+      scale, transform;
+    transition-duration: 160ms;
+    transition-timing-function: var(--ease-ui);
+  }
+
+  .motion-interactive:active {
+    transition-duration: 80ms;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .motion-press:active:not(:disabled, [data-disabled]) {
+      scale: var(--press-scale, 0.96);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .motion-lift:hover:not(:disabled, [data-disabled], :active) {
+        translate: 0 -1px;
+      }
+    }
+
+    .motion-lift:active:not(:disabled, [data-disabled]) {
+      scale: 0.995;
     }
   }
 }
@@ -161,7 +192,7 @@
       animation-duration: 0.01ms !important;
       animation-delay: 0s !important;
       animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
+      transition-duration: 0s !important;
     }
   }
 }

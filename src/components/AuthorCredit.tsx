@@ -74,7 +74,7 @@ export function AuthorCredit(props: { author: AuthorId; styleId: string }) {
             aria-label="重试加载作者资料"
             title="作者资料加载失败，点击重试"
             onClick={retry}
-            class="grid size-8 place-items-center rounded-full text-sakura-700 hover:bg-sakura-50 focus-visible:outline-2 focus-visible:outline-sakura-700"
+            class="motion-interactive motion-press grid size-8 place-items-center rounded-full text-sakura-700 hover:bg-sakura-50 focus-visible:outline-2 focus-visible:outline-sakura-700"
           >
             <IconRotateCcw />
           </Button>
@@ -96,7 +96,7 @@ export function AuthorCredit(props: { author: AuthorId; styleId: string }) {
         target="_blank"
         rel="noopener noreferrer"
         title={`在${credit().platform}查看作者主页`}
-        class="group ml-auto inline-flex min-h-8 min-w-0 items-center gap-[6px] rounded text-[13px] font-semibold text-ink-soft hover:text-sakura-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sakura-700"
+        class="group motion-interactive motion-press ml-auto inline-flex min-h-8 min-w-0 items-center gap-[6px] rounded text-[13px] font-semibold text-ink-soft hover:text-sakura-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sakura-700"
       >
         <Show when={profile()?.avatar} keyed>
           {(avatar) => (
@@ -113,7 +113,7 @@ export function AuthorCredit(props: { author: AuthorId; styleId: string }) {
         </Show>
         <span
           class={[
-            'underline decoration-current/30 underline-offset-4 group-hover:decoration-current',
+            'motion-interactive underline decoration-current/30 underline-offset-4 group-hover:decoration-current',
             uid() && 'truncate',
           ]}
         >

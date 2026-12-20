@@ -1,7 +1,7 @@
 import { wordmark } from '../brand'
 
 const linkClass =
-  'inline-flex min-h-6 items-center rounded-sm px-1 underline decoration-muted/40 underline-offset-4 hover:text-ink hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-sakura-700 max-[840px]:min-h-11'
+  'motion-interactive motion-press inline-flex min-h-6 items-center rounded-sm px-1 underline decoration-muted/40 underline-offset-4 hover:text-ink hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-sakura-700 max-[840px]:min-h-11'
 
 export function SiteFooter() {
   return (

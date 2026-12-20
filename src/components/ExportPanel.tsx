@@ -58,7 +58,7 @@ export function ExportPanel(props: ExportPanelProps) {
 
       <Field name="output-stem" class="mx-auto w-full max-w-[380px]">
         <FieldLabel class="sr-only">文件名</FieldLabel>
-        <InputGroup class="flex h-10 items-center rounded-[11px] border border-muted/75 bg-card-bright px-3 transition-[border-color,box-shadow] duration-200 focus-within:border-sakura-700 focus-within:shadow-[0_0_0_3px_rgba(228,98,178,0.14)] max-[840px]:h-11">
+        <InputGroup class="motion-interactive flex h-10 items-center rounded-[11px] border border-muted/75 bg-card-bright px-3 focus-within:border-sakura-700 focus-within:shadow-[0_0_0_3px_rgba(228,98,178,0.14)] max-[840px]:h-11">
           <Input
             id="output-stem"
             type="text"
@@ -119,27 +119,22 @@ export function ExportPanel(props: ExportPanelProps) {
         disabled={!props.ready}
         data-saved={saved() ? '' : undefined}
         onClick={() => props.onDownload()}
-        class="group flex h-12 w-full items-center justify-between gap-3 rounded-[13px] bg-ink pr-2.5 pl-[18px] text-[13.5px] font-semibold tracking-[0.02em] text-[#fffaf5] shadow-button transition-[transform,background-color,box-shadow,opacity] duration-200 hover:-translate-y-px hover:bg-[#35242f] hover:shadow-button-hover active:translate-y-0 active:scale-[0.995] disabled:cursor-default disabled:opacity-50 disabled:shadow-none disabled:hover:translate-y-0 data-[disabled]:cursor-default data-[disabled]:opacity-50 data-[disabled]:shadow-none data-[saved]:bg-[#2e5a48] data-[saved]:hover:bg-[#2e5a48] max-[840px]:mx-auto max-[840px]:max-w-[380px] max-[720px]:h-[46px]"
+        class="group motion-interactive motion-lift flex h-12 w-full items-center justify-between gap-3 rounded-[13px] bg-ink pr-2.5 pl-[18px] text-[13.5px] font-semibold tracking-[0.02em] text-[#fffaf5] shadow-button enabled:hover:bg-[#35242f] enabled:hover:shadow-button-hover disabled:cursor-default disabled:opacity-50 disabled:shadow-none data-[disabled]:cursor-default data-[disabled]:opacity-50 data-[disabled]:shadow-none data-[saved]:bg-[#2e5a48] data-[saved]:enabled:hover:bg-[#2e5a48] max-[840px]:mx-auto max-[840px]:max-w-[380px] max-[720px]:h-[46px]"
       >
         <span>{buttonLabel()}</span>
-        <Show
-          when={saved()}
-          fallback={
-            <span
-              class="grid size-[31px] flex-shrink-0 place-items-center rounded-[9px] bg-sakura-400 text-ink transition-[background-color,transform] duration-200 group-hover:translate-y-px group-hover:bg-sakura-300"
-              aria-hidden="true"
-            >
-              <IconDownload class="size-[17px]" />
-            </span>
-          }
+        <span
+          class={[
+            'motion-interactive grid size-[31px] flex-shrink-0 place-items-center rounded-[9px]',
+            saved()
+              ? 'bg-[#bfe3cb] text-[#1f4738]'
+              : 'bg-sakura-400 text-ink group-enabled:group-hover:bg-sakura-300',
+          ]}
+          aria-hidden="true"
         >
-          <span
-            class="grid size-[31px] flex-shrink-0 place-items-center rounded-[9px] bg-[#bfe3cb] text-[#1f4738]"
-            aria-hidden="true"
-          >
+          <Show when={saved()} fallback={<IconDownload class="size-[17px]" />}>
             <IconCheck class="size-[17px]" />
-          </span>
-        </Show>
+          </Show>
+        </span>
       </Button>
 
       <Show

@@ -97,7 +97,7 @@ export function AssetSlot(props: AssetSlotProps) {
       <div
         data-name="asset-dropzone"
         class={[
-          'relative rounded-[14px] border bg-card-bright transition-[border-color,box-shadow,background-color] duration-200',
+          'motion-interactive relative rounded-[14px] border bg-card-bright',
           'hover:border-ink/25 hover:shadow-slot-hover',
           slotError() ? 'border-[#be3758]/45 bg-[#fffafb]' : 'border-line',
           drop.isDragging()
@@ -111,7 +111,7 @@ export function AssetSlot(props: AssetSlotProps) {
       >
         <Button
           type="button"
-          class="group grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-[11px] gap-y-1.5 rounded-[inherit] bg-transparent p-2.5 text-left text-inherit focus-visible:outline-offset-[-3px] max-[1120px]:gap-x-2 max-[1120px]:px-2 max-[720px]:py-2 @max-[16rem]:grid-cols-[auto_minmax(0,1fr)] @max-[12rem]:px-1.5 short-desktop:py-2"
+          class="group motion-interactive motion-press grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-[11px] gap-y-1.5 rounded-[inherit] bg-transparent p-2.5 text-left text-inherit [--press-scale:0.99] focus-visible:outline-offset-[-3px] max-[1120px]:gap-x-2 max-[1120px]:px-2 max-[720px]:py-2 @max-[16rem]:grid-cols-[auto_minmax(0,1fr)] @max-[12rem]:px-1.5 short-desktop:py-2"
           aria-label={
             props.kind === 'cape' && props.slot.asset?.kind === 'builtin'
               ? '上传自定义披肩图层 PNG'
@@ -135,7 +135,7 @@ export function AssetSlot(props: AssetSlotProps) {
             </Show>
             <Show when={props.slot.kind === 'loading'}>
               <span class="absolute inset-0 grid place-items-center bg-card/60" aria-hidden="true">
-                <span class="size-[18px] animate-spin rounded-full border-2 border-ink/15 border-t-sakura-600" />
+                <span class="size-[18px] rounded-full border-2 border-ink/15 border-t-sakura-600 motion-safe:animate-spin" />
               </span>
             </Show>
           </span>
@@ -160,7 +160,7 @@ export function AssetSlot(props: AssetSlotProps) {
           </span>
 
           <span
-            class="inline-flex h-7 items-center justify-self-start gap-1 rounded-full bg-[#f4ede6] px-2.5 text-xs font-semibold whitespace-nowrap text-ink-soft transition-colors duration-200 group-hover:bg-ink group-hover:text-card max-[380px]:px-2"
+            class="motion-interactive inline-flex h-7 items-center justify-self-start gap-1 rounded-full bg-[#f4ede6] px-2.5 text-xs font-semibold whitespace-nowrap text-ink-soft group-hover:bg-ink group-hover:text-card max-[380px]:px-2"
             aria-hidden="true"
           >
             <IconUpload class="size-[13px]" />

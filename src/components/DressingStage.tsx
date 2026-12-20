@@ -261,7 +261,7 @@ export function DressingStage(props: DressingStageProps) {
           class="pointer-events-none absolute top-4 left-1/2 z-[3] inline-flex h-[30px] -translate-x-1/2 items-center gap-[7px] rounded-full bg-ink/80 px-3 text-xs font-semibold whitespace-nowrap text-[#fffaf5] backdrop-blur-[6px]"
         >
           <span
-            class="size-3 animate-spin rounded-full border-[1.6px] border-white/30 border-t-white"
+            class="size-3 rounded-full border-[1.6px] border-white/30 border-t-white motion-safe:animate-spin"
             aria-hidden="true"
           />
           {props.pending ? '正在更新预览' : `正在加载${equipmentName()}`}
@@ -273,7 +273,7 @@ export function DressingStage(props: DressingStageProps) {
           <output>{equipmentName()}加载失败</output>
           <Button
             aria-label={`重试加载${equipmentLabel()}`}
-            class="min-h-9 rounded-full px-3 font-semibold text-sakura-700 hover:bg-sakura-50 max-[840px]:min-h-10"
+            class="motion-interactive motion-press min-h-9 rounded-full px-3 font-semibold text-sakura-700 hover:bg-sakura-50 max-[840px]:min-h-10"
             onClick={() => {
               canvasEl?.focus({ preventScroll: true })
               stage()?.cape.select(props.group?.texture ?? null, props.equipment)
@@ -330,7 +330,7 @@ export function DressingStage(props: DressingStageProps) {
             aria-label="重置视角和缩放"
             title="重置视角和缩放"
             onClick={resetCamera}
-            class="grid size-[30px] shrink-0 place-items-center rounded-full p-0 text-muted transition-colors duration-200 hover:bg-ink/5 hover:text-ink max-[840px]:size-10"
+            class="motion-interactive motion-press grid size-[30px] shrink-0 place-items-center rounded-full p-0 text-muted hover:bg-ink/5 hover:text-ink max-[840px]:size-10"
           >
             <IconRotateCcw class="size-3.5" />
           </Button>

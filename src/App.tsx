@@ -31,7 +31,7 @@ function StagePlaceholder(props: { hasError: boolean }) {
           fallback={
             <>
               <span
-                class="mb-1.5 size-7 animate-spin rounded-full border-[2.5px] border-ink/15 border-t-sakura-500"
+                class="mb-1.5 size-7 rounded-full border-[2.5px] border-ink/15 border-t-sakura-500 motion-safe:animate-spin"
                 aria-hidden="true"
               />
               <strong class="text-base">正在准备试穿台</strong>
