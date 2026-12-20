@@ -130,8 +130,8 @@ export function CapeGallery(props: CapeGalleryProps) {
           >
             {(group) => (
               <>
-                <div class="flex min-h-8 flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                  <span class="shrink-0 text-xs text-muted">披肩款式</span>
+                <div class="shawl-style-row items-center justify-between justify-items-start gap-x-2 gap-y-1">
+                  <span class="text-xs text-muted">披肩款式</span>
                   <Show
                     when={group().styles.length > 1}
                     fallback={
@@ -148,13 +148,13 @@ export function CapeGallery(props: CapeGalleryProps) {
                         const preset = group().styles.find((item) => item.id === value)
                         if (preset) props.onSelect(preset)
                       }}
-                      class="inline-flex max-w-full flex-wrap rounded-[10px] bg-paper-deep/70 p-[3px]"
+                      class="inline-flex max-w-full flex-wrap rounded-[10px] bg-paper-deep/70"
                     >
                       <For each={group().styles}>
                         {(style) => (
                           <ChoiceItem
                             value={style.id}
-                            class="h-7 flex-auto px-2 max-[1120px]:px-[6px] max-[840px]:h-9"
+                            class="flex-auto px-2 max-[1120px]:px-[6px] @max-[15rem]:px-[6px]"
                           >
                             {style.style}
                           </ChoiceItem>

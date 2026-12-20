@@ -124,6 +124,39 @@
     background-color: var(--color-sakura-50);
   }
 
+  .shawl-style-row {
+    --option-height: 1.75rem;
+    --track-padding: 3px;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-rows: minmax(
+      calc(var(--option-height) * var(--option-lines, 1) + 2 * var(--track-padding)),
+      auto
+    );
+
+    .choice-track {
+      padding: var(--track-padding);
+    }
+
+    .choice-item {
+      height: var(--option-height);
+    }
+
+    @media (width < 840px) {
+      --option-height: 2.25rem;
+    }
+
+    /* 按最长的三款共 10 个汉字和 42px 内边距预留空间，单款也在同一宽度换行。 */
+    @container (width < calc(11rem + 42px)) {
+      grid-auto-flow: row;
+      grid-template-rows: auto;
+    }
+
+    @container (width < calc(7.5rem + 42px)) {
+      --option-lines: 2;
+    }
+  }
+
   .choice-indicator {
     position: absolute;
     inset: 0 auto auto 0;

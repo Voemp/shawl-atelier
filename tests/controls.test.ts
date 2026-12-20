@@ -169,6 +169,28 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
     await choose(group, '建造者')
   })
 
+  it.each([1440, 390, 320])('%i 像素宽度下单款与多款的行高和作者位置一致', async (width) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width, height: 900 })
+    const measure = async (cape: RegExp) => {
+      await select(cape)
+      await page.locator('[data-name=shawl-author][aria-busy=false]').waitFor()
+      return page.getByText('披肩款式', { exact: true }).evaluate((label) => {
+        const row = label.parentElement
+        const author = row?.nextElementSibling
+        if (!row || !author) throw new Error('缺少款式或作者行')
+        return {
+          height: row.getBoundingClientRect().height,
+          labelTop: label.getBoundingClientRect().top + scrollY,
+          authorTop: author.getBoundingClientRect().top + scrollY,
+        }
+      })
+    }
+    const single = await measure(/^香草披风/)
+    expect(await measure(/^MCC披风/)).toEqual(single)
+    expect(await measure(/^迁徙者披风/)).toEqual(single)
+  })
+
   it('披风图库只有一个随选框移动的对勾，跨在右上角且不遮挡点击', async () => {
     const gallery = page.getByRole('radiogroup', { name: /^披风系列/ })
     const badge = gallery.locator('[data-name=cape-badge]')
