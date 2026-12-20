@@ -111,7 +111,7 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
     expect(await choose('选择要检视的图层', '改动')).toBe('rgb(255, 253, 249)')
   })
 
-  it('香草草方块的两侧草边逐像素对称', async () => {
+  it('香草草方块保留原右侧的阶梯草边，两侧逐像素对称', async () => {
     await page.getByRole('radio', { name: /^香草披风/ }).click()
     const rows = await page
       .locator('[data-theme=vanilla] svg path')
@@ -120,12 +120,15 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
         if (!(path instanceof SVGPathElement)) throw new Error('缺少草方块图案')
         return Array.from({ length: 16 }, (_row, y) =>
           Array.from({ length: 16 }, (_column, x) =>
-            path.isPointInFill(new DOMPoint(x + 0.5, y + 0.5)),
+            path.isPointInFill(new DOMPoint(x + 0.5, y + 0.5)) ? '#' : '.',
           ),
         )
       })
-    expect(rows.flat()).toContain(true)
-    expect(rows.flat()).toContain(false)
+    expect(rows.slice(7, 10).map((row) => row.join(''))).toEqual([
+      '##.##########.##',
+      '##..########..##',
+      '##....####....##',
+    ])
     for (const row of rows) expect(row).toEqual(row.toReversed())
   })
 

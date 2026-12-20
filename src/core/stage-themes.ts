@@ -35,7 +35,7 @@ export const STAGE_THEMES: Record<StageTheme, StagePalette> = {
     ink: '#38593e',
     accent: '#639b4c',
     motif:
-      'M7 0h2v1h2v1h2v1h2v1h1v8h-2v1h-2v1h-2v1H9v1H7v-1H6v-1H4v-1H2v-1H0V4h1V3h2V2h2V1h2z M3 4H2v1h1z M13 4v1h1V4z M4 5v1h2v1h4V6h2V5h-2v1H6V5H5z M4 7H3v1H2v3h1v1h2v1h2V9H6v1H5V8H4z M13 7h-1v1h-1v2h-1V9H9v4h2v-1h2v-1h1V8h-1z',
+      'M7 0h2v1h2v1h2v1h2v1h1v8h-2v1h-2v1h-2v1H9v1H7v-1H6v-1H4v-1H2v-1H0V4h1V3h2V2h2V1h2z M3 4H2v1h1z M13 4v1h1V4z M4 5v1h2v1h4V6h2V5h-2v1H6V5H5z M3 7v1h1v1h2v1H7v3H5v-1H3v-1H2V7z M13 7v1h-1v1h-2v1H9v3h2v-1h2v-1h1V7z',
   },
   creeper: {
     stops: ['#f5faed', '#e2efd2', '#c5dda9'],
