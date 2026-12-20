@@ -4,6 +4,7 @@ import { parseSync } from 'vite'
 import { expect, it } from 'vitest'
 
 import { headline, shopName, watermark, wordmark } from '../src/brand'
+import { DEFAULT_SHAWL } from '../src/core/presets'
 
 const dist = path.resolve(import.meta.dirname, '../dist')
 const files = readdirSync(dist, { recursive: true, withFileTypes: true })
@@ -64,6 +65,22 @@ it('resolves local references from index.html and only caches reachable hashed a
     expect(name, '长期缓存的资源缺少哈希').toMatch(/-[\w-]{8}\.[\w.]+$/)
     expect(reachable.has(name), `未引用的资源 ${name}`).toBe(true)
   }
+})
+
+it('首屏只内置默认披肩，其他原图按内容哈希单独缓存', () => {
+  const folder = path.resolve(import.meta.dirname, '../src/assets/shawls')
+  const remaining = new Set(
+    readdirSync(folder).filter(
+      (name) => name.endsWith('.png') && name !== `${DEFAULT_SHAWL.id}.png`,
+    ),
+  )
+  for (const file of files) {
+    if (!file.startsWith('assets/') || !file.endsWith('.png')) continue
+    const original = path.basename(file).replace(/-[\w-]{8}\.png$/, '.png')
+    expect(remaining.delete(original), file).toBe(true)
+    expect(readFileSync(path.join(dist, file))).toEqual(readFileSync(path.join(folder, original)))
+  }
+  expect([...remaining]).toEqual([])
 })
 
 it('keeps WOFF2 coverage for the interface and printable ASCII file names', () => {

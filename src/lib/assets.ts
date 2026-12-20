@@ -74,15 +74,12 @@ export async function parseAssetFile(kind: AssetKind, file: File): Promise<Asset
 
 async function fetchAsset(kind: AssetKind, url: string): Promise<AssetParseResult> {
   try {
-    const response = await fetch(url)
+    const response = await fetch(url, { signal: AbortSignal.timeout(8000) })
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
     const bytes = new Uint8Array(await response.arrayBuffer())
     return await parseAssetBytes(kind, bytes)
   } catch {
-    return {
-      ok: false,
-      error: { code: 'fetch-failed', message: '示例文件载入失败，请重试或上传自己的 PNG。' },
-    }
+    return fetchFailure()
   }
 }
 

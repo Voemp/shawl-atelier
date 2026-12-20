@@ -31,6 +31,9 @@ export default defineConfig({
     exclude: ['@ui-sdk/core'],
   },
   build: {
+    // 默认系带款随入口到达，其余披肩按需获取，并通过带哈希的 URL 独立缓存。
+    assetsInlineLimit: (file) =>
+      file.includes('/assets/shawls/') ? file.endsWith('/SakuraCape.png') : undefined,
     rolldownOptions: {
       output: {
         codeSplitting: {

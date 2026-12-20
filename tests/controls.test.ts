@@ -38,9 +38,11 @@ function trackAssetFetches() {
 }
 
 function readAssetFetches() {
-  return ((window as FetchWindow).assetFetches ?? []).filter((url) =>
-    url.startsWith('data:image/png'),
-  ).length
+  return ((window as FetchWindow).assetFetches ?? []).filter((url) => {
+    if (url.startsWith('data:image/png')) return true
+    const { origin, pathname } = new URL(url, location.href)
+    return origin === location.origin && pathname.endsWith('.png')
+  }).length
 }
 
 function clearAssetFetches() {
