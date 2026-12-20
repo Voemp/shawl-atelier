@@ -1,9 +1,15 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 
 // Vercel 的 Node 函数按 ESM 加载编译后的 .js 文件。
-import { isBilibiliAuthor, parseAuthorProfile, type AuthorUid } from '../src/core/authors.js'
+import {
+  isBilibiliAuthor,
+  parseAuthorProfile,
+  type AuthorProfile,
+  type AuthorUid,
+} from '../src/core/authors.js'
 
 const cardEndpoint = 'https://api.bilibili.com/x/web-interface/card'
+const pending = new Map<AuthorUid, { signal: AbortSignal; profile: Promise<AuthorProfile> }>()
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
@@ -54,6 +60,19 @@ async function loadAuthor(uid: AuthorUid, signal: AbortSignal) {
   return profile
 }
 
+// 同一实例内只合并重叠请求，成功和失败都不跨请求保存。
+function requestAuthor(uid: AuthorUid) {
+  const current = pending.get(uid)
+  if (current) return current
+  const signal = AbortSignal.timeout(5000)
+  const profile = loadAuthor(uid, signal).finally(() => {
+    pending.delete(uid)
+  })
+  const request = { signal, profile }
+  pending.set(uid, request)
+  return request
+}
+
 export default async function author(req: IncomingMessage, res: ServerResponse) {
   res.setHeader('Cache-Control', 'no-store')
   res.setHeader('Content-Type', 'application/json; charset=utf-8')
@@ -73,9 +92,9 @@ export default async function author(req: IncomingMessage, res: ServerResponse) 
   }
   if (!isBilibiliAuthor(uid)) return send(404, { error: 'author_not_found' })
 
-  const signal = AbortSignal.timeout(5000)
+  const { signal, profile } = requestAuthor(uid)
   try {
-    return send(200, await loadAuthor(uid, signal))
+    return send(200, await profile)
   } catch {
     if (signal.aborted) return send(504, { error: 'upstream_timeout' })
     return send(502, { error: 'upstream_failed' })

@@ -23,24 +23,21 @@ const profile = { name: card.name, avatar: face }
 const success = { kind: 'success', uid, profile } satisfies AuthorState
 let endpoint: string
 
-function deferredProfile() {
-  let resolve: ((value: AuthorProfile | null) => void) | undefined
-  const promise = new Promise<AuthorProfile | null>((settle) => {
+function deferred<T>() {
+  let resolve: ((value: T) => void) | undefined
+  const promise = new Promise<T>((settle) => {
     resolve = settle
   })
-  return {
-    promise,
-    resolve(value: AuthorProfile | null) {
-      if (!resolve) throw new Error('Profile request is not ready')
-      resolve(value)
-    },
-  }
+  if (!resolve) throw new Error('未能创建待处理的请求')
+  return { promise, resolve }
 }
 
+const server = createServer((req, res) => {
+  void author(req, res)
+})
+
 beforeAll(async () => {
-  const server = createServer((req, res) => {
-    void author(req, res)
-  }).listen(0, '127.0.0.1')
+  server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   const address = server.address()
   if (!address || typeof address === 'string') throw new Error('Missing local port')
@@ -89,7 +86,7 @@ it('drops old data when switching back before the next author responds', () => {
 })
 
 it('shares an in-flight request and reuses the cached profile for the same author', async () => {
-  const pending = deferredProfile()
+  const pending = deferred<AuthorProfile | null>()
   const fetchProfile = vi.fn<AuthorProfileFetcher>(() => pending.promise)
   const loader = createAuthorProfileLoader(fetchProfile)
 
@@ -108,7 +105,7 @@ it('shares an in-flight request and reuses the cached profile for the same autho
 })
 
 it('does not cache failures and allows a later retry for the same author', async () => {
-  const failed = deferredProfile()
+  const failed = deferred<AuthorProfile | null>()
   const fetchProfile = vi
     .fn<AuthorProfileFetcher>()
     .mockImplementationOnce(() => failed.promise)
@@ -193,6 +190,33 @@ it.each(AUTHOR_UIDS)(
     )
   },
 )
+
+it.each([200, 502])('同一作者只合并进行中的查询，返回 %i 后立即释放', async (status) => {
+  const gate = deferred<void>()
+  upstream.mockImplementation(async () => {
+    await gate.promise
+    return Response.json({ code: status === 200 ? 0 : -1, data: { card } })
+  })
+
+  const first = request(`uid=${uid}`, status)
+  await once(server, 'request')
+  const second = request(`uid=${uid}`, status)
+  await once(server, 'request')
+  upstream.mockResolvedValueOnce(
+    Response.json({ code: 0, data: { card: { ...card, mid: otherUid } } }),
+  )
+  const other = await request(`uid=${otherUid}`, 200)
+  gate.resolve()
+  const responses = await Promise.all([first, second])
+  expect(upstream).toHaveBeenCalledTimes(2)
+  expect(await other.json()).toEqual(profile)
+  for (const result of await Promise.all(responses.map((response) => response.json()))) {
+    expect(result).toEqual(status === 200 ? profile : { error: 'upstream_failed' })
+  }
+  upstream.mockResolvedValueOnce(Response.json({ code: 0, data: { card } }))
+  await request(`uid=${uid}`, 200)
+  expect(upstream).toHaveBeenCalledTimes(3)
+})
 
 it('reads fresh data for each request and upgrades CDN URLs to HTTPS', async () => {
   upstream.mockResolvedValueOnce(Response.json({ code: 0, data: { card } }))
