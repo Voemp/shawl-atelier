@@ -111,6 +111,24 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
     expect(await choose('选择要检视的图层', '改动')).toBe('rgb(255, 253, 249)')
   })
 
+  it('香草草方块的两侧草边逐像素对称', async () => {
+    await page.getByRole('radio', { name: /^香草披风/ }).click()
+    const rows = await page
+      .locator('[data-theme=vanilla] svg path')
+      .first()
+      .evaluate((path) => {
+        if (!(path instanceof SVGPathElement)) throw new Error('缺少草方块图案')
+        return Array.from({ length: 16 }, (_row, y) =>
+          Array.from({ length: 16 }, (_column, x) =>
+            path.isPointInFill(new DOMPoint(x + 0.5, y + 0.5)),
+          ),
+        )
+      })
+    expect(rows.flat()).toContain(true)
+    expect(rows.flat()).toContain(false)
+    for (const row of rows) expect(row).toEqual(row.toReversed())
+  })
+
   it('按住最右侧标签时滑块只在自身中心收缩，松手后恢复原位', async () => {
     const tabs = page.getByRole('tablist')
     const marker = tabs.locator('.choice-indicator')
