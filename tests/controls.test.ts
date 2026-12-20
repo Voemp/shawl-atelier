@@ -241,4 +241,17 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
     expect(press.y).toBeGreaterThan(hover.y)
     for (const state of [idle, hover, press, saved]) expect(state.offset).toBeCloseTo(0)
   })
+
+  it('下载按钮上浮后仍可从原来的下边缘按下', async () => {
+    const button = page.getByRole('button', { name: '下载皮肤 PNG' })
+    const box = await button.boundingBox()
+    if (!box) throw new Error('下载按钮不可见')
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height - 1)
+    await settled(button)
+    await page.mouse.down()
+    const pressed = await button.evaluate((el) => el.matches(':active'))
+    await page.mouse.move(0, 0)
+    await page.mouse.up()
+    expect(pressed).toBe(true)
+  })
 })

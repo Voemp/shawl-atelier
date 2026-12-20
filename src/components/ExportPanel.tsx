@@ -119,7 +119,7 @@ export function ExportPanel(props: ExportPanelProps) {
         disabled={!props.ready}
         data-saved={saved() ? '' : undefined}
         onClick={() => props.onDownload()}
-        class="group motion-interactive motion-lift flex h-12 w-full items-center justify-between gap-3 rounded-[13px] bg-ink pr-2.5 pl-[18px] text-[13.5px] font-semibold tracking-[0.02em] text-[#fffaf5] shadow-button enabled:hover:bg-[#35242f] enabled:hover:shadow-button-hover disabled:cursor-default disabled:opacity-50 disabled:shadow-none data-[disabled]:cursor-default data-[disabled]:opacity-50 data-[disabled]:shadow-none data-[saved]:bg-[#2e5a48] data-[saved]:enabled:hover:bg-[#2e5a48] max-[840px]:mx-auto max-[840px]:max-w-[380px] max-[720px]:h-[46px]"
+        class="group motion-interactive motion-lift relative flex h-12 w-full items-center justify-between gap-3 rounded-[13px] bg-ink pr-2.5 pl-[18px] text-[13.5px] font-semibold tracking-[0.02em] text-[#fffaf5] shadow-button enabled:hover:bg-[#35242f] enabled:hover:shadow-button-hover disabled:cursor-default disabled:opacity-50 disabled:shadow-none data-[disabled]:cursor-default data-[disabled]:opacity-50 data-[disabled]:shadow-none data-[saved]:bg-[#2e5a48] data-[saved]:enabled:hover:bg-[#2e5a48] max-[840px]:mx-auto max-[840px]:max-w-[380px] max-[720px]:h-[46px]"
       >
         <span>{buttonLabel()}</span>
         <span

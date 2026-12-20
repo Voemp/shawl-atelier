@@ -160,7 +160,6 @@
     font-weight: var(--font-weight-semibold);
     line-height: var(--text-xs--line-height);
     white-space: nowrap;
-    cursor: pointer;
   }
 
   .choice-label {
@@ -229,6 +228,14 @@
     @media (hover: hover) and (pointer: fine) {
       .motion-lift:hover:not(:disabled, [data-disabled], :active) {
         translate: 0 -1px;
+      }
+
+      /* 上浮后原来的底边仍能点中，按下时也不会因为缩放丢失点击。 */
+      .motion-lift:hover:not(:disabled, [data-disabled])::after {
+        content: '';
+        position: absolute;
+        inset: -1px;
+        border-radius: inherit;
       }
     }
 
@@ -313,6 +320,10 @@
 
   button {
     -webkit-tap-highlight-color: transparent;
+  }
+
+  button:enabled:not([data-disabled]) {
+    cursor: pointer;
   }
 
   button:focus-visible {
