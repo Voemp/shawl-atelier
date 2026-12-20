@@ -495,13 +495,18 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
     await exported.dispose()
   })
 
-  it('键盘选择支持重选同一 PNG，错误文件不替换素材，上传内容仅在本机合成和导出', async () => {
+  async function trackImportRequests() {
+    // 初始试穿完成后，导入和导出均无需联网。记录所有请求，不依赖文件名或编码方式。
+    await page.locator('canvas[aria-keyshortcuts*=Home][aria-busy=false]').waitFor()
     const requests: string[] = []
     page.on('request', (request) => {
-      if (request.method() !== 'GET' || decodeURI(request.url()).includes('本地样本')) {
-        requests.push(request.url())
-      }
+      requests.push(`${request.method()} ${request.url()}`)
     })
+    return requests
+  }
+
+  it('键盘选择支持重选同一 PNG，错误文件不替换素材，上传内容仅在本机合成和导出', async () => {
+    const requests = await trackImportRequests()
     const zone = page.locator('[data-name=asset-skin]')
     const trigger = zone.getByRole('button', { name: '更换皮肤 PNG' })
     const picker = page.waitForEvent('filechooser')
@@ -555,6 +560,7 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
   })
 
   it('拖入混合文件只读取选中的 PNG，单独拖入错误格式时保留上一张', async () => {
+    const requests = await trackImportRequests()
     const zone = page.locator('[data-name=asset-cape] [data-name=asset-dropzone]')
     const png = readFileSync(join('src', 'assets', 'shawls', 'SakuraCape.png'))
     const mixed = await page.evaluateHandle(
@@ -579,6 +585,7 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
     expect(await page.locator('#cape-name').textContent()).toBe('拖入')
     expect(await page.getByRole('button', { name: '下载皮肤 PNG' }).isEnabled()).toBe(true)
     await mixed.dispose()
+    expect(requests).toEqual([])
   })
 
   it('切换披肩立即标记忙碌，等待满 300 毫秒才显示提示，取消后不再闪现', async () => {
