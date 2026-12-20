@@ -14,7 +14,7 @@ export function SiteFooter() {
         <span class="font-latin text-[13px] italic">{wordmark}</span>
       </div>
 
-      <span class="text-center leading-relaxed max-[840px]:order-last max-[840px]:w-full max-[840px]:pb-2">
+      <span class="text-center leading-relaxed max-[840px]:order-first max-[840px]:w-full max-[840px]:pt-2 max-[840px]:text-balance">
         非 Minecraft 官方工具，与 Mojang 或 Microsoft 无关联，未获其认可。
       </span>
 

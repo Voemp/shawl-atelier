@@ -426,6 +426,30 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
     }
   })
 
+  it('窄屏页脚声明位于版权和链接上方，宽屏仍在两者之间', async () => {
+    const footer = page.getByRole('contentinfo')
+    const check = async (width: number) => {
+      await page.setViewportSize({ width, height: 800 })
+      const [notice, copyright, links] = await Promise.all([
+        footer.getByText(/^非 Minecraft 官方工具/).boundingBox(),
+        footer.getByText(/©.*Voemp/).boundingBox(),
+        footer.getByRole('navigation', { name: '项目与开发者' }).boundingBox(),
+      ])
+      if (!notice || !copyright || !links) throw new Error('页脚信息不完整')
+      if (width < 840) {
+        expect(notice.y + notice.height, `${width}px`).toBeLessThanOrEqual(
+          Math.min(copyright.y, links.y),
+        )
+      } else {
+        expect(notice.x).toBeGreaterThanOrEqual(copyright.x + copyright.width)
+        expect(notice.x + notice.width).toBeLessThanOrEqual(links.x)
+      }
+    }
+    await check(320)
+    await check(839)
+    await check(840)
+  })
+
   it('各屏宽的下载区均移除本机处理提示，窄屏导出失败时仍可重试', async () => {
     const panel = page.locator('section[aria-labelledby=export-title]')
     const check = async (width: number) => {
