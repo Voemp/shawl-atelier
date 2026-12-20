@@ -36,6 +36,8 @@ describe('shawl catalog', () => {
     expect(CAPE_GROUPS.map((group) => group.id)).toEqual(Object.keys(OFFICIAL_CAPES))
     expect(new Set(SHAWLS.map((shawl) => shawl.id)).size).toBe(SHAWLS.length)
     expect(DEFAULT_SHAWL.id).toBe('SakuraCape')
+    const sakura = CAPE_GROUPS.find((group) => group.id === 'sakura')
+    expect(sakura?.styles.map((item) => item.style)).toEqual(['系带款', '花瓣款', '白边款'])
     for (const cape of CAPE_GROUPS) {
       expect(cape.styles.length).toBeGreaterThan(0)
       expect(new Set(cape.styles.map((item) => item.style)).size).toBe(cape.styles.length)
@@ -73,6 +75,7 @@ describe('shawl catalog', () => {
     ] as const)
       expect(links.get(id)).toBe('https://space.bilibili.com/170651403')
     for (const id of [
+      'SakuraTrim',
       '15Year',
       'Followers',
       'PurpleHeart',
@@ -169,7 +172,7 @@ describe('shawl catalog', () => {
     })
   })
 
-  it('keeps both cherry blossom designs pixel-exact through a round trip', () => {
+  it('樱花系带款和花瓣款经过版型往返转换后能恢复原始像素', () => {
     const ribbon = read('SakuraCape.png')
     const petals = read('CherryBlossom.slim.png')
     const slim = adaptArms(ribbon, 'slim')

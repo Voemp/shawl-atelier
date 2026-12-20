@@ -31,6 +31,7 @@ const STYLES = {
   sakura: [
     { id: 'SakuraCape', style: '系带款', author: '1752638200' },
     { id: 'CherryBlossom', style: '花瓣款', author: 'tornpaint', armLayout: 'petals' },
+    { id: 'SakuraTrim', style: '白边款', author: '373100342' },
   ],
   twitch: [
     { id: 'PurpleHeart', style: '紫心披肩', author: '373100342' },

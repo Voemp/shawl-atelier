@@ -19,7 +19,7 @@ const folder = join(import.meta.dirname, '../src/assets/shawls')
 const catalog = {
   migrator: ['2340c0e03dd24a11', 'MigratorCape', 'MigratorBlack', 'MigratorRed'],
   vanilla: ['f9a76537647989f9', 'VanillaCape'],
-  sakura: ['afd553b39358a24e', 'SakuraCape', 'CherryBlossom'],
+  sakura: ['afd553b39358a24e', 'SakuraCape', 'CherryBlossom', 'SakuraTrim'],
   creeper: ['cd9d82ab17fd9202', '15Year', 'Creeper15Cape', 'Creeper15Coat'],
   twitch: ['cb40a92e32b57fd7', 'PurpleHeart', 'TwitchShawl', 'TwitchCoat'],
   tiktok: ['569b7f2a1d00d26f', 'TikTokShawl', 'Followers', 'TikTokCoat'],
@@ -35,19 +35,28 @@ const catalog = {
 } satisfies Record<CapeId, [texturePrefix: string, firstStyle: string, ...others: string[]]>
 
 describe('披肩目录', () => {
-  it('收录 15 个系列、27 款、49 张原图，其中 22 款有双版原图', () => {
+  it('收录 15 个系列、28 款、51 张原图，其中 23 款有双版原图', () => {
     const files = new Set(readdirSync(folder).filter((file) => file.endsWith('.png')))
     const pairs = SHAWLS.filter(({ id }) => files.has(`${id}.png`) && files.has(`${id}.slim.png`))
     expect(CAPE_GROUPS).toHaveLength(15)
-    expect(SHAWLS).toHaveLength(27)
-    expect(files.size).toBe(49)
-    expect(pairs).toHaveLength(22)
+    expect(SHAWLS).toHaveLength(28)
+    expect(files.size).toBe(51)
+    expect(pairs).toHaveLength(23)
   })
 
   it.each(CAPE_GROUPS)('$id 的官方纹理和款式与系列对应', ({ id, texture, styles }) => {
     const [prefix, ...styleIds] = catalog[id]
     expect(texture.split('/').at(-1)?.slice(0, 16)).toBe(prefix)
     expect(styles.map((style) => style.id)).toEqual(styleIds)
+  })
+
+  // 白边款从任一版自动适配到另一版，都会与作者原图相差 8 个像素。
+  it.each([
+    ['SakuraTrim.png', 'aa46303b217af1335225296ccbd47f87af795e82b9c342977ae8901a23c0b734'],
+    ['SakuraTrim.slim.png', '7ca0f8fcb2867effce70d08a4b6bd007d325330aae6eb36e3983f89e085c4c32'],
+  ])('樱花白边款 %s 保留作者提供的 PNG 原件', (file, hash) => {
+    const png = readFileSync(join(folder, file))
+    expect(createHash('sha256').update(png).digest('hex')).toBe(hash)
   })
 })
 
