@@ -5,6 +5,7 @@ import type { RasterImage } from '../src/core/raster'
 import {
   inspectorImage,
   inspectPixel,
+  retainInspectorImages,
   sameCursor,
   type InspectorImageCache,
 } from '../src/lib/inspector'
@@ -61,6 +62,27 @@ describe('检视器图层缓存', () => {
   const cape = { width: 1, height: 1, data: new Uint8ClampedArray([1, 2, 3, 255]) }
   const result = { ...skin, data: new Uint8ClampedArray([1, 2, 3, 255, 1, 2, 3, 255]) }
   const sources = { skin, cape, result }
+
+  it('图层隐藏时换图也会释放旧引用，只保留仍适用的预览', () => {
+    const cache = retainInspectorImages(sources)
+    inspectorImage('cape', sources, cache)
+    inspectorImage('diff', sources, cache)
+    const current = retainInspectorImages(sources, cache)
+    expect(current.cape).toBe(cache.cape)
+    expect(current.diff).toBe(cache.diff)
+    const replaced = {
+      width: skin.width,
+      height: skin.height,
+      get data(): Uint8ClampedArray {
+        throw new Error('未查看图层时不应读取像素')
+      },
+    }
+    const sameSize = retainInspectorImages({ skin: replaced, result: replaced, cape }, current)
+    expect(sameSize.diff).toBeUndefined()
+    expect(sameSize.cape).toBe(cache.cape)
+    expect(retainInspectorImages({ skin, cape: replaced, result: replaced }, current)).toEqual({})
+    expect(retainInspectorImages({ skin: cape, cape, result: cape }, current)).toEqual({})
+  })
 
   it('切回图层直接复用预览，不再读取像素', () => {
     let reads = 0

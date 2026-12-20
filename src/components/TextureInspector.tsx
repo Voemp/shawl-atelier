@@ -9,6 +9,7 @@ import {
   clampPixel,
   inspectorImage,
   inspectPixel,
+  retainInspectorImages,
   sameCursor,
   type InspectLayer,
   type InspectorCursor,
@@ -206,8 +207,13 @@ interface TextureInspectorProps {
 }
 
 export function TextureInspector(props: TextureInspectorProps) {
-  // 切换图层会卸载面板，检视器只保留最近一次缩放和差异预览。
-  const cache: InspectorImageCache = {}
+  // 图层面板会卸载。由检视器跟踪素材，切回时能复用预览，换图时也能及时释放旧像素。
+  const cache = createMemo<InspectorImageCache>((previous) =>
+    retainInspectorImages(
+      { skin: props.skin, cape: props.cape, result: props.composition.image },
+      previous,
+    ),
+  )
 
   return (
     <aside
@@ -239,7 +245,7 @@ export function TextureInspector(props: TextureInspectorProps) {
                 <Show when={state.selected}>
                   <InspectorPanelView
                     layer={layer}
-                    cache={cache}
+                    cache={cache()}
                     skin={props.skin}
                     cape={props.cape}
                     result={props.composition.image}

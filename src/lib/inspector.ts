@@ -14,6 +14,33 @@ export interface InspectorImageCache {
   diff?: { skin: RasterImage; result: RasterImage; image: RasterImage }
 }
 
+function cachedCape(cache: InspectorImageCache, source: RasterImage, skin: RasterImage) {
+  const entry = cache.cape
+  return entry?.source === source &&
+    entry.image.width === skin.width &&
+    entry.image.height === skin.height
+    ? entry
+    : undefined
+}
+
+function cachedDiff(cache: InspectorImageCache, skin: RasterImage, result: RasterImage) {
+  const entry = cache.diff
+  return entry?.skin === skin && entry.result === result ? entry : undefined
+}
+
+// 素材替换时只保留仍可复用的预览，不读取像素或计算隐藏的图层。
+export function retainInspectorImages(
+  { skin, cape, result }: InspectorSources,
+  previous: InspectorImageCache = {},
+): InspectorImageCache {
+  const next: InspectorImageCache = {}
+  const scaled = cachedCape(previous, cape, skin)
+  const diff = cachedDiff(previous, skin, result)
+  if (scaled) next.cape = scaled
+  if (diff) next.diff = diff
+  return next
+}
+
 export function inspectorImage(
   layer: InspectLayer,
   sources: InspectorSources,
@@ -25,24 +52,18 @@ export function inspectorImage(
       return sources[layer]
     case 'cape': {
       const cape = sources.cape
-      const { width, height } = sources.skin
-      const cached = cache.cape
-      if (
-        cached?.source === cape &&
-        cached.image.width === width &&
-        cached.image.height === height
-      ) {
-        return cached.image
-      }
-      const image = scaleNearest(cape, width, height)
+      const skin = sources.skin
+      const cached = cachedCape(cache, cape, skin)
+      if (cached) return cached.image
+      const image = scaleNearest(cape, skin.width, skin.height)
       cache.cape = { source: cape, image }
       return image
     }
     case 'diff': {
       const skin = sources.skin
       const result = sources.result
-      const cached = cache.diff
-      if (cached?.skin === skin && cached.result === result) return cached.image
+      const cached = cachedDiff(cache, skin, result)
+      if (cached) return cached.image
       const image = buildDiffPreview(skin, result)
       cache.diff = { skin, result, image }
       return image
