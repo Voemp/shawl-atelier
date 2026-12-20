@@ -1,97 +1,27 @@
 import { Button } from '@ui-sdk/solid/button'
-import { Show, createEffect, createMemo, createSignal } from 'solid-js'
+import { Show, createMemo } from 'solid-js'
 
-import {
-  authorCredit,
-  selectAuthorState,
-  type AuthorId,
-  type AuthorProfile,
-  type AuthorState,
-} from '../core/authors'
+import type { AuthorId } from '../core/authors'
+
 import { createDelayedLoading } from '../hooks/createDelayedLoading'
-import { authorProfileLoader } from '../lib/author-profile'
+import { createAuthorProfile } from '../model/author'
 import { IconRotateCcw } from './icons'
-
-interface AuthorView {
-  readonly id: AuthorId
-  readonly profile: AuthorProfile | null
-}
 
 export function AuthorCredit(props: { author: AuthorId; styleId: string }) {
   let link: HTMLAnchorElement | undefined
-  const [state, setState] = createSignal<AuthorState>({ kind: 'external', uid: null })
-  const [view, setView] = createSignal<AuthorView | null>(null)
-  const visibleCredit = createMemo(() => authorCredit(view()?.id ?? props.author))
-  const visibleUid = createMemo(() => visibleCredit().uid)
-  const profile = createMemo(() => view()?.profile ?? null)
-  const authorName = createMemo(() => profile()?.name ?? (visibleUid() ? '' : visibleCredit().name))
-  const authorPlatform = createMemo(() => (visibleUid() ? 'B 站' : visibleCredit().platform))
-  const showPending = createDelayedLoading(() => {
-    const current = state()
-    return current.kind === 'loading' ? current.uid : null
-  })
-
-  createEffect(
-    () => ({
-      id: props.author,
-      styleId: props.styleId,
-      uid: authorCredit(props.author).uid,
-    }),
-    ({ id, uid: nextUid }) => {
-      if (!nextUid) {
-        setState((previous) =>
-          previous.kind === 'external' ? previous : { kind: 'external', uid: null },
-        )
-        setView((previous) =>
-          previous?.id === id && previous.profile === null ? previous : { id, profile: null },
-        )
-        return
-      }
-
-      const cached = authorProfileLoader.peek(nextUid)
-      if (cached) {
-        setState((previous) =>
-          previous.kind === 'success' && previous.uid === nextUid && previous.profile === cached
-            ? previous
-            : { kind: 'success', uid: nextUid, profile: cached },
-        )
-        setView((previous) =>
-          previous?.id === id && previous.profile === cached ? previous : { id, profile: cached },
-        )
-        return
-      }
-
-      setState((previous) => selectAuthorState(nextUid, previous))
-    },
+  const { visibleCredit, profile, pendingUid, failed, retry } = createAuthorProfile(
+    () => props.author,
+    () => props.styleId,
   )
-
-  createEffect(
-    () => {
-      const current = state()
-      return current.kind === 'loading' ? { uid: current.uid } : null
-    },
-    (request) => {
-      if (!request) return () => {}
-      let active = true
-      void authorProfileLoader.load(request.uid).then((data) => {
-        if (!active) return null
-        setView({ id: request.uid, profile: data })
-        setState(
-          data
-            ? { kind: 'success', uid: request.uid, profile: data }
-            : { kind: 'failed', uid: request.uid },
-        )
-        return data
-      })
-      return () => {
-        active = false
-      }
-    },
+  const showPending = createDelayedLoading(pendingUid)
+  const authorName = createMemo(
+    () => profile()?.name ?? (visibleCredit().uid ? '' : visibleCredit().name),
   )
+  const authorPlatform = createMemo(() => (visibleCredit().uid ? 'B 站' : visibleCredit().platform))
 
-  function retry() {
+  function retryProfile() {
     link?.focus({ preventScroll: true })
-    setState((current) => (current.kind === 'failed' ? selectAuthorState(current.uid) : current))
+    retry()
   }
 
   return (
@@ -105,22 +35,18 @@ export function AuthorCredit(props: { author: AuthorId; styleId: string }) {
             class="loading-feedback size-3 rounded-full border-[1.5px] border-current border-t-transparent motion-safe:animate-spin"
           />
         </Show>
-        <Show when={state().kind === 'failed'}>
+        <Show when={failed()}>
           <Button
             aria-label="重试加载作者资料"
             title="作者资料加载失败，点击重试"
-            onClick={retry}
+            onClick={retryProfile}
             class="motion-interactive motion-press grid size-8 place-items-center rounded-full text-sakura-700 hover:bg-sakura-50 focus-visible:outline-2 focus-visible:outline-sakura-700"
           >
             <IconRotateCcw />
           </Button>
         </Show>
         <output class="sr-only">
-          {showPending()
-            ? '正在加载作者资料'
-            : state().kind === 'failed'
-              ? '作者资料加载失败'
-              : profile()?.name}
+          {showPending() ? '正在加载作者资料' : failed() ? '作者资料加载失败' : profile()?.name}
         </output>
       </span>
       <a
@@ -128,7 +54,7 @@ export function AuthorCredit(props: { author: AuthorId; styleId: string }) {
           link = el
         }}
         data-name="shawl-author"
-        aria-busy={state().kind === 'loading' ? 'true' : 'false'}
+        aria-busy={pendingUid() ? 'true' : 'false'}
         href={visibleCredit().href}
         target="_blank"
         rel="noopener noreferrer"
@@ -169,7 +95,7 @@ export function AuthorCredit(props: { author: AuthorId; styleId: string }) {
           <path d="M2.5 9.5 9.5 2.5m-6 0h6v6" stroke="currentColor" stroke-width="1.4" />
         </svg>
         <span class="sr-only">
-          {profile() || !visibleUid()
+          {profile() || !visibleCredit().uid
             ? `的${visibleCredit().platform}主页`
             : `${visibleCredit().platform}主页`}
           （在新标签页打开）
