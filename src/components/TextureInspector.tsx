@@ -9,9 +9,11 @@ import {
   clampPixel,
   inspectorImage,
   inspectPixel,
+  sameCursor,
   type InspectLayer,
+  type InspectorCursor,
+  type InspectorImageCache,
   type InspectorSources,
-  type PixelPoint,
 } from '../lib/inspector'
 import { ChoiceTabs } from './ChoiceBar'
 
@@ -30,23 +32,23 @@ const INSPECT_LAYERS: readonly LayerMeta[] = [
 
 const PROBE_HINT = '指向或点按取色 · 方向键移动 · Esc 清除'
 
-interface Cursor extends PixelPoint {
-  readonly mode: 'hover' | 'touch' | 'keyboard'
-}
-
 interface InspectorPanelViewProps extends InspectorSources {
   readonly layer: LayerMeta
+  readonly cache: InspectorImageCache
 }
 
 function InspectorPanelView(props: InspectorPanelViewProps) {
   let canvasEl: HTMLCanvasElement | undefined
-  const image = createMemo(() => inspectorImage(props.layer.id, props))
+  const image = createMemo(() => inspectorImage(props.layer.id, props, props.cache))
   const result = createMemo(() => props.result)
-  const [cursor, setCursor] = createSignal<Cursor | null>(() => {
-    // 任一素材更换都会生成新的成品，即使新旧尺寸相同也要清除探针。
-    result()
-    return null
-  })
+  const [cursor, setCursor] = createSignal<InspectorCursor | null>(
+    () => {
+      // 任一素材更换都会生成新的成品，即使新旧尺寸相同也要清除探针。
+      result()
+      return null
+    },
+    { equals: sameCursor },
+  )
 
   const probe = createMemo(() => {
     const point = cursor()
@@ -204,6 +206,9 @@ interface TextureInspectorProps {
 }
 
 export function TextureInspector(props: TextureInspectorProps) {
+  // 切换图层会卸载面板，检视器只保留最近一次缩放和差异预览。
+  const cache: InspectorImageCache = {}
+
   return (
     <aside
       class={[
@@ -234,6 +239,7 @@ export function TextureInspector(props: TextureInspectorProps) {
                 <Show when={state.selected}>
                   <InspectorPanelView
                     layer={layer}
+                    cache={cache}
                     skin={props.skin}
                     cape={props.cape}
                     result={props.composition.image}

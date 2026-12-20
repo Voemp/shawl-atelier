@@ -9,15 +9,44 @@ export interface InspectorSources {
 
 export type InspectLayer = keyof InspectorSources | 'diff'
 
-export function inspectorImage(layer: InspectLayer, sources: InspectorSources): RasterImage {
+export interface InspectorImageCache {
+  cape?: { source: RasterImage; image: RasterImage }
+  diff?: { skin: RasterImage; result: RasterImage; image: RasterImage }
+}
+
+export function inspectorImage(
+  layer: InspectLayer,
+  sources: InspectorSources,
+  cache: InspectorImageCache = {},
+): RasterImage {
   switch (layer) {
     case 'skin':
     case 'result':
       return sources[layer]
-    case 'cape':
-      return scaleNearest(sources.cape, sources.skin.width, sources.skin.height)
-    case 'diff':
-      return buildDiffPreview(sources.skin, sources.result)
+    case 'cape': {
+      const cape = sources.cape
+      const { width, height } = sources.skin
+      const cached = cache.cape
+      if (
+        cached?.source === cape &&
+        cached.image.width === width &&
+        cached.image.height === height
+      ) {
+        return cached.image
+      }
+      const image = scaleNearest(cape, width, height)
+      cache.cape = { source: cape, image }
+      return image
+    }
+    case 'diff': {
+      const skin = sources.skin
+      const result = sources.result
+      const cached = cache.diff
+      if (cached?.skin === skin && cached.result === result) return cached.image
+      const image = buildDiffPreview(skin, result)
+      cache.diff = { skin, result, image }
+      return image
+    }
     default: {
       const exhaustive: never = layer
       return exhaustive
@@ -28,6 +57,14 @@ export function inspectorImage(layer: InspectLayer, sources: InspectorSources): 
 export interface PixelPoint {
   readonly x: number
   readonly y: number
+}
+
+export interface InspectorCursor extends PixelPoint {
+  readonly mode: 'hover' | 'touch' | 'keyboard'
+}
+
+export function sameCursor(a: InspectorCursor | null, b: InspectorCursor | null): boolean {
+  return a === b || (a !== null && b !== null && a.x === b.x && a.y === b.y && a.mode === b.mode)
 }
 
 export function clampPixel(image: RasterImage, x: number, y: number): PixelPoint {
