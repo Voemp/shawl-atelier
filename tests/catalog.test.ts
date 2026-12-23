@@ -101,7 +101,7 @@ describe('shawl catalog', () => {
       'PounceCrimsonVelvet',
       'PounceWhiteTail',
     ] as const) {
-      expect(links.get(id)).toBe('https://github.com/Voemp/shawl-atelier')
+      expect(links.get(id)).toBe('https://space.bilibili.com/274872752')
     }
     expect(links.get('SakuraCape')).toBe('https://space.bilibili.com/1752638200')
     expect(links.get('CherryBlossom')).toBe('https://www.planetminecraft.com/member/tornpaint/')

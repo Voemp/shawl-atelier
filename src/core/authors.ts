@@ -1,14 +1,9 @@
 // 只保存作者 UID，昵称和头像在试穿时向哔哩哔哩查询。
-export const AUTHOR_UIDS = ['170651403', '373100342', '1752638200'] as const
+export const AUTHOR_UIDS = ['170651403', '373100342', '1752638200', '274872752'] as const
 
 export type AuthorUid = (typeof AUTHOR_UIDS)[number]
 
 const EXTERNAL_AUTHORS = {
-  atelier: {
-    name: '披肩铺',
-    platform: 'GitHub',
-    href: 'https://github.com/Voemp/shawl-atelier',
-  },
   tornpaint: {
     name: 'TornPaint',
     platform: 'Planet Minecraft',

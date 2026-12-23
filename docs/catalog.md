@@ -12,7 +12,7 @@
 | [TornPaint · Planet Minecraft](https://www.planetminecraft.com/member/tornpaint/) | 樱花花瓣款，见[原作品页](https://www.planetminecraft.com/skin/skin-for-cherry-blossom-cape/)                                    |
 | [迁徙者、香草等款式作者 · B 站](https://space.bilibili.com/170651403)             | 迁徙者三款、香草、15 周年长款（旧版）和外套、Twitch 短披肩和外套、TikTok 长披肩和外套                                           |
 | [樱花白边款、MCC 等款式作者 · B 站](https://space.bilibili.com/373100342)         | 樱花白边款、15 周年短款、Twitch 紫心披肩、TikTok 短披肩、MCC 两款、眼眸花、铜、僵尸马、建造者、曙光两款、英雄、扭曲、雪傀儡两款 |
-| [披肩铺 · GitHub](https://github.com/Voemp/shawl-atelier)                         | 寒肩（雪松、霜眠）、冬翼（冰羽、萤翼）、扑跃（绯绒、白尾）                                                                      |
+| [寒肩、冬翼、扑跃款式作者 · B 站](https://space.bilibili.com/274872752)           | 寒肩（雪松、霜眠）、冬翼（冰羽、萤翼）、扑跃（绯绒、白尾）                                                                      |
 
 ## 模型适配
 

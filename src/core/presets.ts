@@ -67,16 +67,16 @@ const STYLES = {
     { id: 'SnowGolemScarf', style: '带围巾', author: '373100342' },
   ],
   'cold-shoulder': [
-    { id: 'ColdShoulderCedar', style: '雪松', author: 'atelier' },
-    { id: 'ColdShoulderFrostSleep', style: '霜眠', author: 'atelier' },
+    { id: 'ColdShoulderCedar', style: '雪松', author: '274872752' },
+    { id: 'ColdShoulderFrostSleep', style: '霜眠', author: '274872752' },
   ],
   'winter-wings': [
-    { id: 'WinterWingsIceFeather', style: '冰羽', author: 'atelier' },
-    { id: 'WinterWingsGlowwing', style: '萤翼', author: 'atelier' },
+    { id: 'WinterWingsIceFeather', style: '冰羽', author: '274872752' },
+    { id: 'WinterWingsGlowwing', style: '萤翼', author: '274872752' },
   ],
   pounce: [
-    { id: 'PounceCrimsonVelvet', style: '绯绒', author: 'atelier' },
-    { id: 'PounceWhiteTail', style: '白尾', author: 'atelier' },
+    { id: 'PounceCrimsonVelvet', style: '绯绒', author: '274872752' },
+    { id: 'PounceWhiteTail', style: '白尾', author: '274872752' },
   ],
 } as const satisfies Partial<Record<CapeId, readonly [Style, ...Style[]]>>
 
