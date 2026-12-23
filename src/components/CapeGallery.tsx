@@ -4,11 +4,11 @@ import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'so
 
 import { CAPE_GROUPS, capeGroup, type CapeGroup, type ShawlPreset } from '../core/presets'
 import { STAGE_THEMES } from '../core/stage-themes'
+import { registerCapeThumbnail } from '../lib/cape-sprite'
 import { selectedShawl, type SlotState } from '../model/workspace'
 import { AuthorCredit } from './AuthorCredit'
 import { ChoiceBar, ChoiceItem } from './ChoiceBar'
 import { IconCheck, IconUpload } from './icons'
-import { isCapeTexture, registerCapeThumbnail } from './stage-cape'
 
 interface CapeGalleryProps {
   slot: SlotState
@@ -21,7 +21,9 @@ interface CapeGalleryProps {
 const withShawls = CAPE_GROUPS.filter((cape) => cape.styles.length > 0)
 
 function capeName(cape: CapeGroup) {
-  return cape.englishName === cape.name ? cape.name : `${cape.name} · ${cape.englishName}`
+  return cape.englishName.toLowerCase() === cape.name.toLowerCase()
+    ? cape.name
+    : `${cape.name} · ${cape.englishName}`
 }
 
 function styleSummary(cape: CapeGroup) {
@@ -30,8 +32,8 @@ function styleSummary(cape: CapeGroup) {
 
 function CapeThumbnail(props: { cape: CapeGroup }) {
   const palette = () => STAGE_THEMES[props.cape.id]
-  let thumbnail: HTMLImageElement | undefined
-  onSettled(() => thumbnail && registerCapeThumbnail(thumbnail))
+  let thumbnail: HTMLCanvasElement | undefined
+  onSettled(() => thumbnail && registerCapeThumbnail(thumbnail, props.cape.id))
 
   return (
     <span
@@ -47,23 +49,13 @@ function CapeThumbnail(props: { cape: CapeGroup }) {
           <path d={palette().motif} fill={palette().ink} fill-rule="evenodd" />
         </svg>
       </Show>
-      {/* 外侧图案位于 (1, 1)，宽 10 高 16。官方源不可达时保留系列纹样。 */}
-      <img
+      <canvas
+        width="10"
+        height="16"
         ref={(element) => {
           thumbnail = element
         }}
-        crossorigin="anonymous"
-        referrerpolicy="no-referrer"
-        alt=""
-        draggable={false}
-        onLoad={(event) => {
-          if (!isCapeTexture(event.currentTarget)) event.currentTarget.hidden = true
-        }}
-        onError={(event) => {
-          event.currentTarget.hidden = true
-        }}
-        src={props.cape.texture}
-        class="absolute top-[-6.25%] left-[-10%] h-[200%] w-[640%] max-w-none [image-rendering:pixelated]"
+        class="absolute inset-0 size-full [image-rendering:pixelated]"
       />
     </span>
   )
@@ -112,14 +104,7 @@ export function CapeGallery(props: CapeGalleryProps) {
           <h2 id="cape-gallery-title" class="text-[13px] font-bold tracking-[0.04em] text-ink-soft">
             选择披风
           </h2>
-          <span
-            class={[
-              'text-xs text-muted @max-[16rem]:hidden',
-              filter() === 'paired' && '@min-[16.5rem]:hidden',
-            ]}
-          >
-            上下滚动
-          </span>
+          <span class="text-xs whitespace-nowrap text-muted">上下滚动</span>
         </div>
         <ChoiceBar
           label="筛选披风"
@@ -167,8 +152,8 @@ export function CapeGallery(props: CapeGalleryProps) {
               <SegmentedControlItem
                 data-name="cape-tile"
                 value={cape.id}
-                title={`${capeName(cape)} · ${cape.edition} ${cape.released} · ${styleSummary(cape)}`}
-                aria-label={`${cape.styles.length ? cape.tileName : cape.name}披风，${styleSummary(cape)}`}
+                title={`${capeName(cape)} · ${cape.released ? cape.edition + ' ' + cape.released : '待发放'} · ${styleSummary(cape)}`}
+                aria-label={`${cape.styles.length ? cape.tileName : cape.name}披风，${styleSummary(cape)}${cape.released ? '' : '，' + cape.englishName + '，待发放'}`}
                 class="choice-item motion-interactive group min-w-0 border border-transparent px-0 py-1.5 max-[720px]:py-1 short-desktop:py-1"
               >
                 <span class="choice-label flex-col gap-1.5 max-[720px]:gap-1 short-desktop:gap-1">

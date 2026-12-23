@@ -93,6 +93,16 @@ describe('shawl catalog', () => {
       'SnowGolemScarf',
     ] as const)
       expect(links.get(id)).toBe('https://space.bilibili.com/373100342')
+    for (const id of [
+      'ColdShoulderCedar',
+      'ColdShoulderFrostSleep',
+      'WinterWingsIceFeather',
+      'WinterWingsGlowwing',
+      'PounceCrimsonVelvet',
+      'PounceWhiteTail',
+    ] as const) {
+      expect(links.get(id)).toBe('https://github.com/Voemp/shawl-atelier')
+    }
     expect(links.get('SakuraCape')).toBe('https://space.bilibili.com/1752638200')
     expect(links.get('CherryBlossom')).toBe('https://www.planetminecraft.com/member/tornpaint/')
   })

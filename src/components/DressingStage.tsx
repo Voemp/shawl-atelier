@@ -3,6 +3,7 @@ import { SkinViewer, WalkingAnimation, WaveAnimation } from 'skinview3d'
 import { Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js'
 
 import type { PlayerModel } from '../core/contracts'
+import type { CapeId } from '../core/official-capes'
 import type { CapeGroup } from '../core/presets'
 import type { RasterImage } from '../core/raster'
 
@@ -58,19 +59,19 @@ export function DressingStage(props: DressingStageProps) {
   let canvasEl: HTMLCanvasElement | undefined
 
   const [stage, setStage] = createSignal<Stage | null>(null)
-  const [loadedCape, setLoadedCape] = createSignal<string | null>(null)
+  const [loadedCape, setLoadedCape] = createSignal<CapeId | null>(null)
   const [failedCape, setFailedCape] = createSignal<{
-    readonly url: string
+    readonly capeId: CapeId
     readonly equipment: BackEquipment
   } | null>(null)
   const capeStatus = createMemo<CapeStatus>(() =>
     capeStatusFor(props.group, props.equipment, {
-      loadedUrl: loadedCape(),
+      loadedCapeId: loadedCape(),
       failed: failedCape(),
     }),
   )
-  let capeTarget: { readonly url: string | null; readonly equipment: BackEquipment } = {
-    url: null,
+  let capeTarget: { readonly capeId: CapeId | null; readonly equipment: BackEquipment } = {
+    capeId: null,
     equipment: 'none',
   }
   const equipmentName = () => (props.equipment === 'elytra' ? '鞘翅' : '披风')
@@ -124,17 +125,17 @@ export function DressingStage(props: DressingStageProps) {
     viewer.controls.update()
     const viewport = observeStage(viewer, mount)
     const cape = createStageCape(viewer, (status) => {
-      const { url, equipment } = capeTarget
-      if (status === 'ready' && url) {
-        setLoadedCape(url)
+      const { capeId, equipment } = capeTarget
+      if (status === 'ready' && capeId) {
+        setLoadedCape(capeId)
         setFailedCape(null)
-      } else if (status === 'failed' && url) {
-        setFailedCape({ url, equipment })
+      } else if (status === 'failed' && capeId) {
+        setFailedCape({ capeId, equipment })
       } else if (status === 'loading') {
         setLoadedCape(null)
         setFailedCape(null)
       } else {
-        setLoadedCape((current) => (current === url ? current : null))
+        setLoadedCape((current) => (current === capeId ? current : null))
         setFailedCape(null)
       }
       viewport.refresh()
@@ -213,9 +214,9 @@ export function DressingStage(props: DressingStageProps) {
     () => ({ active: stage(), group: props.group, equipment: props.equipment }),
     ({ active, group, equipment }) => {
       if (!active) return
-      const url = group.texture
-      capeTarget = { url, equipment }
-      active.cape.select(url, equipment)
+      const capeId = group.id
+      capeTarget = { capeId, equipment }
+      active.cape.select(capeId, equipment)
       // 只在初始视角自动转身一次。手动旋转、缩放和重置都保留用户选好的视角。
       if (
         canRevealEquipment &&
@@ -307,9 +308,9 @@ export function DressingStage(props: DressingStageProps) {
               canvasEl?.focus({ preventScroll: true })
               const active = stage()
               if (!active) return
-              const url = props.group.texture
-              capeTarget = { url, equipment: props.equipment }
-              active.cape.select(url, props.equipment)
+              const capeId = props.group.id
+              capeTarget = { capeId, equipment: props.equipment }
+              active.cape.select(capeId, props.equipment)
             }}
           >
             重试

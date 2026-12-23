@@ -1,23 +1,25 @@
 # 官方披风与发行顺序
 
-截至 2026-12-20，收录 30 件普通玩家现在或曾经可以通过购买或登录游戏、参加公开线上及线下活动获得的官方披风。已结束的活动也在收录范围内。不收录员工专属、个人特赠、比赛获奖、翻译或其他社区贡献奖励，以及临时展示、测试用或绑定皮肤包的披风。试穿无需登录，也不会给账号发放披风。
+截至 2026-12-22，披肩铺收录 30 件已发放的官方披风和 3 件待发放的披风。范围包括普通玩家通过购买、登录游戏或参加公开活动能获得的披风，也保留已结束活动的奖励。不收录员工专属、个人特赠、比赛获奖、翻译或其他社区贡献奖励，以及临时展示、测试用或绑定皮肤包的披风。试穿无需登录，也不会给账号发放披风。
 
 新增披风的中文名参考[中文 Minecraft Wiki](https://zh.minecraft.wiki/w/披风)，已有系列保留原短名。Pan 指薄煎饼。[电影活动](https://www.minecraft.net/en-us/article/a-minecraft-movie-live-event)的 Home、Menace 和 Yearn 分别显示为家园、入侵和渴望。两件线下体验披风按活动简称显示，方便区分。
 
 - **村民救援**对应 Minecraft Experience 披风，来自 [Villager Rescue（拯救村民大行动）](https://zh.minecraft.wiki/w/Minecraft_Experience%3A_Villager_Rescue)。
 - **月光小径**对应 Moonlight Trail 披风，沿用[线下体验的中文暂译](https://zh.minecraft.wiki/w/Minecraft_Experience%3A_Moonlight_Trail)。
 
+[Snowball Showdown](https://www.minecraft.net/en-us/article/snowball-showdown) 活动安排在 2026-12-26 至 2027-01-02。三件新披风可以提前试穿，寒肩、冬翼和扑跃为站内暂译。各自的发放日期在确认后补录。
+
 ## 发行记录
 
-[`released`](../src/core/official-capes.ts) 优先取玩家首次能在 Java 版取得披风的日期，基岩版独有的披风取该版发行日。按[分版本发行记录](https://minecraft.wiki/w/Cape#Cape_release_history)和 [capes.me](https://capes.me/cape-guide) 交叉核对。分批发放取首批，排除内测、创作者提前领取和单纯的预购资格。表中月日与所在行同年。
+[`released`](../src/core/official-capes.ts) 优先取玩家首次能在 Java 版取得披风的日期，基岩版独有的披风取该版发行日。按[分版本发行记录](https://minecraft.wiki/w/Cape#Cape_release_history)和 [capes.me](https://capes.me/cape-guide) 交叉核对。分批发放取首批，排除内测、创作者提前领取和单纯的预购资格。待发放的披风将 `released` 留为 `null`，按目录顺序放在末尾。表中月日与所在行同年。
 
 | ID                | 短名            | 英文名与资料                                                               | 排序日期   | 获取方式与时间依据                                                                                                                                                                                       |
 | ----------------- | --------------- | -------------------------------------------------------------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `minecon-2011`    | MINECON 2011    | [MINECON 2011](https://minecraft.wiki/w/MINECON_2011_Cape)                 | 2011-10-10 | MINECON 2011 参会者                                                                                                                                                                                      |
-| `minecon-2012`    | MINECON 2012    | [MINECON 2012](https://minecraft.wiki/w/MINECON_2012_Cape)                 | 2012-11-24 | MINECON 2012 参会者                                                                                                                                                                                      |
-| `minecon-2013`    | MINECON 2013    | [MINECON 2013](https://minecraft.wiki/w/MINECON_2013_Cape)                 | 2013-10-30 | MINECON 2013 参会者                                                                                                                                                                                      |
-| `minecon-2015`    | MINECON 2015    | [MINECON 2015](https://minecraft.wiki/w/MINECON_2015_Cape)                 | 2015-07-09 | MINECON 2015 参会者                                                                                                                                                                                      |
-| `minecon-2016`    | MINECON 2016    | [MINECON 2016](https://minecraft.wiki/w/MINECON_2016_Cape)                 | 2016-09-26 | MINECON 2016 参会者                                                                                                                                                                                      |
+| `minecon-2011`    | MINECON 2011    | [MineCon 2011](https://minecraft.wiki/w/MINECON_2011_Cape)                 | 2011-10-10 | MINECON 2011 参会者                                                                                                                                                                                      |
+| `minecon-2012`    | MINECON 2012    | [MineCon 2012](https://minecraft.wiki/w/MINECON_2012_Cape)                 | 2012-11-24 | MINECON 2012 参会者                                                                                                                                                                                      |
+| `minecon-2013`    | MINECON 2013    | [MineCon 2013](https://minecraft.wiki/w/MINECON_2013_Cape)                 | 2013-10-30 | MINECON 2013 参会者                                                                                                                                                                                      |
+| `minecon-2015`    | MINECON 2015    | [MineCon 2015](https://minecraft.wiki/w/MINECON_2015_Cape)                 | 2015-07-09 | MINECON 2015 参会者                                                                                                                                                                                      |
+| `minecon-2016`    | MINECON 2016    | [MineCon 2016](https://minecraft.wiki/w/MINECON_2016_Cape)                 | 2016-09-26 | MINECON 2016 参会者                                                                                                                                                                                      |
 | `migrator`        | 迁徙者          | [Migrator](https://mcprofiles.me/capes/official/migrator)                  | 2021-07-09 | [账号迁移](https://www.minecraft.net/en-us/article/java-edition-moving-house)分批开放，[06-24 首批迁移，约 07-09 开始发披风](https://minecraft.wiki/w/Migrator_Cape)                                     |
 | `vanilla`         | 香草            | [Vanilla](https://mcprofiles.me/capes/official/vanilla)                    | 2022-08-31 | [08-31 起自动发放](https://www.minecraft.net/en-us/article/introducing-vanilla-cape)，06-06 为资格分界日                                                                                                 |
 | `progress-pride`  | 进步骄傲        | [Progress Pride](https://minecraft.wiki/w/Progress_Pride_Cape)             | 2023-08-01 | 基岩版独有，在市场限时领取                                                                                                                                                                               |
@@ -43,6 +45,9 @@
 | `hero`            | 英雄            | [Hero](https://mcprofiles.me/capes/official/hero)                          | 2026-09-29 | [08-27 公布](https://minecraft.wiki/w/Hero_Cape)，[玩过《地下城》一代的玩家 09-29 起登录二代领取](https://www.minecraft.net/en-us/about-dungeons-ii)                                                     |
 | `twisted`         | 扭曲            | [Twisted](https://mcprofiles.me/capes/official/twisted)                    | 2026-09-29 | [预购条款列 06-06 至 09-28](https://www.minecraft.net/en-us/article/minecraft-dungeons-ii-date-announce)，[09-29 起登录二代](https://www.minecraft.net/en-us/article/minecraft-dungeons-ii-capes-promos) |
 | `snow-golem`      | 雪傀儡          | [Snow Golem](https://mcprofiles.me/capes/official/snow-golem)              | 2026-12-01 | [12-01 起在《地下城 II》兑换](https://www.minecraft.net/en-us/article/the-humblers-awaken)                                                                                                               |
+| `cold-shoulder`   | 寒肩            | [Cold Shoulder](https://namemc.com/cape/7da3425a5c89a94f)                  | 待发放     | Snowball Showdown                                                                                                                                                                                        |
+| `winter-wings`    | 冬翼            | [Winter Wings](https://namemc.com/cape/876b8183778be6cf)                   | 待发放     | Snowball Showdown                                                                                                                                                                                        |
+| `pounce`          | 扑跃            | [Pounce](https://namemc.com/cape/6f6cd36fd1dd02de)                         | 待发放     | Snowball Showdown                                                                                                                                                                                        |
 
 ## 同日顺序
 
@@ -52,13 +57,16 @@
   - [官网](https://www.minecraft.net/en-us/article/minecraft-dungeons-ii-capes-promos)写曙光活动于 9:00 AM PST 开始，[Wiki](https://minecraft.wiki/w/Aurora_Cape) 记为 07:00 UTC。采用实际穿戴记录判断先后。[MCProfiles](https://mcprofiles.me/capes/official/aurora) 在 07:24 UTC 已记录到穿戴者，早于[二代公开发售](https://store.playstation.com/en-us/concept/10008220/)的 08:00 UTC。
   - [英雄](https://minecraft.wiki/w/Hero_Cape)和[扭曲](https://minecraft.wiki/w/Twisted_Cape)均需登录二代。09-22 仅向部分创作者提前发放。两款公开发放的先后无法证实，沿用官方介绍顺序。
 
-## 纹理核验
+## 本地披风精灵图
 
-每件披风的缩略图、披风和鞘翅共用一张 64×32 的纹理。29 件 Java 版披风直接读取 Mojang 纹理服务器的 PNG，基岩版独有的[进步骄傲披风](https://minecraft.wiki/w/Progress_Pride_Cape#Textures)读取 Minecraft Wiki 收录的第 4 版纹理。网站不打包或转发原图。纹理加载失败时，选择器保留对应配色和纹样，试穿台可重试，皮肤合成和导出仍在本机完成。
+[原图目录](../src/assets/capes/source)按英文名保存 64×32 PNG。Java 版披风沿用 [NameMC](https://namemc.com/capes) 的拼写。原有 29 件 Java 版披风来自 Mojang 纹理服务器，基岩版独有的 [Progress Pride](https://minecraft.wiki/w/Progress_Pride_Cape#Textures) 使用 Minecraft Wiki 收录的第 4 版贴图。三件新披风使用随设计提供的原图。
 
-常规测试离线核对名称、发放日期、来源域名和顺序。更新目录时，设置环境变量 `CHECK_CAPES=1` 再运行 `pnpm test`。[联网测试](../tests/official-capes.test.ts)核对每张原图的跨域响应、尺寸和 SHA-256，并分别检查缩略图、披风背面和鞘翅翼面是否有可见像素。部分纹理 ID 与文件 SHA-256 不同，摘要以下载到的原始字节为准。
+运行 `pnpm capes`，按 [披风目录](../src/core/official-capes.ts)顺序将原图从左到右、从上到下排成两列，生成[精灵图](../src/assets/capes/official-capes.png)。当前 33 张原图占 17 行，尺寸为 128×544，末格透明。更新目录顺序、名称或原图后重新生成，再运行 `pnpm verify`。[离线测试](../tests/official-capes.test.ts)核对文件名、发放日期、原图 SHA-256 和每格的全部 RGBA 像素。
+
+生产构建只发布带内容哈希的精灵图。图库从每格的 (1, 1) 取 10×16 外侧图案，试穿台使用完整的 64×32 贴图预览披风和鞘翅。加载失败时图库保留系列纹样，在试穿台重试成功后补绘缩略图。皮肤合成和导出独立于背部装备。
 
 ## 本地披肩核对
 
 - `Twisted` 宽臂和细臂款的可见颜色都与扭曲吻合，和[电影活动的 Menace](https://www.minecraft.net/en-us/article/a-minecraft-movie-live-event) 没有相同的可见颜色。`Builder` 的倒置铁镐与 [Builder](https://minecraft.wiki/w/Builder_Cape) 一致，[Crafter](https://minecraft.wiki/w/Crafter_Cape) 的铁镐方向相反。
 - `Hero` 保留红金配色，`SakuraCape` 的粉色整体较暗。两款披肩上可见像素的 RGB 值都与各自的官方原图不同。64×64 披肩叠加到皮肤上，官方原图仅用于预览披风和鞘翅。
+- Cold Shoulder 配雪松、霜眠，Winter Wings 配冰羽、萤翼，Pounce 配绯绒、白尾。六款均提供粗壮和纤细臂型。肩顶和上臂的原有花纹移到内层，外层对应位置留空，领扣、羽片和绒边在外层凸起。斜侧面可看清两层交界。

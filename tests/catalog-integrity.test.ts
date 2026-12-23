@@ -11,60 +11,90 @@ import type { CapeId } from '../src/core/official-capes'
 import { adaptArms } from '../src/core/arms'
 import { composeShawl } from '../src/core/compose'
 import { CAPE_GROUPS, SHAWLS } from '../src/core/presets'
+import { readPixel } from '../src/core/raster'
 import { decodePngRaster } from '../src/lib/png'
 
 const folder = join(import.meta.dirname, '../src/assets/shawls')
 
-// 首项取纹理文件名的前缀，后续按展示顺序列出内置款式。没有款式的披风仍可试穿。
+// 按展示顺序列出内置款式。没有款式的披风仍可试穿。
 const catalog = {
-  'minecon-2011': ['953cac8b779fe413'],
-  'minecon-2012': ['a2e8d97ec79100e9'],
-  'minecon-2013': ['153b1a0dfcbae953'],
-  'minecon-2015': ['b0cc088407004473'],
-  'minecon-2016': ['e7dfea16dc83c97d'],
-  migrator: ['2340c0e03dd24a11', 'MigratorCape', 'MigratorBlack', 'MigratorRed'],
-  vanilla: ['f9a76537647989f9', 'VanillaCape'],
-  'progress-pride': ['Progress_Pride_Cape'],
-  sakura: ['afd553b39358a24e', 'SakuraCape', 'CherryBlossom', 'SakuraTrim'],
-  creeper: ['cd9d82ab17fd9202', '15Year', 'Creeper15Cape', 'Creeper15Coat'],
-  twitch: ['cb40a92e32b57fd7', 'PurpleHeart', 'TwitchShawl', 'TwitchCoat'],
-  tiktok: ['569b7f2a1d00d26f', 'TikTokShawl', 'Followers', 'TikTokCoat'],
-  mcc: ['56c35628fe1c4d59', 'MCCCrown', 'MCC'],
-  'villager-rescue': ['7658c5025c77cfac'],
-  eyeblossom: ['5c29410057e32abe', 'Eyeblossom'],
-  home: ['1de21419009db483'],
-  menace: ['dbc21e222528e30d'],
-  yearn: ['308b32a9e303155a'],
-  common: ['5ec930cdd2629c87'],
-  founders: ['99aba02ef05ec6aa'],
-  pan: ['28de4a81688ad18b'],
-  copper: ['5e6f3193e74cd16c', 'Copper'],
-  'zombie-horse': ['a3f6e4f14801f3ea', 'ZombieHorse'],
-  'moonlight-trail': ['fe8a02dfe9e390e4'],
-  crafter: ['479eacefa3cdd7ac'],
-  builder: ['2c579968c64c1719', 'Builder'],
-  aurora: ['7c418dfbd37412a5', 'Aurora', 'AuroraHood'],
-  hero: ['bb384a1079b9a6f2', 'Hero'],
-  twisted: ['24aafc451aa2cc34', 'Twisted'],
-  'snow-golem': ['8ceca07cadf7ab8e', 'SnowGolem', 'SnowGolemScarf'],
-} satisfies Record<CapeId, [texturePrefix: string, ...styles: string[]]>
+  'minecon-2011': [],
+  'minecon-2012': [],
+  'minecon-2013': [],
+  'minecon-2015': [],
+  'minecon-2016': [],
+  migrator: ['MigratorCape', 'MigratorBlack', 'MigratorRed'],
+  vanilla: ['VanillaCape'],
+  'progress-pride': [],
+  sakura: ['SakuraCape', 'CherryBlossom', 'SakuraTrim'],
+  creeper: ['15Year', 'Creeper15Cape', 'Creeper15Coat'],
+  twitch: ['PurpleHeart', 'TwitchShawl', 'TwitchCoat'],
+  tiktok: ['TikTokShawl', 'Followers', 'TikTokCoat'],
+  mcc: ['MCCCrown', 'MCC'],
+  'villager-rescue': [],
+  eyeblossom: ['Eyeblossom'],
+  home: [],
+  menace: [],
+  yearn: [],
+  common: [],
+  founders: [],
+  pan: [],
+  copper: ['Copper'],
+  'zombie-horse': ['ZombieHorse'],
+  'moonlight-trail': [],
+  crafter: [],
+  builder: ['Builder'],
+  aurora: ['Aurora', 'AuroraHood'],
+  hero: ['Hero'],
+  twisted: ['Twisted'],
+  'snow-golem': ['SnowGolem', 'SnowGolemScarf'],
+  'cold-shoulder': ['ColdShoulderCedar', 'ColdShoulderFrostSleep'],
+  'winter-wings': ['WinterWingsIceFeather', 'WinterWingsGlowwing'],
+  pounce: ['PounceCrimsonVelvet', 'PounceWhiteTail'],
+} satisfies Record<CapeId, string[]>
 
 describe('披肩目录', () => {
-  it('收录 30 件披风，其中 15 件配有 28 款披肩、51 张原图，23 款有双版原图', () => {
+  it('收录 33 件披风，其中 18 件配有 34 款披肩、63 张原图，29 款有双版原图', () => {
     const files = new Set(readdirSync(folder).filter((file) => file.endsWith('.png')))
     const pairs = SHAWLS.filter(({ id }) => files.has(`${id}.png`) && files.has(`${id}.slim.png`))
-    expect(CAPE_GROUPS).toHaveLength(30)
-    expect(CAPE_GROUPS.filter((group) => group.styles.length)).toHaveLength(15)
-    expect(SHAWLS).toHaveLength(28)
-    expect(files.size).toBe(51)
-    expect(pairs).toHaveLength(23)
+    expect(CAPE_GROUPS).toHaveLength(33)
+    expect(CAPE_GROUPS.filter((group) => group.styles.length)).toHaveLength(18)
+    expect(SHAWLS).toHaveLength(34)
+    expect(files.size).toBe(63)
+    expect(pairs).toHaveLength(29)
   })
 
-  it.each(CAPE_GROUPS)('$id 的官方纹理和款式与系列对应', ({ id, texture, styles }) => {
-    const [prefix, ...styleIds] = catalog[id]
-    expect(new URL(texture).pathname.split('/').at(-1)?.startsWith(prefix)).toBe(true)
-    expect(styles.map((style) => style.id)).toEqual(styleIds)
+  it.each(CAPE_GROUPS)('$id 的款式与系列对应', ({ id, styles }) => {
+    expect(styles.map((style) => style.id)).toEqual(catalog[id])
   })
+
+  const winterStyles = [...catalog['cold-shoulder'], ...catalog['winter-wings'], ...catalog.pounce]
+  it.each(winterStyles.flatMap((id) => [id + '.png', id + '.slim.png']))(
+    '%s 两肩露出内层花纹，袖边保留在外层',
+    async (file) => {
+      const image = await decodePngRaster(readFileSync(join(folder, file)))
+      const width = file.endsWith('.slim.png') ? 3 : 4
+      // 右臂外层在基础层下方，左臂外层在基础层右侧。
+      for (const [innerX, innerY, outerX, outerY] of [
+        [44, 16, 44, 32],
+        [36, 48, 52, 48],
+      ]) {
+        const colors = new Set<string>()
+        for (let y = 0; y < 6; y++) {
+          for (let x = 0; x < width; x++) {
+            const inner = readPixel(image, innerX + x, innerY + y)
+            expect(inner[3]).toBe(255)
+            expect(readPixel(image, outerX + x, outerY + y)[3]).toBe(0)
+            colors.add(inner.join(','))
+          }
+        }
+        expect(colors.size).toBeGreaterThan(1)
+        for (let x = 0; x < width; x++) {
+          expect(readPixel(image, outerX + x, outerY + 7)[3]).toBe(255)
+        }
+      }
+    },
+  )
 
   // 白边款从任一版自动适配到另一版，都会与作者原图相差 8 个像素。
   it.each([

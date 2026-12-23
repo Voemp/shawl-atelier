@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
+import { OFFICIAL_CAPES, OFFICIAL_CAPE_IDS } from '../src/core/official-capes'
 import { decodePngRaster, encodePngRaster } from '../src/lib/png'
 import { chrome, createTestPage, launchBrowser } from './browser'
 
@@ -256,13 +257,122 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
   it('默认选中有披肩，切到全部后可查看没有内置款的披风', async () => {
     const filters = page.getByRole('radiogroup', { name: '筛选披风' })
     const gallery = page.getByRole('radiogroup', { name: /^披风系列/ })
+    const hint = page.getByText('上下滚动', { exact: true })
+    expect(await hint.isVisible()).toBe(true)
     expect(await filters.getByRole('radio', { name: /^有披肩/, checked: true }).count()).toBe(1)
-    expect(await gallery.getByRole('radio').count()).toBe(15)
+    expect(await gallery.getByRole('radio').count()).toBe(18)
     expect(await gallery.getByRole('radio', { name: /暂无内置披肩/ }).count()).toBe(0)
     await filters.getByRole('radio', { name: /^全部/ }).click()
-    expect(await gallery.getByRole('radio').count()).toBe(30)
+    expect(await hint.isVisible()).toBe(true)
+    expect(await gallery.getByRole('radio').count()).toBe(33)
     expect(await gallery.getByRole('radio', { name: /暂无内置披肩/ }).count()).toBe(15)
     expect(await gallery.getByRole('radio', { name: /^樱花披风/, checked: true }).count()).toBe(1)
+  })
+
+  it(
+    '浏览全部披风并试穿六款新披肩，两种臂型与鞘翅共用一次本地精灵图请求',
+    { timeout: 20000 },
+    async () => {
+      const requests: string[] = []
+      page.on('request', (request) => {
+        const { hostname, pathname } = new URL(request.url())
+        if (
+          /official-capes-.*\.png$/.test(pathname) ||
+          /minecraft\.(net|wiki)$|namemc\.com$/.test(hostname)
+        ) {
+          requests.push(request.url())
+        }
+      })
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await page.reload()
+      await page.locator('canvas[aria-label*="穿戴樱花披风"]').waitFor()
+      await select(/^全部/)
+      const gallery = page.getByRole('radiogroup', { name: /^披风系列/ })
+      const thumbs = gallery.locator('canvas')
+      const pixels = await thumbs.evaluateAll((canvases) =>
+        canvases.map((canvas) => {
+          if (!(canvas instanceof HTMLCanvasElement)) return []
+          const context = canvas.getContext('2d')
+          return context ? Array.from(context.getImageData(0, 0, 10, 16).data) : []
+        }),
+      )
+      const faces = await Promise.all(
+        OFFICIAL_CAPE_IDS.map(async (id) => {
+          const file = OFFICIAL_CAPES[id].englishName + '.png'
+          const image = await decodePngRaster(readFileSync(join('src/assets/capes/source', file)))
+          const face: number[] = []
+          for (let y = 1; y <= 16; y++) {
+            const start = (y * image.width + 1) * 4
+            face.push(...image.data.subarray(start, start + 40))
+          }
+          return face
+        }),
+      )
+      expect(pixels).toEqual(faces)
+      await select(/^有披肩/)
+
+      async function tryPair(name: string, english: string, first: string, second: string) {
+        const tile = gallery.getByRole('radio', { name: new RegExp(english) })
+        expect(await tile.getAttribute('title')).toContain('待发放')
+        await tile.click()
+        await page.locator(`canvas[aria-label*="穿戴${name}披风"]`).waitFor()
+        const icons = page.locator('[data-theme] svg')
+        expect(await icons.count()).toBe(2)
+        const motifs = await icons.evaluateAll((nodes) => nodes.map((node) => node.innerHTML))
+        expect(motifs[0]).toBe(motifs[1])
+        expect(await icons.first().locator('path').count()).toBe(1)
+        await page.getByText(first + ' · 粗壮版', { exact: true }).waitFor()
+        expect(await page.locator('[data-name=author-name]').textContent()).toBe('披肩铺')
+        expect(await page.getByLabel('文件名').inputValue()).toBe('Skin_' + name + '_' + first)
+        await select('纤细')
+        await page.getByText(first + ' · 纤细版', { exact: true }).waitFor()
+        await select(second)
+        await page.getByText(second + ' · 纤细版', { exact: true }).waitFor()
+        expect(await page.getByLabel('文件名').inputValue()).toBe('Skin_' + name + '_' + second)
+        await select('鞘翅')
+        await page.locator(`canvas[aria-label*="穿戴${name}鞘翅"]`).waitFor()
+        await select('粗壮')
+        await page.getByText(second + ' · 粗壮版', { exact: true }).waitFor()
+        await select('披风')
+      }
+      await tryPair('寒肩', 'Cold Shoulder', '雪松', '霜眠')
+      await tryPair('冬翼', 'Winter Wings', '冰羽', '萤翼')
+      await tryPair('扑跃', 'Pounce', '绯绒', '白尾')
+      expect(requests).toHaveLength(1)
+      expect(requests[0]).toMatch(/^https:\/\/atelier\.test\/assets\/official-capes-[\w-]+\.png$/)
+    },
+  )
+
+  it('精灵图加载失败仍能导出，重试同步恢复缩略图与试穿台', async () => {
+    let ready = false
+    let retries = 0
+    await page.route('**/assets/official-capes-*.png', (route) => {
+      if (!ready) return route.fulfill({ status: 503, body: '' })
+      retries++
+      return route.fulfill({ path: join('dist', new URL(route.request().url()).pathname) })
+    })
+    await page.reload()
+    const retry = page.getByRole('button', { name: '重试加载樱花披风' })
+    await retry.waitFor()
+    expect(await page.getByRole('button', { name: '下载皮肤 PNG' }).isEnabled()).toBe(true)
+    const visible = () =>
+      page.locator('[data-name=cape-tile] canvas').evaluateAll(
+        (nodes) =>
+          nodes.filter(
+            (node) =>
+              node instanceof HTMLCanvasElement &&
+              node
+                .getContext('2d')
+                ?.getImageData(0, 0, 10, 16)
+                .data.some((v, i) => i % 4 === 3 && v > 0),
+          ).length,
+      )
+    expect(await visible()).toBe(0)
+    ready = true
+    await retry.click()
+    await page.locator('canvas[aria-label*="穿戴樱花披风"]').waitFor()
+    expect(await visible()).toBe(18)
+    expect(retries).toBe(1)
   })
 
   it('无配套款时单独试穿披风和鞘翅，筛选不换装，恢复示例后重新显示内置款', async () => {
@@ -287,7 +397,7 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
 
     await select('鞘翅')
     await select(/^有披肩/)
-    expect(await gallery.getByRole('radio').count()).toBe(15)
+    expect(await gallery.getByRole('radio').count()).toBe(18)
     expect(await gallery.getByRole('radio', { checked: true }).count()).toBe(0)
     expect(await stage.getAttribute('aria-label')).toContain('穿戴MINECON 2011鞘翅')
     await select(/^全部/)
@@ -768,21 +878,42 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
     expect(await notice.count()).toBe(0)
   })
 
-  it('跨系列切换时，披肩和背部装备接续加载共用一次等待', async () => {
+  it('精灵图已就绪时跨系列切换只等待披肩，背部装备无需额外解码', async () => {
     await slowRequests()
-    await page.evaluate(() => {
-      HTMLImageElement.prototype.decode = () => new Promise((resolve) => setTimeout(resolve, 500))
-    })
+    await page.evaluate(trackAssetFetches)
     await select(/^香草披风/)
     await page.clock.runFor(300)
     const notice = page.locator('[data-name=stage-pending]')
     expect(await notice.allTextContents()).toEqual(['正在更新预览'])
     await page.clock.runFor(200)
-    await page.locator('canvas[aria-label*="正在加载香草披风"]').waitFor()
-    expect(await notice.allTextContents()).toEqual(['正在加载披风'])
-    await page.clock.runFor(500)
     await page.locator('canvas[aria-label*="穿戴香草披风"]').waitFor()
     expect(await notice.count()).toBe(0)
+    expect(await page.evaluate(readAssetFetches)).toBe(2)
+  })
+
+  it('首次读取精灵图期间切换系列和装备，完成后只显示最新选择', async () => {
+    const gate = deferred()
+    let requests = 0
+    await page.route('**/assets/official-capes-*.png', async (route) => {
+      requests++
+      await gate.promise
+      await route.fulfill({ path: join('dist', new URL(route.request().url()).pathname) })
+    })
+    try {
+      await page.reload()
+      await page.locator('canvas[aria-label*="正在加载樱花披风"]').waitFor()
+      await select(/^冬翼披风/)
+      await page.locator('canvas[aria-label*="正在加载冬翼披风"]').waitFor()
+      await page.getByText('正在加载披风', { exact: true }).waitFor()
+      await select('鞘翅')
+      await page.locator('canvas[aria-label*="正在加载冬翼鞘翅"]').waitFor()
+      await page.getByText('正在加载鞘翅', { exact: true }).waitFor()
+    } finally {
+      gate.resolve()
+    }
+    await page.locator('canvas[aria-label*="穿戴冬翼鞘翅"]').waitFor()
+    expect(await page.locator('[data-name=stage-pending]').count()).toBe(0)
+    expect(requests).toBe(1)
   })
 
   it('作者等待满 300 毫秒再显示加载图标，换作者重新计时，切至站外作者立即清理', async () => {

@@ -114,6 +114,29 @@ const palettes = {
     motif:
       'M7 0h2v3h2v2H9v2h2V5h2v2h3v2h-3v2h-2V9H9v2h2v2H9v3H7v-3H5v-2h2V9H5v2H3V9H0V7h3V5h2v2h2V5H5V3h2z',
   },
+  'cold-shoulder': {
+    stops: ['#eaf8f3', '#c8eee3', '#a6dfd0'],
+    ink: '#075a4d',
+    // 冻尸：额前的冰棱、横眼和低垂的嘴。
+    accent: '#197568',
+    motif: 'M0 0h16v16H0z M1 2h14v1H7v1H5v2H3V4H1z M2 8h4v2H2z M10 8h4v2h-4z M6 12h4v2H6z',
+  },
+  'winter-wings': {
+    stops: ['#f1f7ff', '#dceaff', '#bed5fb'],
+    ink: '#234a88',
+    // 悦灵：方头、亮眼、展开的双翼和悬空的小尾巴。
+    accent: '#187ba9',
+    motif:
+      'M3 0h10v8h-2v1h2V7h1V5h1V4h1v6h-1v1h-2v3h-2v-2h-1v2H9v2H7v-2H6v-2H5v2H3v-3H1v-1H0V4h1v1h1v2h1v2h2V8H3z M5 3h2v3H5z M9 3h2v3H9z',
+  },
+  pounce: {
+    stops: ['#fff3f1', '#f6dcda', '#efc2c4'],
+    ink: '#782d49',
+    // 白狐：两端的方耳、宽眼距和居中的短吻。
+    accent: '#ce415a',
+    motif:
+      'M0 0h4v4h8V0h4v16H0z M1 2h2v2H1z M13 2h2v2h-2z M1 9h2v2H1z M13 9h2v2h-2z M2 13h3v-2h6v2h3v2H2z M6 12h4v2H6z',
+  },
 } satisfies Record<string, StagePalette>
 
 const pickaxe = 'M4 2h8v1h2v2h1v3h-2V6h-2V5H9v10H7V5H5v1H3v2H1V5h1V3h2z'

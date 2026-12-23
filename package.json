@@ -15,6 +15,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "capes": "node scripts/build-cape-atlas.ts",
     "build": "vite build",
     "preview": "vite preview",
     "check": "pnpm run lint && pnpm run fmt:check",

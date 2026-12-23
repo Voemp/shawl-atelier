@@ -1,12 +1,20 @@
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { OFFICIAL_CAPES, type CapeId } from '../src/core/official-capes'
+import {
+  ATLAS_WIDTH,
+  ATLAS_HEIGHT,
+  OFFICIAL_CAPES,
+  OFFICIAL_CAPE_IDS,
+  capePosition,
+  type CapeId,
+} from '../src/core/official-capes'
 import { readPixel, type RasterImage } from '../src/core/raster'
 import { decodePngRaster } from '../src/lib/png'
 
-// PNG 原始字节的 SHA-256，部分与纹理 URL 末尾的 ID 不同。
+// 保留原图的 SHA-256，裁切结果另按像素比对。
 const originals = {
   'minecon-2011': '953cac8b779fe41383e675ee2b86071a71658f2180f56fbce8aa315ea70e2ed6',
   'minecon-2012': 'a2e8d97ec79100e90a75d369d1b3ba81273c4f82bc1b737e934eed4a854be1b6',
@@ -38,6 +46,9 @@ const originals = {
   hero: '36c98d675068807a423e25444336ef118aae9d4983b57ff9de236b1737ef8d1e',
   twisted: 'e47990cfcf9009d4ad1356375134a4a42bc16188c1f392511856d62628f9c891',
   'snow-golem': '8ceca07cadf7ab8ece2cb9506f440ea3c69c28f6e0aec1c01b7c0e995ab40295',
+  'cold-shoulder': '333d34d7829ef8fe14c2c017b85a43d4ece18cedf596e0d5ebd0c61c5a8c873d',
+  'winter-wings': '4df5ad2aa5c424cf22aa6ff178641b4f1b0e5841251004281e66b04fc940eab0',
+  pounce: '474c8cc8bf4eef94710d47c9dba1d21088150b63192efc6d6c400f46dab4f3a0',
 } satisfies Record<CapeId, string>
 
 // 披风和鞘翅共用材质，两个朝外的面都宽 10 像素，不能只看整张图是否透明。
@@ -50,11 +61,11 @@ function hasVisibleFace(image: RasterImage, x: number, y: number, height: number
   return false
 }
 
-describe('official capes', () => {
-  const capes = Object.entries(OFFICIAL_CAPES)
-  const checksums = new Map(Object.entries(originals))
+describe('本地披风目录与精灵图', () => {
+  const folder = join(import.meta.dirname, '../src/assets/capes')
+  const atlas = decodePngRaster(readFileSync(join(folder, 'official-capes.png')))
 
-  it('keeps the documented release order, including ties', () => {
+  it('与文档顺序和发放日相符，待发放的系列排在最后', () => {
     const source = readFileSync(new URL('../docs/capes.md', import.meta.url), 'utf8')
     const documented = source
       .split(/\r?\n/)
@@ -68,48 +79,55 @@ describe('official capes', () => {
           date.trim(),
         ]
       })
-    expect(capes.map(([id, cape]) => [id, cape.name, cape.englishName, cape.released])).toEqual(
-      documented,
-    )
-    const dates = capes.map(([, cape]) => cape.released)
+    const capes = Object.entries(OFFICIAL_CAPES)
+    expect(
+      capes.map(([id, cape]) => [id, cape.name, cape.englishName, cape.released ?? '待发放']),
+    ).toEqual(documented)
+    const dates = capes.map(([, cape]) => cape.released ?? '待发放')
     expect(dates).toEqual(dates.toSorted())
-    expect(new Set(capes.map(([, cape]) => cape.texture)).size).toBe(capes.length)
+    expect(capes.filter(([, cape]) => !cape.released).map(([id]) => id)).toEqual([
+      'cold-shoulder',
+      'winter-wings',
+      'pounce',
+    ])
+    expect(OFFICIAL_CAPES['progress-pride'].bedrockOnly).toBe(true)
   })
 
-  it.each(capes)('核对 %s 的纹理来源和发行日期', (id, cape) => {
-    expect(checksums.get(id)).toMatch(/^[a-f0-9]{64}$/)
-    if (id === 'progress-pride') {
-      expect(cape).toMatchObject({ bedrockOnly: true })
-      expect(cape.texture).toBe(
-        'https://minecraft.wiki/images/Progress_Pride_Cape_%28texture%29_rv4.png?325fa',
-      )
-    } else {
-      expect(cape.texture).toMatch(/^https:\/\/textures\.minecraft\.net\/texture\/[a-f0-9]{64}$/)
-    }
-    expect(new Date(cape.released).toISOString().slice(0, 10)).toBe(cape.released)
-  })
-
-  // 常规测试可离线运行。更新目录时在线核验尺寸与原始字节。
-  if (process.env.CHECK_CAPES === '1') {
-    it.each(capes)(
-      '在线核验 %s 披风及鞘翅纹理',
-      async (id, cape) => {
-        const response = await fetch(cape.texture, {
-          headers: { Origin: 'http://localhost' },
-          redirect: 'error',
-          signal: AbortSignal.timeout(8000),
-        })
-        expect(response.ok).toBe(true)
-        expect(response.headers.get('access-control-allow-origin')).toBe('*')
-        const bytes = new Uint8Array(await response.arrayBuffer())
-        expect(createHash('sha256').update(bytes).digest('hex')).toBe(checksums.get(id))
-        const image = await decodePngRaster(bytes)
-        expect([image.width, image.height]).toEqual([64, 32])
-        expect(hasVisibleFace(image, 1, 1, 16), '披风缩略图').toBe(true)
-        expect(hasVisibleFace(image, 12, 1, 16), '披风背面').toBe(true)
-        expect(hasVisibleFace(image, 36, 2, 20), '鞘翅翼面').toBe(true)
-      },
-      10000,
+  it('原图按英文名一一归档，精灵图尺寸正确且小于单图总和', async () => {
+    const files = readdirSync(join(folder, 'source')).filter((name) => name.endsWith('.png'))
+    expect(files.toSorted()).toEqual(
+      OFFICIAL_CAPE_IDS.map((id) => OFFICIAL_CAPES[id].englishName + '.png').toSorted(),
     )
-  }
+    const bytes = files.reduce(
+      (sum, file) => sum + readFileSync(join(folder, 'source', file)).length,
+      0,
+    )
+    expect(readFileSync(join(folder, 'official-capes.png')).length).toBeLessThan(bytes)
+    const image = await atlas
+    expect([image.width, image.height]).toEqual([ATLAS_WIDTH, ATLAS_HEIGHT])
+    expect(new Set(OFFICIAL_CAPE_IDS.map((id) => JSON.stringify(capePosition(id)))).size).toBe(
+      files.length,
+    )
+  })
+
+  it.each(OFFICIAL_CAPE_IDS)('%s 保留完整的披风、背面及鞘翅像素', async (id) => {
+    const { englishName, released } = OFFICIAL_CAPES[id]
+    if (released) expect(new Date(released).toISOString().slice(0, 10)).toBe(released)
+    const png = readFileSync(join(folder, 'source', englishName + '.png'))
+    expect(createHash('sha256').update(png).digest('hex')).toBe(originals[id])
+    const image = await decodePngRaster(png)
+    expect([image.width, image.height]).toEqual([64, 32])
+    expect(hasVisibleFace(image, 1, 1, 16), '披风缩略图').toBe(true)
+    expect(hasVisibleFace(image, 12, 1, 16), '披风背面').toBe(true)
+    expect(hasVisibleFace(image, 36, 2, 20), '鞘翅翼面').toBe(true)
+    const { x, y } = capePosition(id)
+    const sprite = await atlas
+    const rowBytes = image.width * 4
+    for (let row = 0; row < image.height; row++) {
+      const start = ((y + row) * sprite.width + x) * 4
+      expect(sprite.data.subarray(start, start + rowBytes)).toEqual(
+        image.data.subarray(row * rowBytes, (row + 1) * rowBytes),
+      )
+    }
+  })
 })

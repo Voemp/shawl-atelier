@@ -3,7 +3,7 @@ import type { AuthorId } from './authors'
 import type { ModelSources } from './contracts'
 
 import skinSquintUrl from '../assets/examples/Skin_Squint.png?url'
-import { OFFICIAL_CAPES, type CapeId } from './official-capes'
+import { OFFICIAL_CAPES, OFFICIAL_CAPE_IDS, type CapeId } from './official-capes'
 
 export const BUILTIN_SKIN = {
   kind: 'skin',
@@ -66,6 +66,18 @@ const STYLES = {
     { id: 'SnowGolem', style: '无围巾', author: '373100342' },
     { id: 'SnowGolemScarf', style: '带围巾', author: '373100342' },
   ],
+  'cold-shoulder': [
+    { id: 'ColdShoulderCedar', style: '雪松', author: 'atelier' },
+    { id: 'ColdShoulderFrostSleep', style: '霜眠', author: 'atelier' },
+  ],
+  'winter-wings': [
+    { id: 'WinterWingsIceFeather', style: '冰羽', author: 'atelier' },
+    { id: 'WinterWingsGlowwing', style: '萤翼', author: 'atelier' },
+  ],
+  pounce: [
+    { id: 'PounceCrimsonVelvet', style: '绯绒', author: 'atelier' },
+    { id: 'PounceWhiteTail', style: '白尾', author: 'atelier' },
+  ],
 } as const satisfies Partial<Record<CapeId, readonly [Style, ...Style[]]>>
 
 const files: Partial<Record<string, string>> = import.meta.glob<string>('../assets/shawls/*.png', {
@@ -112,10 +124,7 @@ function makeGroup(id: CapeId) {
 
 export type CapeGroup = ReturnType<typeof makeGroup>
 
-export const CAPE_GROUPS = Object.keys(OFFICIAL_CAPES)
-  .filter((id): id is CapeId => Object.hasOwn(OFFICIAL_CAPES, id))
-  .map(makeGroup)
-  .toSorted((a, b) => a.released.localeCompare(b.released))
+export const CAPE_GROUPS = OFFICIAL_CAPE_IDS.map(makeGroup)
 
 export function capeGroup(id: CapeId): CapeGroup {
   const group = CAPE_GROUPS.find((cape) => cape.id === id)

@@ -67,6 +67,20 @@ it('resolves local references from index.html and only caches reachable hashed a
   }
 })
 
+const atlasFiles = files.filter((file) => /^assets\/official-capes-[\w-]{8}\.png$/.test(file))
+
+it('生产构建只发布一张本地披风精灵图，不包含外部纹理地址', () => {
+  expect(atlasFiles).toHaveLength(1)
+  expect(readFileSync(path.join(dist, atlasFiles[0]))).toEqual(
+    readFileSync(path.join(import.meta.dirname, '../src/assets/capes/official-capes.png')),
+  )
+  for (const name of files.filter((file) => file.endsWith('.js'))) {
+    expect(readFileSync(path.join(dist, name), 'utf8')).not.toMatch(
+      /textures\.minecraft\.net|minecraft\.wiki|namemc\.com/,
+    )
+  }
+})
+
 it('首屏只内置默认披肩，其他原图按内容哈希单独缓存', () => {
   const folder = path.resolve(import.meta.dirname, '../src/assets/shawls')
   const remaining = new Set(
@@ -76,6 +90,7 @@ it('首屏只内置默认披肩，其他原图按内容哈希单独缓存', () =
   )
   for (const file of files) {
     if (!file.startsWith('assets/') || !file.endsWith('.png')) continue
+    if (atlasFiles.includes(file)) continue
     const original = path.basename(file).replace(/-[\w-]{8}\.png$/, '.png')
     expect(remaining.delete(original), file).toBe(true)
     expect(readFileSync(path.join(dist, file))).toEqual(readFileSync(path.join(folder, original)))

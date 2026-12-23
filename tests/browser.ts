@@ -2,8 +2,6 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { chromium, type Browser } from 'playwright-core'
 
-import { encodePngRaster } from '../src/lib/png'
-
 export const chrome =
   process.env.CHROME_PATH ??
   [
@@ -25,20 +23,8 @@ export async function createTestPage(browser: Browser, devOrigin?: string) {
     offline: !devOrigin,
     reducedMotion: 'no-preference',
   })
-  const cape = await encodePngRaster({
-    width: 64,
-    height: 32,
-    data: new Uint8ClampedArray(64 * 32 * 4),
-  })
   await page.route('**/*', (route) => {
     const { origin, pathname } = new URL(route.request().url())
-    if (origin === 'https://textures.minecraft.net' || origin === 'https://minecraft.wiki') {
-      return route.fulfill({
-        contentType: 'image/png',
-        body: Buffer.from(cape),
-        headers: { 'Access-Control-Allow-Origin': '*' },
-      })
-    }
     if (origin === 'https://va.vercel-scripts.com' || pathname.startsWith('/_vercel/')) {
       return route.fulfill({ body: '', contentType: 'text/javascript' })
     }
