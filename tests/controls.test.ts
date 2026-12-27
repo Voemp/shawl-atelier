@@ -260,17 +260,17 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
     const hint = page.getByText('上下滚动', { exact: true })
     expect(await hint.isVisible()).toBe(true)
     expect(await filters.getByRole('radio', { name: /^有披肩/, checked: true }).count()).toBe(1)
-    expect(await gallery.getByRole('radio').count()).toBe(18)
+    expect(await gallery.getByRole('radio').count()).toBe(19)
     expect(await gallery.getByRole('radio', { name: /暂无内置披肩/ }).count()).toBe(0)
     await filters.getByRole('radio', { name: /^全部/ }).click()
     expect(await hint.isVisible()).toBe(true)
-    expect(await gallery.getByRole('radio').count()).toBe(33)
+    expect(await gallery.getByRole('radio').count()).toBe(34)
     expect(await gallery.getByRole('radio', { name: /暂无内置披肩/ }).count()).toBe(15)
     expect(await gallery.getByRole('radio', { name: /^樱花披风/, checked: true }).count()).toBe(1)
   })
 
   it(
-    '浏览全部披风并试穿六款新披肩，两种臂型与鞘翅共用一次本地精灵图请求',
+    '浏览全部披风并试穿八款冬日披肩，两种臂型与鞘翅共用一次本地精灵图请求',
     { timeout: 20000 },
     async () => {
       const requests: string[] = []
@@ -340,6 +340,7 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
       await tryPair('寒肩', 'Cold Shoulder', '雪松', '霜眠')
       await tryPair('冬翼', 'Winter Wings', '冰羽', '萤翼')
       await tryPair('扑跃', 'Pounce', '绯绒', '白尾')
+      await tryPair('雪崩', 'Avalanche', '霜冠', '金穗')
       expect(requests).toHaveLength(1)
       expect(requests[0]).toMatch(/^https:\/\/atelier\.test\/assets\/official-capes-[\w-]+\.png$/)
     },
@@ -373,7 +374,7 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
     ready = true
     await retry.click()
     await page.locator('canvas[aria-label*="穿戴樱花披风"]').waitFor()
-    expect(await visible()).toBe(18)
+    expect(await visible()).toBe(19)
     expect(retries).toBe(1)
   })
 
@@ -399,7 +400,7 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
 
     await select('鞘翅')
     await select(/^有披肩/)
-    expect(await gallery.getByRole('radio').count()).toBe(18)
+    expect(await gallery.getByRole('radio').count()).toBe(19)
     expect(await gallery.getByRole('radio', { checked: true }).count()).toBe(0)
     expect(await stage.getAttribute('aria-label')).toContain('穿戴MINECON 2011鞘翅')
     await select(/^全部/)

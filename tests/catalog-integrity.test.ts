@@ -51,24 +51,30 @@ const catalog = {
   'cold-shoulder': ['ColdShoulderCedar', 'ColdShoulderFrostSleep'],
   'winter-wings': ['WinterWingsIceFeather', 'WinterWingsGlowwing'],
   pounce: ['PounceCrimsonVelvet', 'PounceWhiteTail'],
+  avalanche: ['AvalancheFrostCrown', 'AvalancheGoldTassel'],
 } satisfies Record<CapeId, string[]>
 
 describe('披肩目录', () => {
-  it('收录 33 件披风，其中 18 件配有 34 款披肩、63 张原图，29 款有双版原图', () => {
+  it('收录 34 件披风，其中 19 件配有 36 款披肩、67 张原图，31 款有双版原图', () => {
     const files = new Set(readdirSync(folder).filter((file) => file.endsWith('.png')))
     const pairs = SHAWLS.filter(({ id }) => files.has(`${id}.png`) && files.has(`${id}.slim.png`))
-    expect(CAPE_GROUPS).toHaveLength(33)
-    expect(CAPE_GROUPS.filter((group) => group.styles.length)).toHaveLength(18)
-    expect(SHAWLS).toHaveLength(34)
-    expect(files.size).toBe(63)
-    expect(pairs).toHaveLength(29)
+    expect(CAPE_GROUPS).toHaveLength(34)
+    expect(CAPE_GROUPS.filter((group) => group.styles.length)).toHaveLength(19)
+    expect(SHAWLS).toHaveLength(36)
+    expect(files.size).toBe(67)
+    expect(pairs).toHaveLength(31)
   })
 
   it.each(CAPE_GROUPS)('$id 的款式与系列对应', ({ id, styles }) => {
     expect(styles.map((style) => style.id)).toEqual(catalog[id])
   })
 
-  const winterStyles = [...catalog['cold-shoulder'], ...catalog['winter-wings'], ...catalog.pounce]
+  const winterStyles = [
+    ...catalog['cold-shoulder'],
+    ...catalog['winter-wings'],
+    ...catalog.pounce,
+    ...catalog.avalanche,
+  ]
   it.each(winterStyles.flatMap((id) => [id + '.png', id + '.slim.png']))(
     '%s 两肩露出内层花纹，袖边保留在外层',
     async (file) => {
@@ -91,6 +97,29 @@ describe('披肩目录', () => {
         expect(colors.size).toBeGreaterThan(1)
         for (let x = 0; x < width; x++) {
           expect(readPixel(image, outerX + x, outerY + 7)[3]).toBe(255)
+        }
+      }
+    },
+  )
+
+  it.each(['.png', '.slim.png'])(
+    '雪崩 %s 仅霜冠在头部外层环绕王冠，金穗保留原头部',
+    async (suffix) => {
+      const crown = await decodePngRaster(
+        readFileSync(join(folder, 'AvalancheFrostCrown' + suffix)),
+      )
+      const tassel = await decodePngRaster(
+        readFileSync(join(folder, 'AvalancheGoldTassel' + suffix)),
+      )
+      // 头部占前 16 行，左半为基础层，右半为外层。王冠只占顶面边缘和四周最上方三行。
+      for (let y = 0; y < 16; y++) {
+        for (let x = 0; x < 64; x++) {
+          expect(readPixel(tassel, x, y)[3]).toBe(0)
+          const band = x >= 32 && y >= 8 && y <= 10
+          const rim = x >= 40 && x < 48 && y < 8 && (x === 40 || x === 47 || y === 0 || y === 7)
+          const alpha = readPixel(crown, x, y)[3]
+          if (!band && !rim) expect(alpha).toBe(0)
+          if (band && y === 9) expect(alpha).toBe(255)
         }
       }
     },

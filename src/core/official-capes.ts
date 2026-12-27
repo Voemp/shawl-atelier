@@ -174,6 +174,11 @@ export const OFFICIAL_CAPES = {
     englishName: 'Pounce',
     released: null,
   },
+  avalanche: {
+    name: '雪崩',
+    englishName: 'Avalanche',
+    released: null,
+  },
 } as const
 
 export type CapeId = keyof typeof OFFICIAL_CAPES

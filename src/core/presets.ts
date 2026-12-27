@@ -78,6 +78,10 @@ const STYLES = {
     { id: 'PounceCrimsonVelvet', style: '绯绒', author: '274872752' },
     { id: 'PounceWhiteTail', style: '白尾', author: '274872752' },
   ],
+  avalanche: [
+    { id: 'AvalancheFrostCrown', style: '霜冠', author: '274872752' },
+    { id: 'AvalancheGoldTassel', style: '金穗', author: '274872752' },
+  ],
 } as const satisfies Partial<Record<CapeId, readonly [Style, ...Style[]]>>
 
 const files: Partial<Record<string, string>> = import.meta.glob<string>('../assets/shawls/*.png', {

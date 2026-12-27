@@ -137,6 +137,13 @@ const palettes = {
     motif:
       'M0 0h4v4h8V0h4v16H0z M1 2h2v2H1z M13 2h2v2h-2z M1 9h2v2H1z M13 9h2v2h-2z M2 13h3v-2h6v2h3v2H2z M6 12h4v2H6z',
   },
+  avalanche: {
+    stops: ['#f2fcff', '#d6f1f8', '#addce9'],
+    ink: '#235b74',
+    // 王冠中央留出冰晶的轮廓。
+    accent: '#c2691b',
+    motif: 'M0 3h3v2h1v1h2V3h1V1h2v2h1v3h2V5h1V3h3v9H0z M7 6h2v1h1v2H9v1H7V9H6V7h1z M1 13h14v2H1z',
+  },
 } satisfies Record<string, StagePalette>
 
 const pickaxe = 'M4 2h8v1h2v2h1v3h-2V6h-2V5H9v10H7V5H5v1H3v2H1V5h1V3h2z'

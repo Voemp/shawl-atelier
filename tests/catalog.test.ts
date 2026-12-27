@@ -100,6 +100,8 @@ describe('shawl catalog', () => {
       'WinterWingsGlowwing',
       'PounceCrimsonVelvet',
       'PounceWhiteTail',
+      'AvalancheFrostCrown',
+      'AvalancheGoldTassel',
     ] as const) {
       expect(links.get(id)).toBe('https://space.bilibili.com/274872752')
     }

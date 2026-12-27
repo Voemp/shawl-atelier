@@ -49,6 +49,7 @@ const originals = {
   'cold-shoulder': '333d34d7829ef8fe14c2c017b85a43d4ece18cedf596e0d5ebd0c61c5a8c873d',
   'winter-wings': '4df5ad2aa5c424cf22aa6ff178641b4f1b0e5841251004281e66b04fc940eab0',
   pounce: '474c8cc8bf4eef94710d47c9dba1d21088150b63192efc6d6c400f46dab4f3a0',
+  avalanche: '21c29e92c044fd199784ae86bce4b1e8ef8ddafb8d47d8d6bd59e30dde0ba031',
 } satisfies Record<CapeId, string>
 
 // 披风和鞘翅共用材质，两个朝外的面都宽 10 像素，不能只看整张图是否透明。
@@ -89,6 +90,7 @@ describe('本地披风目录与精灵图', () => {
       'cold-shoulder',
       'winter-wings',
       'pounce',
+      'avalanche',
     ])
     expect(OFFICIAL_CAPES['progress-pride'].bedrockOnly).toBe(true)
   })

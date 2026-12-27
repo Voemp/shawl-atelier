@@ -1,13 +1,13 @@
 # 官方披风与发行顺序
 
-截至 2026-12-22，披肩铺收录 30 件已发放的官方披风和 3 件待发放的披风。范围包括普通玩家通过购买、登录游戏或参加公开活动能获得的披风，也保留已结束活动的奖励。不收录员工专属、个人特赠、比赛获奖、翻译或其他社区贡献奖励，以及临时展示、测试用或绑定皮肤包的披风。试穿无需登录，也不会给账号发放披风。
+截至 2026-12-27，披肩铺收录 34 件官方披风，其中 30 件已登记发放日期，4 件待确认。范围包括普通玩家通过购买、登录游戏或参加公开活动能获得的披风，也保留已结束活动的奖励。不收录员工专属、个人特赠、比赛获奖、翻译或其他社区贡献奖励，以及临时展示、测试用或绑定皮肤包的披风。试穿无需登录，也不会给账号发放披风。
 
 新增披风的中文名参考[中文 Minecraft Wiki](https://zh.minecraft.wiki/w/披风)，已有系列保留原短名。Pan 指薄煎饼。[电影活动](https://www.minecraft.net/en-us/article/a-minecraft-movie-live-event)的 Home、Menace 和 Yearn 分别显示为家园、入侵和渴望。两件线下体验披风按活动简称显示，方便区分。
 
 - **村民救援**对应 Minecraft Experience 披风，来自 [Villager Rescue（拯救村民大行动）](https://zh.minecraft.wiki/w/Minecraft_Experience%3A_Villager_Rescue)。
 - **月光小径**对应 Moonlight Trail 披风，沿用[线下体验的中文暂译](https://zh.minecraft.wiki/w/Minecraft_Experience%3A_Moonlight_Trail)。
 
-[Snowball Showdown](https://www.minecraft.net/en-us/article/snowball-showdown) 活动安排在 2026-12-26 至 2027-01-02。三件新披风可以提前试穿，寒肩、冬翼和扑跃为站内暂译。各自的发放日期在确认后补录。
+[Snowball Showdown](https://www.minecraft.net/en-us/article/snowball-showdown) 活动时间为 2026-12-26 至 2027-01-02（太平洋时间）。三件队伍披风寒肩、冬翼、扑跃和冠军披风雪崩均可试穿。中文名为站内暂译，发放日期在确认后补录。
 
 ## 发行记录
 
@@ -48,6 +48,7 @@
 | `cold-shoulder`   | 寒肩            | [Cold Shoulder](https://namemc.com/cape/7da3425a5c89a94f)                  | 待发放     | Snowball Showdown                                                                                                                                                                                        |
 | `winter-wings`    | 冬翼            | [Winter Wings](https://namemc.com/cape/876b8183778be6cf)                   | 待发放     | Snowball Showdown                                                                                                                                                                                        |
 | `pounce`          | 扑跃            | [Pounce](https://namemc.com/cape/6f6cd36fd1dd02de)                         | 待发放     | Snowball Showdown                                                                                                                                                                                        |
+| `avalanche`       | 雪崩            | [Avalanche](https://www.minecraft.net/en-us/article/snowball-showdown)     | 待发放     | Snowball Showdown 冠军披风                                                                                                                                                                               |
 
 ## 同日顺序
 
@@ -59,9 +60,9 @@
 
 ## 本地披风精灵图
 
-[原图目录](../src/assets/capes/source)按英文名保存 64×32 PNG。Java 版披风沿用 [NameMC](https://namemc.com/capes) 的拼写。原有 29 件 Java 版披风来自 Mojang 纹理服务器，基岩版独有的 [Progress Pride](https://minecraft.wiki/w/Progress_Pride_Cape#Textures) 使用 Minecraft Wiki 收录的第 4 版贴图。三件新披风使用随设计提供的原图。
+[原图目录](../src/assets/capes/source)按英文名保存 64×32 PNG。Java 版披风沿用 [NameMC](https://namemc.com/capes) 的拼写。原有 29 件 Java 版披风来自 Mojang 纹理服务器，基岩版独有的 [Progress Pride](https://minecraft.wiki/w/Progress_Pride_Cape#Textures) 使用 Minecraft Wiki 收录的第 4 版贴图。四件 Snowball Showdown 披风使用随设计提供的原图。
 
-运行 `pnpm capes`，按 [披风目录](../src/core/official-capes.ts)顺序将原图从左到右、从上到下排成两列，生成[精灵图](../src/assets/capes/official-capes.png)。当前 33 张原图占 17 行，尺寸为 128×544，末格透明。更新目录顺序、名称或原图后重新生成，再运行 `pnpm verify`。[离线测试](../tests/official-capes.test.ts)核对文件名、发放日期、原图 SHA-256 和每格的全部 RGBA 像素。
+运行 `pnpm capes`，按 [披风目录](../src/core/official-capes.ts)顺序将原图从左到右、从上到下排成两列，生成[精灵图](../src/assets/capes/official-capes.png)。当前 34 张原图排满 17 行，尺寸为 128×544。更新目录顺序、名称或原图后重新生成，再运行 `pnpm verify`。[离线测试](../tests/official-capes.test.ts)核对文件名、发放日期、原图 SHA-256 和每格的全部 RGBA 像素。
 
 生产构建只发布带内容哈希的精灵图。图库从每格的 (1, 1) 取 10×16 外侧图案，试穿台使用完整的 64×32 贴图预览披风和鞘翅。加载失败时图库保留系列纹样，在试穿台重试成功后补绘缩略图。皮肤合成和导出独立于背部装备。
 
@@ -70,3 +71,4 @@
 - `Twisted` 宽臂和细臂款的可见颜色都与扭曲吻合，和[电影活动的 Menace](https://www.minecraft.net/en-us/article/a-minecraft-movie-live-event) 没有相同的可见颜色。`Builder` 的倒置铁镐与 [Builder](https://minecraft.wiki/w/Builder_Cape) 一致，[Crafter](https://minecraft.wiki/w/Crafter_Cape) 的铁镐方向相反。
 - `Hero` 保留红金配色，`SakuraCape` 的粉色整体较暗。两款披肩上可见像素的 RGB 值都与各自的官方原图不同。64×64 披肩叠加到皮肤上，官方原图仅用于预览披风和鞘翅。
 - Cold Shoulder 配雪松、霜眠，Winter Wings 配冰羽、萤翼，Pounce 配绯绒、白尾。六款均提供粗壮和纤细臂型。肩顶和上臂的原有花纹移到内层，外层对应位置留空，领扣、羽片和绒边在外层凸起。斜侧面可看清两层交界。
+- Avalanche 配霜冠和金穗，两款均为双层披肩，提供粗壮和纤细版。霜冠的冰晶王冠叠在头部外层，随皮肤一起导出。金穗的围领斜搭在胸前，保留原皮肤的发型和头饰。
