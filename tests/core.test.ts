@@ -38,6 +38,46 @@ function visible(width: number, height: number): RasterImage {
 }
 
 describe('composeShawl', () => {
+  it.each([
+    ['躯干', 20, 20, 20, 36],
+    ['右肩', 44, 16, 44, 32],
+    ['左肩', 36, 48, 52, 48],
+    ['右腿', 4, 20, 4, 36],
+    ['左腿', 20, 52, 4, 52],
+    ['头部', 8, 8, 40, 8],
+  ] as const)('%s 只移除披肩一层覆盖处的原皮肤二层', (_, x, y, ox, oy) => {
+    const skin = blank(64, 64)
+    const cape = blank(64, 64)
+    const base = (y * 64 + x) * 4
+    const outer = (oy * 64 + ox) * 4
+    skin.data.fill(255, outer, outer + 8)
+    cape.data.set([20, 30, 40, 255], base)
+
+    const { image, stats } = composeShawl(skin, cape)
+    expectPixels(image.data.subarray(base, base + 4), [[20, 30, 40, 255]])
+    expectPixels(image.data.subarray(outer, outer + 8), [
+      [0, 0, 0, 0],
+      [255, 255, 255, 255],
+    ])
+    expect(skin.data[outer + 3]).toBe(255)
+    expect(stats).toMatchObject({ appliedPixels: 1, changedPixels: 2 })
+  })
+
+  it('高清皮肤保留披肩自身的半透明二层，按最终像素统计改动', () => {
+    const skin = blank(128, 128)
+    const cape = blank(64, 64)
+    const detail = [30, 40, 50, 128]
+    cape.data.set([10, 20, 30, 128], (20 * 64 + 20) * 4)
+    cape.data.set(detail, (36 * 64 + 20) * 4)
+    const outer = (72 * 128 + 40) * 4
+    skin.data.set(detail, outer)
+    skin.data.fill(255, outer + 4, outer + 8)
+
+    const { image, stats } = composeShawl(skin, cape)
+    expectPixels(image.data.subarray(outer, outer + 8), [detail, detail])
+    expect(stats).toMatchObject({ appliedPixels: 8, changedPixels: 7 })
+  })
+
   it('reproduces the supplied Sakura example pixel for pixel', async () => {
     const skin = await decodePngRaster(fixture('../src/assets/examples/Skin_Squint.png'))
     const cape = await decodePngRaster(fixture('../src/assets/shawls/SakuraCape.png'))
@@ -62,18 +102,41 @@ describe('composeShawl', () => {
     ['../src/assets/shawls/VanillaCape.png', 'Skin_VanillaCape.expected.png', 353],
     ['./fixtures/TikTokCape.png', 'Skin_TikTokCape.expected.png', 325],
   ])(
-    'matches the supplied %s result pixel for pixel',
+    '与 %s 的历史成品逐像素一致，仅移除遮挡披肩的外层',
     async (capeFile, expectedFile, capePixels) => {
       const skin = await decodePngRaster(fixture('../src/assets/examples/Skin_Squint.png'))
       const cape = await decodePngRaster(fixture(capeFile))
       const expected = await decodePngRaster(fixture(`./fixtures/${expectedFile}`))
+      // Vanilla 历史成品留下了 12 个遮挡披肩的躯干外层像素。
+      const covered =
+        expectedFile === 'Skin_VanillaCape.expected.png'
+          ? [
+              [19, 37],
+              [33, 38],
+              [38, 38],
+              [34, 39],
+              [35, 39],
+              [36, 39],
+              [37, 39],
+              [22, 40],
+              [25, 40],
+              [22, 41],
+              [25, 41],
+              [22, 42],
+            ]
+          : []
+      for (const [x, y] of covered) {
+        const offset = (y * 64 + x) * 4
+        expect(cape.data[offset - 16 * 64 * 4 + 3]).toBe(255)
+        expected.data.fill(0, offset, offset + 4)
+      }
 
       const result = composeShawl(skin, cape)
 
       expect(Array.from(result.image.data)).toEqual(Array.from(expected.data))
       expect(result.stats).toMatchObject({
         appliedPixels: capePixels,
-        changedPixels: capePixels,
+        changedPixels: capePixels + covered.length,
       })
     },
   )

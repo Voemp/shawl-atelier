@@ -61,18 +61,55 @@ export function buildDiffPreview(skin: RasterImage, result: RasterImage): Raster
   return { width: result.width, height: result.height, data }
 }
 
+// 64×64 皮肤中各部位的基础层起点、外层起点、正面宽度和侧面宽度。
+const layers = [
+  [0, 0, 32, 0, 8, 8], // 头
+  [16, 16, 16, 32, 8, 4], // 躯干
+  [40, 16, 40, 32, 4, 4], // 右臂
+  [32, 48, 48, 48, 4, 4], // 左臂
+  [0, 16, 0, 32, 4, 4], // 右腿
+  [16, 48, 0, 48, 4, 4], // 左腿
+] as const
+
+function clearCoveredOuterLayer(
+  output: Uint8ClampedArray,
+  width: number,
+  cape: RasterImage,
+  columns: Uint32Array,
+) {
+  const unit = width / 64
+  const target = pixelWords(output)
+  for (const [x, y, ox, oy, face, depth] of layers) {
+    for (let row = 0; row < 16 * unit; row++) {
+      // 顶面和底面两侧是未使用的留白。
+      const inset = row < depth * unit ? depth * unit : 0
+      const end = 2 * (face + depth) * unit - inset
+      const sourceRow = Math.floor(((y * unit + row) * cape.height) / width) * cape.width
+      const outer = (oy * unit + row) * width + ox * unit
+      for (let col = inset; col < end; col++) {
+        if (output[(outer + col) * 4 + 3] === 0) continue
+        const base = sourceRow + columns[x * unit + col]
+        if (cape.data[base * 4 + 3] !== 0) target[outer + col] = 0
+      }
+    }
+  }
+}
+
 export function composeShawl(skin: RasterImage, cape: RasterImage): Composition {
   const { width, height } = skin
   const output = new Uint8ClampedArray(skin.data)
   const target = pixelWords(output)
   const source = pixelWords(cape.data)
   const columns = nearestColumns(cape.width, width)
+  // 先移除会遮挡披肩的原皮肤外层，再叠加披肩自己的两层。
+  if (width === height && width % 64 === 0) {
+    clearCoveredOuterLayer(output, width, cape, columns)
+  }
   // 整数倍放大时，透明源像素对应的整段皮肤都能跳过。非整数倍的段长不固定。
   const transparentStep = width % cape.width === 0 ? width / cape.width : 1
 
   let opaquePixels = 0
   let translucentPixels = 0
-  let changedPixels = 0
 
   for (let y = 0; y < height; y++) {
     const row = Math.floor((y * cape.height) / height) * cape.width
@@ -87,7 +124,6 @@ export function composeShawl(skin: RasterImage, cape: RasterImage): Composition 
 
       const pixel = y * width + x
       const offset = pixel * 4
-      const original = target[pixel]
       const sa = output[offset + 3]
       if (ca === 255) opaquePixels++
       else translucentPixels++
@@ -104,12 +140,16 @@ export function composeShawl(skin: RasterImage, cape: RasterImage): Composition 
         }
         output[offset + 3] = Math.round(outAlpha * 255)
       }
-      if (target[pixel] !== original) changedPixels++
       x++
     }
   }
 
   const totalPixels = width * height
+  const original = pixelWords(skin.data)
+  let changedPixels = 0
+  for (let i = 0; i < totalPixels; i++) {
+    if (target[i] !== original[i]) changedPixels++
+  }
   return {
     image: { width, height, data: output },
     stats: {
