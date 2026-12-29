@@ -23,9 +23,9 @@ function limitStem(stem: string): string {
 }
 
 // 内置款传系列原名和款式名，自定义款传「自定义」和用户上传的文件名。
-export function suggestOutputStem(capeName: string, shawlName: string): string {
+export function suggestOutputStem(capeName: string, shawlName: string, forJava = false): string {
   const names = [capeName, shawlName].map(cleanSourceStem).filter(Boolean)
-  return limitStem(['Skin', ...names].join('_'))
+  return limitStem([forJava ? 'Skin_Java' : 'Skin', ...names].join('_'))
 }
 
 export function normalizeOutputStem(raw: string, fallback: string): string {

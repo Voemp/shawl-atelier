@@ -1,5 +1,7 @@
 import type { RasterImage } from './raster'
 
+import { TEXTURE_UNIT } from './contracts'
+
 export interface ComposeStats {
   readonly width: number
   readonly height: number
@@ -46,6 +48,17 @@ export function scaleNearest(image: RasterImage, width: number, height: number):
     }
   }
   return { width, height, data: new Uint8ClampedArray(target.buffer) }
+}
+
+export function javaTexture(image: RasterImage): RasterImage {
+  const scaled = scaleNearest(image, TEXTURE_UNIT, TEXTURE_UNIT)
+  const data = scaled === image ? image.data.slice() : scaled.data
+  // 右臂两层右侧的 8×32 不参与粗壮或纤细模型渲染。只在官网副本中留空，
+  // 让即使各通道都难压缩的贴图也有空间容纳 PNG 文件头和行过滤字节。
+  for (let y = 16; y < 48; y++) {
+    data.fill(0, (y * TEXTURE_UNIT + 56) * 4, (y + 1) * TEXTURE_UNIT * 4)
+  }
+  return { width: TEXTURE_UNIT, height: TEXTURE_UNIT, data }
 }
 
 export function buildDiffPreview(skin: RasterImage, result: RasterImage): RasterImage {

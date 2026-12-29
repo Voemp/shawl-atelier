@@ -10,7 +10,7 @@ import type { PlayerModel } from '../src/core/contracts'
 import type { RasterImage } from '../src/core/raster'
 
 import { stageSkinCanvas } from '../src/components/stage-skin'
-import { composeShawl } from '../src/core/compose'
+import { composeShawl, javaTexture } from '../src/core/compose'
 import { decodePngRaster } from '../src/lib/png'
 
 // 从 skinview3d 自己的依赖中解析，确保测试运行的是 loadSkin 使用的那一版。
@@ -73,9 +73,12 @@ describe.each(models)('stage skin for %s', (model) => {
     shawl = await decodePngRaster(readFileSync(new URL(file, import.meta.url)))
   })
 
-  it('keeps the top-left pixel outside all six faces of every inner and outer layer', () => {
+  it('预览和官网版清空的区域均不与模型内外层的任何面重叠', () => {
     const skin = new SkinObject()
     skin.modelType = model
+    const data = new Uint8ClampedArray(64 * 64 * 4).fill(255)
+    const copy = javaTexture({ width: 64, height: 64, data })
+    expect(data.every((value) => value === 255)).toBe(true)
     let faces = 0
     skin.traverse((part) => {
       if (!('geometry' in part)) return
@@ -90,7 +93,15 @@ describe.each(models)('stage skin for %s', (model) => {
       // 每面四个 UV 顶点，V 轴从下往上。64×64 的左上角像素覆盖所有高清尺寸的同一像素。
       for (let i = 0; i < uv.array.length; i += 8) {
         const [u, v, u2, v2, u3, v3, u4, v4] = uv.array.subarray(i, i + 8)
-        expect(Math.min(u, u2, u3, u4) >= 1 / 64 || Math.max(v, v2, v3, v4) <= 63 / 64).toBe(true)
+        const left = Math.min(u, u2, u3, u4) * 64
+        const right = Math.max(u, u2, u3, u4) * 64
+        const top: number = (1 - Math.max(v, v2, v3, v4)) * 64
+        const bottom = (1 - Math.min(v, v2, v3, v4)) * 64
+        expect(left >= 1 || top >= 1).toBe(true)
+        for (let y = top; y < bottom; y++) {
+          const row = copy.data.subarray((y * 64 + left) * 4, (y * 64 + right) * 4)
+          assert(!row.includes(0), `官网版清除了第 ${faces + 1} 个面的第 ${y} 行`)
+        }
         faces++
       }
     })

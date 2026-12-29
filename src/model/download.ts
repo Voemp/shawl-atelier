@@ -3,6 +3,8 @@ import type { RasterImage } from '../core/raster'
 import { JAVA_SKIN_MAX_BYTES, TEXTURE_UNIT } from '../core/contracts'
 import { encodePngBlob } from '../lib/png'
 
+export type ExportMode = 'original' | 'java'
+
 export type DownloadFeedback =
   | { readonly kind: 'idle' }
   | { readonly kind: 'saved' }

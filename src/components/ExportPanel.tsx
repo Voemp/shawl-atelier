@@ -4,12 +4,16 @@ import { Input, InputGroup } from '@ui-sdk/solid/input'
 import { Show, createMemo } from 'solid-js'
 
 import type { ComposeStats } from '../core/compose'
-import type { DownloadFeedback } from '../model/download'
+import type { DownloadFeedback, ExportMode } from '../model/download'
 
+import { TEXTURE_UNIT } from '../core/contracts'
+import { ChoiceBar, ChoiceItem } from './ChoiceBar'
 import { IconCheck, IconDownload } from './icons'
 
 interface ExportPanelProps {
   stats: ComposeStats | null
+  mode: ExportMode | null
+  onChangeMode: (mode: ExportMode) => void
   outputStem: string
   fallbackStem: string
   pending: boolean
@@ -33,6 +37,12 @@ function formatCoverage(stats: ComposeStats): string {
 export function ExportPanel(props: ExportPanelProps) {
   const saved = () => props.feedback.kind === 'saved'
   const errorMessage = () => (props.feedback.kind === 'error' ? props.feedback.message : null)
+  const guidance = createMemo(() => {
+    if (!props.stats || !props.mode) return null
+    if (props.mode === 'java') return '已清空模型未用的右侧区域，原图不变。'
+    if (props.stats.width === TEXTURE_UNIT) return '超过 16 KiB，请选官网版重新下载。'
+    return 'Java 版官网请用 64×64，最大 16 KiB。'
+  })
   const buttonLabel = createMemo(() => {
     if (props.showPending) return '正在准备皮肤…'
     if (saved()) return '已开始下载'
@@ -45,15 +55,31 @@ export function ExportPanel(props: ExportPanelProps) {
       class="bg-[#f8f3ed] px-5 pt-3 pb-[13px] max-[1260px]:px-[18px] max-[840px]:p-4 short-desktop:py-2.5"
       aria-labelledby="export-title"
     >
-      <h2
-        id="export-title"
-        class="mx-auto mb-2 max-w-[380px] text-sm font-bold text-ink short-desktop:mb-1.5"
-      >
-        导出皮肤
-      </h2>
+      <div class="mx-auto mb-2 flex max-w-[380px] flex-wrap items-center justify-between gap-x-2 gap-y-1 short-desktop:mb-1.5">
+        <h2 id="export-title" class="text-sm font-bold text-ink">
+          导出皮肤
+        </h2>
+        <Show when={guidance()}>
+          <ChoiceBar
+            label="导出版本"
+            variant="compact"
+            value={props.mode}
+            onChange={props.onChangeMode}
+            class="inline-flex rounded-[11px] bg-paper-deep/70 p-[3px]"
+          >
+            <ChoiceItem value="original" class="min-h-7 px-2 max-[840px]:min-h-9">
+              原尺寸
+            </ChoiceItem>
+            <ChoiceItem value="java" class="min-h-7 px-2 max-[840px]:min-h-9">
+              官网版 64×64
+            </ChoiceItem>
+          </ChoiceBar>
+        </Show>
+      </div>
 
       <p id="export-summary" class="mx-auto mb-2 max-w-[380px] text-xs leading-[1.6] text-muted">
         {props.stats ? 'PNG 只包含皮肤和披肩。' : '添加披肩后可导出。'}披风与鞘翅仅供预览。
+        <output class="block font-medium text-sakura-700">{guidance()}</output>
       </p>
 
       <Field name="output-stem" class="mx-auto w-full max-w-[380px]">
@@ -116,7 +142,7 @@ export function ExportPanel(props: ExportPanelProps) {
 
       <Button
         type="button"
-        aria-describedby={props.retained ? 'export-retained' : 'export-summary'}
+        aria-describedby={props.retained ? 'export-summary export-retained' : 'export-summary'}
         disabled={!props.stats || props.pending}
         aria-busy={props.pending ? 'true' : 'false'}
         data-dimmed={props.showPending || !props.stats ? '' : undefined}

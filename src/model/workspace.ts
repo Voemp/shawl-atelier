@@ -105,13 +105,13 @@ export function selectedShawl(slot: SlotState) {
   return preset?.kind === 'cape' ? preset : undefined
 }
 
-// 只根据已载入的披肩命名，原皮肤文件名、手臂版型和预览装备都不参与。
-export function shawlOutputStem(shawl: Asset | null) {
+// 用已载入的披肩和导出版本命名，原皮肤文件名、手臂版型和预览装备都不参与。
+export function shawlOutputStem(shawl: Asset | null, forJava = false) {
   if (!shawl) return ''
-  if (shawl.kind === 'upload') return suggestOutputStem('自定义', shawl.fileName)
+  if (shawl.kind === 'upload') return suggestOutputStem('自定义', shawl.fileName, forJava)
   const { preset } = shawl
   if (preset.kind !== 'cape') return ''
-  return suggestOutputStem(OFFICIAL_CAPES[preset.capeId].name, preset.style)
+  return suggestOutputStem(OFFICIAL_CAPES[preset.capeId].name, preset.style, forJava)
 }
 
 export type PreviewVersion = 'result' | 'skin'

@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
+import { scaleNearest } from '../src/core/compose'
 import { OFFICIAL_CAPES, OFFICIAL_CAPE_IDS } from '../src/core/official-capes'
 import { decodePngRaster, encodePngRaster } from '../src/lib/png'
 import { chrome, createTestPage, launchBrowser } from './browser'
@@ -773,6 +774,87 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
     })
     return requests
   }
+
+  async function downloadSkin() {
+    const event = page.waitForEvent('download')
+    await page.getByRole('button', { name: '下载皮肤 PNG' }).click()
+    const download = await event
+    const bytes = readFileSync(await download.path())
+    return { bytes, image: await decodePngRaster(bytes), name: download.suggestedFilename() }
+  }
+
+  it('高清成品可切换到官网版，预览和下载同步，原尺寸仍能无损取回', async () => {
+    const requests = await trackImportRequests()
+    const skin = await decodePngRaster(readFileSync('src/assets/examples/Skin_Squint.png'))
+    const input = page.locator('[data-name=asset-skin] input[type=file]')
+    await input.setInputFiles({
+      name: '高清.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(await encodePngRaster(scaleNearest(skin, 1024, 1024))),
+    })
+    const stats = page.locator('[data-name=export-stats]')
+    await stats.getByText('1024 × 1024').waitFor()
+    await page.getByLabel('文件名').fill('手动命名')
+    const original = await downloadSkin()
+    expect(original.bytes.length).toBeGreaterThan(16_384)
+    expect(original.image.width).toBe(1024)
+    const panel = page.getByRole('region', { name: '导出皮肤' })
+    expect(await panel.textContent()).toContain('16 KiB')
+    const target = panel.getByRole('radio', { name: '官网版 64×64' })
+    await target.press('Space')
+    await stats.getByText('64 × 64').waitFor()
+    const preview = page.locator('canvas[aria-label^=成品]')
+    expect(await preview.getAttribute('width')).toBe('64')
+    const compact = await downloadSkin()
+    expect(compact.name).toBe('手动命名.png')
+    expect(compact.bytes.length).toBeLessThanOrEqual(16_384)
+    expect(compact.image).toEqual(scaleNearest(original.image, 64, 64))
+
+    await panel.getByRole('radio', { name: '原尺寸' }).click()
+    await stats.getByText('1024 × 1024').waitFor()
+    expect(await preview.getAttribute('width')).toBe('1024')
+    expect((await downloadSkin()).bytes.equals(original.bytes)).toBe(true)
+    expect(requests).toEqual([])
+  })
+
+  it('64×64 无损压缩仍超限时提示官网版，切换后保留所有模型像素', async () => {
+    const data = new Uint8ClampedArray(64 * 64 * 4)
+    let seed = 18
+    for (let i = 0; i < data.length; i++) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      data[i] = seed >>> 24
+    }
+    const layer = new Uint8ClampedArray(data.length)
+    layer.set([150, 30, 40, 255], (20 * 64 + 55) * 4)
+    const input = page.locator('[data-name=asset-skin] input[type=file]')
+    await input.setInputFiles({
+      name: '复杂.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(await encodePngRaster({ width: 64, height: 64, data })),
+    })
+    await page.locator('[data-name=asset-cape] input[type=file]').setInputFiles({
+      name: '点.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(await encodePngRaster({ width: 64, height: 64, data: layer })),
+    })
+    await page.getByText('自定义 PNG', { exact: true }).waitFor()
+    const target = page.getByRole('radio', { name: '官网版 64×64' })
+    expect(await target.count()).toBe(0)
+    const original = await downloadSkin()
+    expect(original.bytes.length).toBeGreaterThan(16_384)
+    expect(await page.getByRole('region', { name: '导出皮肤' }).textContent()).toContain('16 KiB')
+    await target.click()
+    const compact = await downloadSkin()
+    expect(compact.name).toBe('Skin_Java_自定义_点.png')
+    expect(compact.bytes.length).toBeLessThanOrEqual(16_384)
+    const expected = original.image.data.slice()
+    for (let y = 16; y < 48; y++) expected.fill(0, (y * 64 + 56) * 4, (y + 1) * 64 * 4)
+    expect(compact.image.data).toEqual(expected)
+
+    await input.setInputFiles('src/assets/examples/Skin_Squint.png')
+    await target.waitFor({ state: 'detached' })
+    expect((await downloadSkin()).bytes.length).toBeLessThanOrEqual(16_384)
+  })
 
   it('键盘选择支持重选同一 PNG，错误文件不替换素材，上传内容仅在本机合成和导出', async () => {
     const requests = await trackImportRequests()

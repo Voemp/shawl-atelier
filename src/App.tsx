@@ -12,12 +12,18 @@ import { ModelPicker } from './components/ModelPicker'
 import { SiteFooter } from './components/SiteFooter'
 import { SiteHeader } from './components/SiteHeader'
 import { preloadStage, StagePanel } from './components/StagePanel'
-import { composeShawl } from './core/compose'
+import { composeShawl, javaTexture } from './core/compose'
+import { JAVA_SKIN_MAX_BYTES, TEXTURE_UNIT } from './core/contracts'
 import { BUILTIN_SKIN, DEFAULT_SHAWL } from './core/presets'
 import { createDelayedLoading } from './hooks/createDelayedLoading'
 import { captureGalleryFocus } from './hooks/galleryFocus'
 import { downloadBlob } from './lib/dom'
-import { createDownloadFeedback, createPngExport, type DownloadFeedback } from './model/download'
+import {
+  createDownloadFeedback,
+  createPngExport,
+  type DownloadFeedback,
+  type ExportMode,
+} from './model/download'
 import { createWorkspace, selectModel, shawlOutputStem } from './model/workspace'
 
 function StagePlaceholder(props: { hasError: boolean; showPending: boolean }) {
@@ -69,6 +75,14 @@ export default function App() {
   const capeSlot = createMemo(() => selectModel(capeSource(), model()))
   const skinAsset = createMemo(() => skinSlot().asset)
   const capeAsset = createMemo(() => capeSlot().asset)
+  const [exportMode, setExportMode] = createSignal<ExportMode | null>(() => {
+    const skin = skinAsset()
+    if (skin && skin.image.width > TEXTURE_UNIT) return 'original'
+    // 标准尺寸只在当前搭配编码后仍超限时提供官网版。更换披肩时重新判断。
+    capeAsset()
+    return null
+  })
+  const forJava = createMemo(() => exportMode() === 'java')
   const shawlDetail = createMemo(() => {
     const asset = capeAsset()
     if (asset?.kind !== 'builtin' || asset.preset.kind !== 'cape') return '自定义 PNG'
@@ -82,15 +96,19 @@ export default function App() {
   // 首屏等示例披肩完成，避免把正在载入误当成空图层。之后更换素材时保留试穿台。
   const shawlInitialized = createMemo<boolean>((ready) => ready || capeSource().kind !== 'loading')
   const stageData = createMemo(() => {
-    const skin = skinAsset()
-    const cape = capeAsset()
+    let skin = skinAsset()
+    let cape = capeAsset()
     if (!skin || !shawlInitialized()) return null
     if (!cape) return { skin, cape: null, composition: null, png: null }
+    if (forJava()) {
+      skin = { ...skin, image: javaTexture(skin.image) }
+      cape = { ...cape, image: javaTexture(cape.image) }
+    }
     const composition = composeShawl(skin.image, cape.image)
     return { skin, cape, composition, png: createPngExport(composition.image) }
   })
 
-  const suggestedStem = createMemo(() => shawlOutputStem(capeAsset()))
+  const suggestedStem = createMemo(() => shawlOutputStem(capeAsset(), forJava()))
 
   const outputStem = createMemo(() => stemEdit() ?? suggestedStem())
 
@@ -167,10 +185,18 @@ export default function App() {
     const current = stageData()
     if (!current?.png || pendingAny()) return
 
+    const mode = exportMode()
     const stem = normalizeStem()
     const finish = download.begin()
     try {
       const blob = await current.png()
+      if (blob.size > JAVA_SKIN_MAX_BYTES) {
+        if (mode === 'java') {
+          finish({ kind: 'error', message: '官网版仍超过 16 KiB，请尝试其他浏览器或下载原尺寸。' })
+          return
+        }
+        if (!mode && current === stageData()) setExportMode('original')
+      }
       downloadBlob(blob, `${stem}.png`)
       finish({ kind: 'saved' })
     } catch (error) {
@@ -297,6 +323,11 @@ export default function App() {
             >
               <ExportPanel
                 stats={data().composition?.stats ?? null}
+                mode={exportMode()}
+                onChangeMode={(mode) => {
+                  resetExportFeedback()
+                  setExportMode(mode)
+                }}
                 outputStem={outputStem()}
                 fallbackStem={suggestedStem()}
                 pending={pendingAny()}
