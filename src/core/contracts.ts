@@ -2,6 +2,8 @@ import { countVisiblePixels, type RasterImage } from './raster'
 
 export const TEXTURE_UNIT = 64
 export const MAX_TEXTURE_SIZE = 1024
+// Minecraft Java 版官网选图时先检查整个 PNG 的字节数，再检查宽高。
+export const JAVA_SKIN_MAX_BYTES = 16 * 1024
 
 export type AssetKind = 'skin' | 'cape'
 

@@ -1,8 +1,25 @@
 import { afterEach, expect, it, vi } from 'vitest'
 
+import { decodePngRaster } from '../src/lib/png'
 import { createDownloadFeedback, createPngExport } from '../src/model/download'
 
 afterEach(() => vi.useRealTimers())
+
+it.each([4, 64 * 4])('相距 %i 字节的像素渐变可无损压到官网 16 KiB 以内', async (step) => {
+  // RGBA 各通道有规律地变化，直接压缩整行原始像素会超过官网上限。
+  const data = new Uint8ClampedArray(64 * 64 * 4)
+  let seed = 18
+  for (let i = 0; i < data.length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    data[i] = ((data[i - step] ?? 0) + (seed >>> 25) - 64) & 255
+  }
+  const image = { width: 64, height: 64, data }
+  const original = data.slice()
+  const blob = await createPngExport(image)()
+  expect(blob.size).toBeLessThanOrEqual(16_384)
+  expect(data).toEqual(original)
+  expect(await decodePngRaster(new Uint8Array(await blob.arrayBuffer()))).toEqual(image)
+})
 
 it('每份成品首次下载才编码，并发和重复下载共用结果', async () => {
   const image = { width: 1, height: 1, data: new Uint8ClampedArray([10, 20, 30, 255]) }

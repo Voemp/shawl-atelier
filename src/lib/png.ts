@@ -390,7 +390,31 @@ function blobPart(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
     : new Uint8Array(bytes)
 }
 
-export async function encodePngBlob(image: RasterImage): Promise<Blob> {
+async function compressRows(image: RasterImage, filter: 0 | 1 | 2): Promise<Uint8Array> {
+  const stride = image.width * 4
+  const rows = new Uint8Array((stride + 1) * image.height)
+  for (let row = 0; row < image.height; row += 1) {
+    const source = row * stride
+    const offset = row * (stride + 1)
+    rows[offset] = filter
+    rows.set(image.data.subarray(source, source + stride), offset + 1)
+    if (!filter) continue
+
+    // Sub 取原图左邻像素，Up 取原图上邻像素。第一列或第一行没有对应的邻居。
+    const distance = filter === 1 ? 4 : stride
+    const start = filter === 1 || row === 0 ? distance : 0
+    for (let x = start; x < stride; x += 1) {
+      rows[offset + 1 + x] -= image.data[source + x - distance]
+    }
+  }
+  return new Uint8Array(
+    await new Response(
+      new Blob([rows]).stream().pipeThrough(new CompressionStream('deflate')),
+    ).arrayBuffer(),
+  )
+}
+
+export async function encodePngBlob(image: RasterImage, targetBytes = Infinity): Promise<Blob> {
   failIf(
     !Number.isInteger(image.width) ||
       !Number.isInteger(image.height) ||
@@ -407,26 +431,16 @@ export async function encodePngBlob(image: RasterImage): Promise<Blob> {
   headerView.setUint32(4, image.height)
   header.set([8, 6], 8)
 
-  const stride = image.width * 4
-  const rows = new Uint8Array((stride + 1) * image.height)
-  for (let row = 0; row < image.height; row += 1) {
-    rows.set(image.data.subarray(row * stride, (row + 1) * stride), row * (stride + 1) + 1)
-  }
-  const compressed = new Uint8Array(
-    await new Response(
-      new Blob([rows]).stream().pipeThrough(new CompressionStream('deflate')),
-    ).arrayBuffer(),
-  )
+  const ihdr = createChunk('IHDR', header)
+  const iend = createChunk('IEND', new Uint8Array())
+  const pack = (compressed: Uint8Array) =>
+    new Blob([PNG_SIGNATURE, ihdr, createChunk('IDAT', compressed), iend], { type: 'image/png' })
+  const plain = pack(await compressRows(image, 0))
+  if (plain.size <= targetBytes) return plain
 
-  return new Blob(
-    [
-      PNG_SIGNATURE,
-      createChunk('IHDR', header),
-      createChunk('IDAT', compressed),
-      createChunk('IEND', new Uint8Array()),
-    ],
-    { type: 'image/png' },
-  )
+  const [sub, up] = await Promise.all([compressRows(image, 1), compressRows(image, 2)])
+  const filtered = pack(sub.length < up.length ? sub : up)
+  return filtered.size < plain.size ? filtered : plain
 }
 
 export async function encodePngRaster(image: RasterImage): Promise<Uint8Array<ArrayBuffer>> {
