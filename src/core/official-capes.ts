@@ -160,7 +160,7 @@ export const OFFICIAL_CAPES = {
     released: '2026-12-01',
   },
   'cold-shoulder': {
-    name: '寒肩',
+    name: '冷肩',
     englishName: 'Cold Shoulder',
     released: null,
   },

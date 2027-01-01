@@ -338,7 +338,7 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
         await page.getByText(second + ' · 粗壮版', { exact: true }).waitFor()
         await select('披风')
       }
-      await tryPair('寒肩', 'Cold Shoulder', '雪松', '霜眠')
+      await tryPair('冷肩', 'Cold Shoulder', '雪松', '霜眠')
       await tryPair('冬翼', 'Winter Wings', '冰羽', '萤翼')
       await tryPair('扑跃', 'Pounce', '绯绒', '白尾')
       await tryPair('雪崩', 'Avalanche', '霜冠', '金穗')

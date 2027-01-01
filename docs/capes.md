@@ -7,7 +7,7 @@
 - **村民救援**对应 Minecraft Experience 披风，来自 [Villager Rescue（拯救村民大行动）](https://zh.minecraft.wiki/w/Minecraft_Experience%3A_Villager_Rescue)。
 - **月光小径**对应 Moonlight Trail 披风，沿用[线下体验的中文暂译](https://zh.minecraft.wiki/w/Minecraft_Experience%3A_Moonlight_Trail)。
 
-[Snowball Showdown](https://www.minecraft.net/en-us/article/snowball-showdown) 活动时间为 2026-12-26 至 2027-01-02（太平洋时间）。三件队伍披风寒肩、冬翼、扑跃和冠军披风雪崩均可试穿。中文名为站内暂译，发放日期在确认后补录。
+[Snowball Showdown](https://www.minecraft.net/en-us/article/snowball-showdown) 活动时间为 2026-12-26 至 2027-01-02（太平洋时间）。三件队伍披风冷肩、冬翼、扑跃和冠军披风雪崩均可试穿。“冷肩”采用官方中文译名，其余三件的中文名为站内暂译。发放日期在确认后补录。
 
 ## 发行记录
 
@@ -45,7 +45,7 @@
 | `hero`            | 英雄            | [Hero](https://mcprofiles.me/capes/official/hero)                          | 2026-09-29 | [08-27 公布](https://minecraft.wiki/w/Hero_Cape)，[玩过《地下城》一代的玩家 09-29 起登录二代领取](https://www.minecraft.net/en-us/about-dungeons-ii)                                                     |
 | `twisted`         | 扭曲            | [Twisted](https://mcprofiles.me/capes/official/twisted)                    | 2026-09-29 | [预购条款列 06-06 至 09-28](https://www.minecraft.net/en-us/article/minecraft-dungeons-ii-date-announce)，[09-29 起登录二代](https://www.minecraft.net/en-us/article/minecraft-dungeons-ii-capes-promos) |
 | `snow-golem`      | 雪傀儡          | [Snow Golem](https://mcprofiles.me/capes/official/snow-golem)              | 2026-12-01 | [12-01 起在《地下城 II》兑换](https://www.minecraft.net/en-us/article/the-humblers-awaken)                                                                                                               |
-| `cold-shoulder`   | 寒肩            | [Cold Shoulder](https://namemc.com/cape/7da3425a5c89a94f)                  | 待发放     | Snowball Showdown                                                                                                                                                                                        |
+| `cold-shoulder`   | 冷肩            | [Cold Shoulder](https://namemc.com/cape/7da3425a5c89a94f)                  | 待发放     | Snowball Showdown                                                                                                                                                                                        |
 | `winter-wings`    | 冬翼            | [Winter Wings](https://namemc.com/cape/876b8183778be6cf)                   | 待发放     | Snowball Showdown                                                                                                                                                                                        |
 | `pounce`          | 扑跃            | [Pounce](https://namemc.com/cape/6f6cd36fd1dd02de)                         | 待发放     | Snowball Showdown                                                                                                                                                                                        |
 | `avalanche`       | 雪崩            | [Avalanche](https://www.minecraft.net/en-us/article/snowball-showdown)     | 待发放     | Snowball Showdown 冠军披风                                                                                                                                                                               |
