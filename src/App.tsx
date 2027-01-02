@@ -9,6 +9,7 @@ import { AssetSlot } from './components/AssetSlot'
 import { CapeGallery } from './components/CapeGallery'
 import { ExportPanel } from './components/ExportPanel'
 import { ModelPicker } from './components/ModelPicker'
+import { OfficialSkinForm } from './components/OfficialSkinForm'
 import { SiteFooter } from './components/SiteFooter'
 import { SiteHeader } from './components/SiteHeader'
 import { preloadStage, StagePanel } from './components/StagePanel'
@@ -262,20 +263,29 @@ export default function App() {
             </p>
 
             <div class="mt-4 flex min-w-0 flex-col gap-3.5 max-[720px]:mt-2.5 max-[720px]:gap-2.5 short-desktop:mt-2 short-desktop:gap-2.5">
-              <AssetSlot
-                kind="skin"
-                title="皮肤"
-                slot={skinSlot()}
-                onPickFile={(file) => pickFile('skin', file)}
-              >
-                <ModelPicker
-                  model={model()}
-                  onChange={(next) => {
+              <div class="min-w-0">
+                <AssetSlot
+                  kind="skin"
+                  title="皮肤"
+                  slot={skinSlot()}
+                  onPickFile={(file) => pickFile('skin', file)}
+                >
+                  <ModelPicker
+                    model={model()}
+                    onChange={(next) => {
+                      resetExportFeedback()
+                      setModel(next)
+                    }}
+                  />
+                </AssetSlot>
+                <OfficialSkinForm
+                  onLoaded={({ file, model: nextModel }) => {
                     resetExportFeedback()
-                    setModel(next)
+                    setModel(nextModel)
+                    pickFile('skin', file)
                   }}
                 />
-              </AssetSlot>
+              </div>
               <AssetSlot
                 kind="cape"
                 title="披肩图层"

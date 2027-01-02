@@ -413,6 +413,8 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
     await page.getByText('入侵 · Menace', { exact: true }).waitFor()
     await page.locator('canvas[aria-label*="穿戴入侵鞘翅"]').waitFor()
     await page.getByRole('button', { name: '恢复示例' }).click()
+    await page.getByRole('alertdialog', { name: '恢复示例搭配？' }).waitFor()
+    await page.getByRole('button', { name: '确认恢复' }).click()
     await page.locator('canvas[aria-label*="穿戴樱花披风"]').waitFor()
     expect(await page.getByLabel('文件名').inputValue()).toBe('Skin_樱花_系带款')
     expect(await download.isEnabled()).toBe(true)
@@ -1393,11 +1395,33 @@ describe.runIf(chrome)('浏览器控件（需要 Chrome 或 Chromium）', () => 
     expect(await page.evaluate(readAssetFetches)).toBe(0)
   })
 
-  it('恢复示例复用已载入的示例素材，不再重新读取', async () => {
+  it('恢复示例前需要确认，取消或 Escape 不重置，确认后复用已载入的示例素材', async () => {
     await select('纤细')
     await page.evaluate(trackAssetFetches)
     const exportButton = page.locator('section[aria-labelledby=export-title] button')
-    await page.getByRole('button', { name: '恢复示例' }).dispatchEvent('click')
+    const reset = page.getByRole('button', { name: '恢复示例' })
+    const dialog = page.getByRole('alertdialog', { name: '恢复示例搭配？' })
+
+    await reset.click()
+    await dialog.waitFor()
+    await page.getByRole('button', { name: '取消' }).click()
+    await dialog.waitFor({ state: 'hidden' })
+    expect(
+      await page.locator('[data-name=asset-cape]').getByText('系带款 · 纤细适配').count(),
+    ).toBe(1)
+
+    await reset.click()
+    await dialog.waitFor()
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({ state: 'hidden' })
+    expect(
+      await page.locator('[data-name=asset-cape]').getByText('系带款 · 纤细适配').count(),
+    ).toBe(1)
+
+    await reset.click()
+    await dialog.waitFor()
+    await page.getByRole('button', { name: '确认恢复' }).click()
+    await dialog.waitFor({ state: 'hidden' })
     await page.locator('[data-name=asset-cape]').getByText('系带款 · 粗壮版').waitFor()
     expect(await exportButton.isEnabled()).toBe(true)
     expect(await exportButton.textContent()).toBe('下载皮肤 PNG')

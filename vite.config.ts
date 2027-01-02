@@ -3,12 +3,16 @@ import tailwindcss from '@tailwindcss/vite'
 import { defineConfig, type PreviewServer, type ViteDevServer } from 'vite'
 
 import author from './api/author.ts'
+import skin from './api/skin.ts'
 import { subsetFonts } from './scripts/subset-fonts.ts'
 
-function registerAuthor(server: ViteDevServer | PreviewServer) {
+function registerApi(server: ViteDevServer | PreviewServer) {
   server.middlewares.use((req, res, next) => {
-    if (req.url?.split('?', 1)[0] === '/api/author') {
+    const path = req.url?.split('?', 1)[0]
+    if (path === '/api/author') {
       void author(req, res)
+    } else if (path === '/api/skin') {
+      void skin(req, res)
     } else {
       next()
     }
@@ -19,9 +23,9 @@ export default defineConfig({
   base: './',
   plugins: [
     {
-      name: 'author-api',
-      configureServer: registerAuthor,
-      configurePreviewServer: registerAuthor,
+      name: 'local-api',
+      configureServer: registerApi,
+      configurePreviewServer: registerApi,
     },
     subsetFonts(),
     solid(),
